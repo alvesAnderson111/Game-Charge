@@ -1,7 +1,7 @@
 // Onde e como a vila cresce: escolha de lugar, obras, caminhos e ruínas.
 import { sortear, chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
-import { reservaDeLenha } from './despensa.js';
+import { faltaMaterial } from './carga.js';
 import { lembrar, produtividade } from './mente.js';
 import {
   VIZINHOS, buscarCaminho, celulaDaPorta, celulaEm, ligadaAoCentro, regiaoDoCentro, regioes,
@@ -209,6 +209,7 @@ function limparMata(mundo, area) {
   for (const celula of celulasDe(mundo.terreno.largura, area)) {
     mundo.recursos.madeira += mundo.madeira[celula] * porPonto * 0.5;
     mundo.madeira[celula] = 0;
+    delete mundo.cortes[celula];
   }
 }
 
@@ -224,6 +225,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
     progresso: pronta ? 1 : 0,
     fase: pronta ? 3 : 1, // 1 tábuas no chão, 2 vigas e portas, 3 em pé
     fasesPagas: pronta ? 3 : 0, // a madeira de cada fase chega antes de ela começar
+    material: 0, // m³ já trazidos para a próxima fase
     anoConstrucao: mundo.ano,
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
@@ -240,7 +242,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
 }
 
 /** O que um campo tem antes de ser semeado. */
-export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, diasPlantado: 0 };
+export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, diasPlantado: 0, saude: 1, semente: false };
 
 export function abrirCampo(mundo) {
   const { fertilidade } = mundo.terreno;
@@ -309,7 +311,7 @@ export function trabalharNasObras(mundo) {
   if (!obras.length) return;
   const esforco = new Map(obras.map((obra) => [obra.id, 0]));
   for (const p of mundo.pessoas) {
-    if (p.profissao === 'construtor' && esforco.has(p.obraId)) {
+    if (p.atividade === 'construir' && esforco.has(p.obraId)) {
       esforco.set(p.obraId, esforco.get(p.obraId) + produtividade(p));
     }
   }
@@ -317,13 +319,7 @@ export function trabalharNasObras(mundo) {
     const trabalho = esforco.get(obra.id);
     if (!trabalho) continue;
     const projeto = PROJETOS[obra.tipo];
-    if (obra.fasesPagas < obra.fase) {
-      const madeira = projeto.madeira / 3;
-      // No frio a lenha das casas vem antes da obra.
-      if (mundo.recursos.madeira - madeira < reservaDeLenha(mundo)) continue;
-      mundo.recursos.madeira -= madeira;
-      obra.fasesPagas++;
-    }
+    if (faltaMaterial(obra)) continue;
     obra.progresso = Math.min(1, obra.progresso + Math.min(trabalho / projeto.trabalho, 1 / DIAS_MINIMOS_DE_OBRA));
     obra.fase = faseDaObra(obra.progresso);
     if (obra.progresso < 0.9999 || obra.fasesPagas < 3) continue;

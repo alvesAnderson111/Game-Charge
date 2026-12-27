@@ -6,7 +6,9 @@ import { TERRA_NUA } from './construcao.js';
 import { repartirColheita } from './despensa.js';
 import { prontas, registrar } from './estado.js';
 import { produtividade } from './mente.js';
+import { ajudaDaTerra } from './tempo.js';
 
+export const SEMENTE_POR_CAMPO = 0.25; // sacos
 const DIA_SEMEAR = 25; // antes disso a terra está gelada
 const ULTIMO_DIA_SEMEAR = 105;
 const DIA_GEADA = 260;
@@ -96,7 +98,10 @@ export function cuidarDosCampos(mundo) {
 
 function semear(mundo, campo) {
   if (campo.trabalho < TRABALHO_SEMEAR || mundo.dia < DIA_SEMEAR || mundo.dia > ULTIMO_DIA_SEMEAR) return;
-  Object.assign(campo, TERRA_NUA, { estagio: 'broto', fase: 1 });
+  // Semente boa, trazida pelo mercador, rende mais.
+  const semente = mundo.recursos.sementes >= SEMENTE_POR_CAMPO;
+  if (semente) mundo.recursos.sementes -= SEMENTE_POR_CAMPO;
+  Object.assign(campo, TERRA_NUA, { estagio: 'broto', fase: 1, semente });
 }
 
 const cuidadoRelativo = (mundo, campo) => {
@@ -108,7 +113,7 @@ function crescer(mundo, campo) {
   campo.diasPlantado++;
   const terra = 0.85 + campo.fertilidade / 500;
   const zelo = 0.8 + Math.min(1, cuidadoRelativo(mundo, campo)) * 0.2;
-  const tempo = 0.8 + mundo.clima * 0.2;
+  const tempo = (0.8 + mundo.clima * 0.2) * ajudaDaTerra(mundo);
   campo.crescimento = Math.min(1,
     campo.crescimento + (CALOR[mundo.estacao] * terra * zelo * tempo) / DIAS_PARA_CRESCER);
   if (campo.crescimento >= 1) Object.assign(campo, { estagio: 'maduro', fase: 3, trabalho: 0 });
@@ -117,7 +122,8 @@ function crescer(mundo, campo) {
 
 function colher(mundo, campo, parte = 1) {
   const colhido = mundo.configuracao.comida.producaoPorCampo * (campo.fertilidade / 100) * parte *
-    Math.min(1.15, cuidadoRelativo(mundo, campo)) * mundo.clima * bonusOficina(mundo);
+    Math.min(1.15, cuidadoRelativo(mundo, campo)) * mundo.clima * bonusOficina(mundo) *
+    campo.saude * (campo.semente ? 1.1 : 1);
   Object.assign(campo, TERRA_NUA, { estagio: 'colhido' });
   mundo.colheitaDoAno += colhido;
   // Cada um leva para casa conforme o que trabalhou na terra.

@@ -2,6 +2,7 @@
 import { DIAS_POR_ANO } from './configuracao.js';
 import { vinculo } from './escriba.js';
 import { buscarConstrucao, buscarPessoa, idade, nomeCompleto } from './estado.js';
+import { fichaDaFerramenta } from './ferramentas.js';
 import { textoDoSonho } from './mente.js';
 
 const JEITOS = {
@@ -25,7 +26,7 @@ export const ATIVIDADES = {
   passear: 'passeando', brincar: 'brincando', aprender: 'aprendendo', festejar: 'na festa',
   lavrar: 'na lavoura', cuidar_animais: 'cuidando dos animais', cortar_lenha: 'cortando lenha',
   pastorear: 'pastoreando', construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
-  cacar: 'caçando', escrever: 'escrevendo a crônica',
+  cacar: 'caçando', carregar: 'carregando material', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
 };
 
 const g = (p, [feminino, masculino]) => (p.sexo === 'F' ? feminino : masculino);
@@ -124,6 +125,7 @@ export function ficha(mundo, id) {
     despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha) } : null,
     humor: p.vivo ? Math.round(p.humor) : null,
     tracos: { ...p.tracos },
+    ferramenta: fichaDaFerramenta(p),
     talento: p.idade >= 12 ? g(p, NOMES_OFICIO[p.talento]) : null,
     sonho: { texto: textoDoSonho(p.sonho), realizadoNoAno: p.sonho.realizadoNoAno },
     morte: p.vivo ? null : { ano: Math.floor(p.morte / DIAS_POR_ANO) + 1, dia: p.morte % DIAS_POR_ANO, causa: p.partiu ? null : p.causa },

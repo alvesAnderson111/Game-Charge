@@ -2,6 +2,7 @@
 // comum da vila, que sustenta quem não produz comida e socorre quem ficou sem.
 import { DIAS_POR_ANO } from './configuracao.js';
 import { casasProntas, prontas, registrar } from './estado.js';
+import { cacar } from './fauna.js';
 import { produtividade } from './mente.js';
 
 const DIAS_NA_DESPENSA = 240; // cada casa guarda até isto e entrega o resto
@@ -9,6 +10,9 @@ const DIAS_DE_SOCORRO = 10; // abaixo disto a casa busca no depósito comum
 const LENHA_POR_CASA = 14;
 const PESCA = { primavera: 1, verao: 1.1, outono: 0.9, inverno: 0.5 };
 const COLETA = { primavera: 0.7, verao: 1.2, outono: 1.3, inverno: 0.4 };
+
+const COLHE_CACANDO = 0.25; // frutos e raízes achados no caminho
+export const SAL_POR_ANO = 0.1; // sacos por pessoa
 
 export const racao = (anos) => (anos < 3 ? 0.3 : anos < 14 ? 0.6 : anos > 65 ? 0.8 : 1);
 
@@ -68,18 +72,28 @@ export function comer(mundo, leite) {
     let produzido = leite * (lar.consumo / total);
     for (const p of lar.gente) {
       if (p.profissao === 'pescador') produzido += produtividade(p) * comida.racoesPorPescador * PESCA[mundo.estacao];
-      if (p.profissao === 'coletor') produzido += produtividade(p) * comida.racoesPorColetor * COLETA[mundo.estacao] * mata;
+      if (p.atividade === 'cacar') {
+        // Quem caça volta quase sempre de mãos vazias e, de vez em quando, com comida para semanas.
+        const feito = produtividade(p);
+        produzido += feito * COLHE_CACANDO + cacar(mundo, p, feito);
+      } else if (p.profissao === 'coletor') {
+        produzido += produtividade(p) * comida.racoesPorColetor * COLETA[mundo.estacao] * mata;
+      }
     }
     entregar(mundo, lar, produzido);
   }
-  recursos.comida *= 1 - comida.estragoPorDia;
+  // Carne e peixe salgados duram mais.
+  const salgado = recursos.sal > 0;
+  recursos.sal = Math.max(0, recursos.sal - (mundo.pessoas.length * SAL_POR_ANO) / DIAS_POR_ANO);
+  const estrago = comida.estragoPorDia * (salgado ? 0.5 : 1);
+  recursos.comida *= 1 - estrago;
   const apertado = recursos.comida < total * 30;
   const cota = recursos.comida / total; // com pouco no depósito, cada um leva só a sua parte
 
   let somaFome = 0;
   for (const lar of familias) {
     const { casa, consumo } = lar;
-    let reserva = casa ? casa.despensa * (1 - comida.estragoPorDia) : 0;
+    let reserva = casa ? casa.despensa * (1 - estrago) : 0;
     if (reserva < consumo * DIAS_DE_SOCORRO) {
       const pedido = consumo * (casa ? DIAS_DE_SOCORRO * 2 : 1);
       const recebido = Math.min(pedido, recursos.comida, apertado ? cota * consumo : Infinity);
