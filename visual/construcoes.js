@@ -117,6 +117,32 @@ const MODELOS = {
       ...[-0.31, 0.31].flatMap((x) => [caixa(0.07, 0.08, n + 0.9, VIGA2, x, 0.07, 0), caixa(0.05, 0.05, n + 0.9, VIVA, x, 0.42, 0),
         ...Array.from({ length: Math.ceil(n) + 1 }, (_, i) => caixa(0.07, 0.95, 0.07, VIGA, x, -0.5, -(n + 0.8) / 2 + i * (n + 0.8) / Math.ceil(n)))])],
   }),
+  poco: () => ({
+    corpo: [...Array.from({ length: 10 }, (_, i) => peca(new THREE.BoxGeometry(0.17, 0.26, 0.09), i % 2 ? PEDRA : '#a4ab8c', Math.sin(i * 0.6283) * 0.24, 0.1, Math.cos(i * 0.6283) * 0.24, i * 0.6283)), peca(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10), '#3d8fa3', 0, 0.14, 0),
+      ...[-0.27, 0.27].map((x) => caixa(0.05, 0.68, 0.05, VIGA, x, 0, 0)), peca(new THREE.CylinderGeometry(0.035, 0.035, 0.52, 7), TABUA, 0, 0.5, 0, 0, 0, Math.PI / 2), caixa(0.012, 0.16, 0.012, '#e6d3a8', 0, 0.32, 0), peca(new THREE.CylinderGeometry(0.06, 0.048, 0.1, 8), '#c98f4e', 0, 0.28, 0),
+      ...telhas(0.74, 0.6, 0.24, 0.68, TELHADOS[0], 23, VIGA)],
+  }),
+  /** Cerca de 3x3 com a porteira aberta para a frente, cocho e palha. */
+  curral: () => ({
+    corpo: [...[[-1.4, -1.4, 1.4, -1.4], [-1.4, -1.4, -1.4, 1.4], [1.4, -1.4, 1.4, 1.4], [-1.4, 1.4, -0.52, 1.4], [0.52, 1.4, 1.4, 1.4]].flatMap(([x, z, x2, z2]) => {
+      const l = Math.hypot(x2 - x, z2 - z), n = Math.max(1, Math.round(l / 0.56)), deitada = x === x2;
+      return [...Array.from({ length: n + 1 }, (_, i) => caixa(0.065, 0.42, 0.065, VIGA, x + (x2 - x) * i / n, -0.04, z + (z2 - z) * i / n)), ...[0.13, 0.28].map((y) => caixa(deitada ? 0.035 : l, 0.05, deitada ? l : 0.035, TABUA, (x + x2) / 2, y, (z + z2) / 2))];
+    }), ...[-0.52, 0.52].map((x) => caixa(0.09, 0.56, 0.09, VIVA, x, -0.04, 1.4)),
+    caixa(0.9, 0.1, 0.24, VIGA2, 0, 0.05, -1.12), caixa(0.82, 0.05, 0.17, '#e9c45c', 0, 0.12, -1.12), ...[-0.36, 0.36].map((x) => caixa(0.06, 0.08, 0.2, VIGA, x, 0, -1.12)),
+    ...[[1.05, -1], [1.02, -0.72]].map(([x, z], i) => peca(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 9), i ? '#e9c45c' : '#d8ab43', x, 0.13, z, i, 0, Math.PI / 2))],
+  }),
+  sauna: () => ({    // de toras, baixa, com chamine e tina ao lado
+    corpo: [caixa(1.32, 0.56, 0.94, PEDRA2, 0, -0.5, 0), ...Array.from({ length: 5 }, (_, i) => caixa(1.24 + (i % 2) * 0.07, 0.09, 0.84 + ((i + 1) % 2) * 0.07, i % 2 ? '#96633a' : TABUA, 0, 0.06 + i * 0.09, 0)),
+      ...telhas(1.44, 1.14, 0.42, 0.52, ['#6f9a45', '#5c8733', '#8fb53c'], 29, TABUA), caixa(0.19, 0.42, 0.19, PEDRA, -0.38, 0.72, -0.14), caixa(0.24, 0.05, 0.24, PEDRA2, -0.38, 1.13, -0.14),
+      ...porta(0.18, 0.46, 0.18, 0.28), ...barril(0.8, 0.22, 1.25), peca(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 8), '#5fb7c4', 0.8, 0.236, 0.22), caixa(0.36, 0.03, 0.13, VIVA, -0.36, 0.1, 0.56), ...[-0.5, -0.22].map((x) => caixa(0.04, 0.1, 0.11, VIGA2, x, 0, 0.56))],
+    luz: [vidro(-0.32, 0.34, 0.455, 0.14, 0.1)], fumaca: [-0.38, 1.2, -0.14],
+  }),
+  salao: () => ({    // casa comprida do chefe e das festas, com as pontas cruzadas no telhado
+    corpo: [...paredes(1.76, 1.12, 0.52, '#c98f4e', 5), ...telhas(1.98, 1.5, 0.92, 0.6, TELHADOS[3], 31, '#a5603a'), ...porta(0, 0.58, 0.3, 0.4), ...[-0.62, 0.62].flatMap((x, i) => janela(x, 0.38, 0.58, i * 2 + 1)),
+      ...[-1, 1].flatMap((d) => [-1, 1].map((k) => caixa(0.05, 0.36, 0.05, '#f6cf58', d * 0.99, 1.44, k * 0.07, 0, k * 0.5))), ...[-0.3, 0.3].map((x) => caixa(0.06, 0.52, 0.06, VIVA, x, 0, 0.8)), ...toldo(0.8, 0.34, 0.6, 0.72, ['#d8433f', '#f0dcae'], 6),
+      ...barril(-0.86, 0.72), ...poste(0.78, 0.82)],
+    luz: [vidro(-0.62, 0.38, 0.585), vidro(0.62, 0.38, 0.585), vidro(0.885, 0.38, 0, 0.16, 0.14, Math.PI / 2)], fumaca: [0, 1.6, 0],
+  }),
   pier: () => ({
     corpo: [...Array.from({ length: 13 }, (_, i) => caixa(0.6 + sorte(i, 3) * 0.05, 0.05, 0.14, i % 3 ? TABUA : '#c98f4e', 0, 0.14, -0.94 + i * 0.156)), ...[-0.9, -0.3, 0.3, 0.9].flatMap((z) => [-0.3, 0.3].map((x) => caixa(0.08, 0.85, 0.08, VIGA, x, -0.45, z))),
       ...barril(0.12, 0.7).map((g) => g.translate(0, 0.19, 0)), caixa(0.24, 0.1, 0.84, VIVA, 0.62, 0.01, 0.3), caixa(0.17, 0.02, 0.74, '#5a3524', 0.62, 0.11, 0.3), ...[0.1, 0.5].map((z) => caixa(0.24, 0.03, 0.08, '#e0b06a', 0.62, 0.11, z)), ...[0.74, -0.14].map((z) => caixa(0.07, 0.24, 0.08, VIGA, 0.62, 0.03, z))],
@@ -126,7 +152,7 @@ const MODELOS = {
 const variante = (b) => (b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
 export function telhadoDe(b) {
-  return { armazem: TELHADOS[2], igreja: TELHADOS[1], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+  return { armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
 }
 
 export function criarConstrucoes(terreno) {
@@ -134,7 +160,7 @@ export function criarConstrucoes(terreno) {
   const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
   const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0 }); luz.color.setScalar(1.6);
   // obra em tres fases: 1 tabuas e estacas, 2 vigas e porta, 3 casa em pe com andaime
-  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9] };
+  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9], poco: [0.5, 0.5, 0.6, 0.2], sauna: [1.24, 0.84, 0.48, 0.42], salao: [1.76, 1.12, 0.6, 0.92] };
   const obras = {};
   const pilha = (x, z, n) => Array.from({ length: n }, (_, i) => caixa(0.56 - (i % 2) * 0.05, 0.05, 0.09, ['#e0b06a', TABUA, '#c98f4e'][i % 3], x + (i % 2) * 0.03, ((i / 3) | 0) * 0.055, z + (i % 3) * 0.1));
   function etapa(tipo, fase, n) {
@@ -143,6 +169,14 @@ export function criarConstrucoes(terreno) {
       const c = tipo === 'ponte' ? n + 0.8 : 1.8, postes = [-0.3, 0.3].flatMap((x) => Array.from({ length: Math.ceil(c) + 1 }, (_, i) => caixa(0.08, 0.72, 0.08, VIGA, x, -0.5, -c / 2 + i * c / Math.ceil(c))));
       const r = fase === 1 ? postes.filter((_, i) => i % 3 === 0) : [...postes, ...[-0.3, 0.3].map((x) => caixa(0.07, 0.08, c, VIGA2, x, 0.07, 0)), ...(fase === 3 ? Array.from({ length: Math.round(c / 0.3) }, (_, i) => caixa(0.6, 0.05, 0.13, TABUA, 0, 0.14, -c / 2 + 0.07 + i * 0.3)) : [])];
       return (obras[k] = juntar(r));
+    }
+    if (tipo === 'curral') {           // so estacas; depois uma volta de tabuas; depois a cerca quase inteira
+      const m = 1.4, est = [-1, -0.33, 0.33, 1].flatMap((i) => [[i * m, -m], [i * m, m], [-m, i * m], [m, i * m]]), v = fase === 1 ? [] : fase === 2 ? [0.13] : [0.13, 0.28];
+      return (obras[k] = juntar([...est.map(([x, z]) => caixa(0.065, fase === 1 ? 0.3 : 0.38, 0.065, VIGA, x, 0, z)), ...v.flatMap((y) => [caixa(m * 2, 0.05, 0.035, TABUA, 0, y, -m), caixa(0.035, 0.05, m * 2, TABUA, -m, y, 0), ...(fase === 3 ? [caixa(0.035, 0.05, m * 2, TABUA, m, y, 0)] : [])]), ...pilha(0.3, 0.2, fase === 3 ? 3 : 9)]));
+    }
+    if (tipo === 'poco') {
+      const pedras = Array.from({ length: fase === 1 ? 5 : 10 }, (_, i) => peca(new THREE.BoxGeometry(0.17, fase === 1 ? 0.12 : 0.24, 0.09), i % 2 ? PEDRA : '#a4ab8c', Math.sin(i * 0.6283) * 0.24, fase === 1 ? 0.06 : 0.12, Math.cos(i * 0.6283) * 0.24, i * 0.6283));
+      return (obras[k] = juntar([peca(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10), '#5a4030', 0, 0.02, 0), ...pedras, ...(fase === 3 ? [-0.27, 0.27].map((x) => caixa(0.05, 0.68, 0.05, VIGA, x, 0, 0)) : []), ...pilha(0.42, 0.05, 3)]));
     }
     const [l, p, a, t] = MEDIDA[tipo] || MEDIDA.casa, cantos = [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => [i * l / 2, j * p / 2]));
     let r;
@@ -169,7 +203,7 @@ export function criarConstrucoes(terreno) {
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
   let escolhida = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8 };
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, sauna: 1.5, salao: 1.95 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
@@ -201,7 +235,7 @@ export function criarConstrucoes(terreno) {
       const obra = b.estado === 'obra', fase = b.fase || (b.progresso < 1 / 3 ? 1 : b.progresso < 2 / 3 ? 2 : 3);
       const deAgua = b.tipo === 'ponte' || b.tipo === 'pier';
       v.obra.visible = obra; if (obra) v.obra.geometry = etapa(b.tipo, fase, compr(b));
-      v.corpo.visible = !obra || (fase === 3 && !deAgua);
+      v.corpo.visible = !obra || (fase === 3 && !deAgua && b.tipo !== 'curral' && b.tipo !== 'poco');
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
       v.pronta = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));

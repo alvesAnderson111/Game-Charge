@@ -76,7 +76,7 @@ try {
   for (const n of ['pointerup', 'keydown']) addEventListener(n, () => { if (!tocou) { tocou = true; for (const id in PADRAO) aplicar(id); } }, { capture: true });
 
   const ficha = criarFicha($('ficha'), {
-    buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia, arvore: () => temArvore,
+    buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia, arvore: () => temArvore,
     aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
   });
   const mostrar = () => {

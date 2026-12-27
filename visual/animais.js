@@ -46,7 +46,8 @@ export function criarAnimais(terreno, caminhos) {
             const l = lugar(b, raio), q = caminhos.livre(l.x, l.y); if (!q) continue;
             v = { x: q.x, y: q.y, giro: Math.random() * 6.283, espera: Math.random() * 6, alvo: null }; bichos.set(k, v);
           }
-          let anda = false;
+          let anda = false; v.especie = b.especie; v.criacao = b.chave === b.especie;
+          if (v.cuidado > 0) { v.cuidado -= dt; v.alvo = null; v.espera = Math.max(v.espera, 1.5); }   // espera quieto quem cuida dele
           if (caminhos.bloqueado(v.x, v.y)) Object.assign(v, caminhos.livre(v.x, v.y), { alvo: null });   // nasceu uma casa aqui
           if (v.alvo) {
             const dx = v.alvo.x - v.x, dy = v.alvo.y - v.y, d = Math.hypot(dx, dy), passo = e.passo * (d > raio * 2 ? 2 : 1) * dt, nx = v.x + dx / (d || 1) * passo, ny = v.y + dy / (d || 1) * passo;
@@ -66,5 +67,10 @@ export function criarAnimais(terreno, caminhos) {
       for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     },
     bichos,
+    /** Bicho mais perto do ponto; `criacao` escolhe entre o rebanho e a caca. `pula` serve para variar. */
+    perto(x, y, criacao, raio, pula = 0) {
+      const l = []; for (const v of bichos.values()) { const d = Math.hypot(v.x - x, v.y - y); if (!!v.criacao === criacao && d < raio) l.push([d, v]); }
+      l.sort((a, b) => a[0] - b[0]); return l.length ? l[pula % Math.min(l.length, 5)][1] : null;
+    },
   };
 }

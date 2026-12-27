@@ -1,41 +1,67 @@
 // Moradores cabecudos, cada um com cabelo e roupa proprios. Andam no relogio do
-// desenho, mais lento que o da simulacao, sempre contornando agua e paredes.
+// desenho, mais lento que o da simulacao, sempre contornando agua e paredes, e o
+// corpo faz o que a atividade diz. Quem leva uma carga vai, larga na pilha e volta.
 import * as THREE from './lib/three.module.js';
 import { materialNeve } from './neve.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
+import { GESTOS, LEVAR, FERRAMENTA, DURA, DIZER, agachar, gestoDe, nomeDaCarga } from './gestos.js';
 
 const MAX = 1500, ROUPAS = ['#c9453b', '#3f6fc4', '#e0a030', '#4d9a58', '#8c55b0', '#d9703a', '#2f9a96', '#d9c08a'];
 const CABELOS = ['#5a3220', '#8a4a22', '#d9a441', '#c4602c', '#2f2430', '#b98a55'], PELES = ['#f0b98a', '#e3a273', '#d08d5f'];
 const PASSO = 2.1;   // celulas por segundo
+const LARGAR = 1.8;  // segundos abaixado para por a carga na pilha
+const B = '#ffffff', PAU = '#b98a55', ACO = '#aab4bd';
+const cil = (r0, r1, a, cor, x, y, z, rx = 0, rz = 0) => peca(new THREE.CylinderGeometry(r0, r1, a, 8), cor, x, y, z, 0, rx, rz);
+
+// o que se segura: a mao fica na origem e o cabo aponta para +z, que e para a frente com o braco caido
+// e para cima com o braco esticado
+const cabo = (l, tras = 0.06) => caixa(0.024, 0.024, l, PAU, 0, -0.012, l / 2 - tras);
+const NA_MAO = {
+  machado: () => [cabo(0.34), caixa(0.035, 0.12, 0.085, ACO, 0, -0.1, 0.25)], enxada: () => [cabo(0.44, 0.12), caixa(0.1, 0.12, 0.025, '#8a949d', 0, -0.12, 0.31)],
+  martelo: () => [cabo(0.21), caixa(0.05, 0.13, 0.055, '#7c8691', 0, -0.075, 0.14)], foice: () => [cabo(0.1, 0.04), caixa(0.02, 0.03, 0.15, ACO, 0.05, -0.015, 0.1, 0.8), caixa(0.02, 0.03, 0.13, ACO, 0.06, -0.015, 0.2, -0.6)],
+  vara: () => [caixa(0.018, 0.018, 0.72, '#c9a267', 0, -0.01, 0.3, 0, 0.25), caixa(0.008, 0.5, 0.008, '#f4f1e6', 0, -0.62, 0.65), caixa(0.03, 0.03, 0.03, '#d8433f', 0, -0.64, 0.65)],
+  cajado: () => [caixa(0.024, 0.024, 0.56, '#8a5a30', 0, -0.012, 0), caixa(0.024, 0.09, 0.03, '#8a5a30', 0, -0.08, 0.28)], serra: () => [caixa(0.012, 0.075, 0.32, ACO, 0, -0.06, 0.18), caixa(0.03, 0.07, 0.05, PAU, 0, -0.03, 0)],
+  escova: () => [caixa(0.05, 0.03, 0.1, PAU, 0, -0.03, 0.02), caixa(0.045, 0.03, 0.09, '#f0e6cc', 0, -0.055, 0.02)], pena: () => [caixa(0.012, 0.012, 0.09, '#f4f0e0', 0, 0, 0.05), caixa(0.03, 0.012, 0.05, '#f4f0e0', 0, 0, 0.1)],
+  cesto: () => [cil(0.085, 0.065, 0.09, '#b07a42', 0, -0.07, 0.03), caixa(0.15, 0.012, 0.02, '#8a4a26', 0, 0.01, 0.03), ...[0, 1, 2].map((i) => caixa(0.05, 0.04, 0.05, ['#d8433f', '#86b83a', '#f2c94e'][i], Math.cos(i * 2.1) * 0.04, -0.045, 0.03 + Math.sin(i * 2.1) * 0.04))],
+  balde: () => [cil(0.06, 0.048, 0.1, '#c98f4e', 0, -0.09, 0), cil(0.063, 0.063, 0.018, '#5a5f66', 0, -0.06, 0), caixa(0.1, 0.012, 0.012, '#5a5f66', 0, -0.012, 0)], caneca: () => [caixa(0.05, 0.07, 0.05, '#c98f4e', 0, -0.03, 0.04), caixa(0.05, 0.02, 0.05, '#fbf6e8', 0, 0.035, 0.04)],
+  arco: () => [caixa(0.02, 0.14, 0.024, '#8a4a26', 0, 0.02, 0.05, 0, -0.5), caixa(0.02, 0.14, 0.024, '#8a4a26', 0, -0.14, 0.05, 0, 0.5), caixa(0.008, 0.28, 0.008, '#f4f1e6', 0, -0.14, 0.015)].map((g) => g.rotateX(Math.PI / 2)),
+  vassoura: () => [caixa(0.022, 0.022, 0.44, PAU, 0, -0.012, 0.02, 0, 0.75), caixa(0.1, 0.06, 0.12, '#d8ab43', 0, -0.22, 0.23, 0, 0.75)], ferro: () => [caixa(0.02, 0.02, 0.16, '#5a5f66', 0, -0.01, 0.05), caixa(0.035, 0.025, 0.09, '#ff8a3a', 0, -0.012, 0.15)],
+  livro: () => [caixa(0.13, 0.02, 0.1, '#8c3b3b', 0.07, 0.005, 0.03), caixa(0.115, 0.012, 0.085, '#f4eeda', 0.07, 0.022, 0.03)],
+};
+// parado no chao, a frente de quem trabalha
+const NO_CHAO = {
+  bigorna: () => [caixa(0.13, 0.11, 0.13, '#6b3820', 0, 0, 0.24), caixa(0.2, 0.06, 0.09, '#4a545e', 0, 0.11, 0.24)], balde: () => [cil(0.075, 0.06, 0.11, '#c98f4e', 0, 0.055, 0.2), cil(0.06, 0.06, 0.01, '#fbf6e8', 0, 0.108, 0.2)],
+  mesa: () => [caixa(0.32, 0.025, 0.18, '#c98f4e', 0, 0.16, 0.22), ...[-0.13, 0.13].map((x) => caixa(0.03, 0.16, 0.14, '#8a4a26', x, 0, 0.22)), caixa(0.15, 0.012, 0.12, '#f4eeda', 0.02, 0.185, 0.21), caixa(0.035, 0.04, 0.035, '#2b3a5c', -0.11, 0.185, 0.25)],
+  cavalete: () => [caixa(0.5, 0.035, 0.09, '#e0b06a', 0, 0.13, 0.24), ...[-0.17, 0.17].flatMap((x) => [-0.4, 0.4].map((a) => caixa(0.03, 0.15, 0.03, '#8a4a26', x, 0, 0.24 + a * 0.12, 0, a)))], banco: () => [caixa(0.18, 0.03, 0.13, '#c98f4e', 0, 0.06, -0.02), ...[-0.06, 0.06].map((x) => caixa(0.03, 0.06, 0.1, '#8a4a26', x, 0, -0.02))],
+};
 
 export function criarPessoas(terreno, caminhos) {
-  const N = terreno.N, B = '#ffffff';
-  const pernas = juntar([caixa(0.05, 0.1, 0.06, '#4a3328', -0.04, 0, 0), caixa(0.05, 0.1, 0.06, '#4a3328', 0.04, 0, 0)]);
-  const tunica = juntar([peca(new THREE.CylinderGeometry(0.065, 0.1, 0.18, 6), B, 0, 0.18, 0), caixa(0.17, 0.025, 0.15, '#6b4128', 0, 0.15, 0), caixa(0.045, 0.13, 0.06, B, -0.105, 0.13, 0.01, 0, 0, -0.3), caixa(0.045, 0.13, 0.06, B, 0.105, 0.13, 0.01, 0, 0, 0.3)]);
-  const vestido = juntar([peca(new THREE.CylinderGeometry(0.06, 0.13, 0.25, 7), B, 0, 0.145, 0), caixa(0.11, 0.15, 0.03, '#f0e6cc', 0, 0.03, 0.095), caixa(0.045, 0.13, 0.06, B, -0.105, 0.14, 0.01, 0, 0, -0.3), caixa(0.045, 0.13, 0.06, B, 0.105, 0.14, 0.01, 0, 0, 0.3)]);
-  const rosto = juntar([caixa(0.16, 0.15, 0.15, B, 0, 0.27, 0), caixa(0.025, 0.05, 0.02, '#2a1c1c', -0.038, 0.315, 0.075), caixa(0.025, 0.05, 0.02, '#2a1c1c', 0.038, 0.315, 0.075)]);
-  const curto = juntar([caixa(0.185, 0.07, 0.175, B, 0, 0.395, -0.008), caixa(0.185, 0.1, 0.06, B, 0, 0.31, -0.065), caixa(0.08, 0.035, 0.03, B, -0.04, 0.38, 0.08)]);
-  const longo = juntar([caixa(0.185, 0.07, 0.175, B, 0, 0.395, -0.008), caixa(0.19, 0.2, 0.06, B, 0, 0.21, -0.07), caixa(0.03, 0.14, 0.1, B, -0.088, 0.26, 0), caixa(0.03, 0.14, 0.1, B, 0.088, 0.26, 0)]);
-  // na mao ou no ombro; o cabo fica do lado direito
-  const cabo = (a, x = 0.13) => caixa(0.022, a, 0.022, '#b98a55', x, 0.1, 0.07);
-  const machado = juntar([cabo(0.28), caixa(0.03, 0.08, 0.11, '#aab4bd', 0.13, 0.3, 0.11)]), enxada = juntar([cabo(0.36), caixa(0.09, 0.03, 0.09, '#8a949d', 0.13, 0.44, 0.11)]);
-  const martelo = juntar([cabo(0.17), caixa(0.05, 0.06, 0.12, '#7c8691', 0.13, 0.25, 0.07)]), vara = juntar([caixa(0.018, 0.6, 0.018, '#c9a267', 0.13, 0.12, 0.12, 0, 0.7), caixa(0.007, 0.36, 0.007, '#f4f1e6', 0.13, 0.16, 0.5)]);
-  const cajado = juntar([caixa(0.022, 0.46, 0.022, '#8a5a30', 0.14, 0, 0.06), caixa(0.022, 0.03, 0.08, '#8a5a30', 0.14, 0.45, 0.08)]);
-  const cMadeira = juntar([[0.1, 0.36], [0.16, 0.33], [0.13, 0.41]].flatMap(([x, y]) => [peca(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 6), '#8a5a35', x, y, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.026, 0.026, 0.51, 6), '#e6c08a', x, y, 0, 0, Math.PI / 2)]));
-  const cComida = juntar([peca(new THREE.CylinderGeometry(0.1, 0.075, 0.1, 8), '#b07a42', 0, 0.2, 0.15), ...[0, 1, 2, 3].map((i) => caixa(0.06, 0.05, 0.06, ['#f2c94e', '#d8433f', '#86b83a', '#e08f2f'][i], Math.cos(i * 1.57) * 0.045, 0.24, 0.15 + Math.sin(i * 1.57) * 0.045))]);
-  const cFerro = juntar([caixa(0.2, 0.07, 0.1, '#6d7a86', 0, 0.18, 0.15), caixa(0.14, 0.05, 0.08, '#94a1ac', 0, 0.25, 0.15)]);
-  // so bate quem esta mesmo construindo, fabricando, cortando ou lavrando; `som` e o barulho de cada golpe
-  const GOLPE = { construir: { com: 'martelo', som: 'martelo' }, fabricar: { com: 'martelo', som: 'martelo' }, cortar_lenha: { com: 'machado', som: 'machado' }, lavrar: { com: 'enxada' } };
-  const OFICIO = { lenhador: 'machado', lavrador: 'enxada', construtor: 'martelo', artesao: 'martelo', pescador: 'vara', pastor: 'cajado' }, CARGA = { madeira: 'cMadeira', comida: 'cComida', ferro: 'cFerro' };
-  const grupo = new THREE.Group(), malhas = {};
-  for (const [n, g] of Object.entries({ pernas, tunica, vestido, rosto, curto, longo, machado, enxada, martelo, vara, cajado, cMadeira, cComida, cFerro })) {
-    const m = new THREE.InstancedMesh(g, materialNeve({ vertexColors: true }, { neve: 0 }), MAX);
+  const N = terreno.N;
+  const formas = {
+    // perna e braco pendem da origem, que e o quadril ou o ombro
+    perna: [caixa(0.052, 0.1, 0.062, '#4a3328', 0, -0.1, 0), caixa(0.054, 0.03, 0.08, '#33231c', 0, -0.1, 0.01)], braco: [caixa(0.052, 0.125, 0.06, B, 0, -0.12, 0)], mao: [caixa(0.046, 0.045, 0.052, B, 0, -0.155, 0)],
+    tunica: [peca(new THREE.CylinderGeometry(0.068, 0.1, 0.18, 6), B, 0, 0.18, 0), caixa(0.17, 0.025, 0.15, '#6b4128', 0, 0.15, 0)],
+    vestido: [peca(new THREE.CylinderGeometry(0.062, 0.13, 0.25, 7), B, 0, 0.145, 0), caixa(0.11, 0.15, 0.03, '#f0e6cc', 0, 0.03, 0.095)],
+    rosto: [caixa(0.16, 0.15, 0.15, B, 0, 0.27, 0), caixa(0.025, 0.05, 0.02, '#2a1c1c', -0.038, 0.315, 0.075), caixa(0.025, 0.05, 0.02, '#2a1c1c', 0.038, 0.315, 0.075)],
+    curto: [caixa(0.185, 0.07, 0.175, B, 0, 0.395, -0.008), caixa(0.185, 0.1, 0.06, B, 0, 0.31, -0.065), caixa(0.08, 0.035, 0.03, B, -0.04, 0.38, 0.08)],
+    longo: [caixa(0.185, 0.07, 0.175, B, 0, 0.395, -0.008), caixa(0.19, 0.2, 0.06, B, 0, 0.21, -0.07), caixa(0.03, 0.14, 0.1, B, -0.088, 0.26, 0), caixa(0.03, 0.14, 0.1, B, 0.088, 0.26, 0)],
+    cMadeira: [cil(0.055, 0.055, 0.6, '#8a5a35', 0.15, 0.32, 0, Math.PI / 2), cil(0.041, 0.041, 0.612, '#e6c08a', 0.15, 0.32, 0, Math.PI / 2)],
+    cTora: [peca(new THREE.CylinderGeometry(0.055, 0.055, 0.6, 8), '#8a5a35', 0, 0.16, 0.2, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.041, 0.041, 0.612, 8), '#e6c08a', 0, 0.16, 0.2, 0, 0, Math.PI / 2)],
+    cComida: [cil(0.11, 0.08, 0.11, '#b07a42', 0, 0.18, 0.19), ...[0, 1, 2, 3].map((i) => caixa(0.065, 0.055, 0.065, ['#f2c94e', '#d8433f', '#86b83a', '#e08f2f'][i], Math.cos(i * 1.57) * 0.048, 0.22, 0.19 + Math.sin(i * 1.57) * 0.048))],
+    cFerro: [caixa(0.2, 0.07, 0.1, '#6d7a86', 0, 0.15, 0.19), caixa(0.14, 0.05, 0.08, '#94a1ac', 0, 0.22, 0.19)],
+    cAgua: [caixa(0.58, 0.026, 0.035, '#8a4a26', 0, 0.255, -0.045), ...[-0.27, 0.27].flatMap((x) => [caixa(0.01, 0.12, 0.01, '#e6d3a8', x, 0.14, -0.045), cil(0.066, 0.052, 0.11, '#c98f4e', x, 0.085, -0.045), cil(0.055, 0.055, 0.01, '#5fb7c4', x, 0.138, -0.045)])],
+    ...Object.fromEntries(Object.entries(NA_MAO).map(([n, f]) => [n, f()])), ...Object.fromEntries(Object.entries(NO_CHAO).map(([n, f]) => [`chao_${n}`, f()])),
+  };
+  const grupo = new THREE.Group(), malhas = {}, mat = materialNeve({ vertexColors: true }, { neve: 0 });
+  for (const n in formas) {
+    const m = new THREE.InstancedMesh(juntar(formas[n]), mat, n === 'braco' || n === 'mao' || n === 'perna' ? MAX * 2 : MAX);
     m.castShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(B)); malhas[n] = m; grupo.add(m);
   }
   const anel = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2a8', depthTest: false }));
   anel.visible = false; grupo.add(anel);
-  const o = new THREE.Object3D(), c = new THREE.Color(), aparencia = new Map(), onde = new Map();
-  let lista = [], casas = new Map(), praca = null, turno = null;
+  const c = new THREE.Color(), branco = new THREE.Color(B), aparencia = new Map(), onde = new Map();
+  const base = new THREE.Matrix4(), corpo = new THREE.Matrix4(), junta = new THREE.Matrix4(), aux = new THREE.Matrix4(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), lugar = new THREE.Vector3(), quat = new THREE.Quaternion(), tam = new THREE.Vector3();
+  let lista = [], casas = new Map(), campos = new Map(), igreja = null, centro = null, praca = null;
   const vidas = new Map(), fila = [];
   const veste = (p) => {
     let a = aparencia.get(p.id);
@@ -43,88 +69,212 @@ export function criarPessoas(terreno, caminhos) {
       let f = 0; for (const l of String(p.familia)) f = (f * 31 + l.charCodeAt(0)) >>> 0;   // a mesma cor em toda visita
       a = { mulher: /^(f|mulher)/i.test(p.sexo || ''), roupa: new THREE.Color(ROUPAS[(f + (sorte(p.id, 5) < 0.3 ? 3 : 0)) % 8]).offsetHSL((sorte(p.id, 6) - 0.5) * 0.04, 0, (sorte(p.id, 7) - 0.5) * 0.12),
         cabelo: new THREE.Color(CABELOS[Math.floor(sorte(p.id, 8) * 6)]), pele: new THREE.Color(PELES[Math.floor(sorte(p.id, 9) * 3)]) };
-      aparencia.set(p.id, a);
+      a.manga = a.roupa.clone().multiplyScalar(0.86); aparencia.set(p.id, a);
     }
     return a;
   };
 
-  const casaDe = (p) => { const c = casas.get(p.casaId); return c ? caminhos.porta(c) : { x: p.x + 0.5, y: p.y + 0.5 }; };
-  /** Para onde a pessoa quer ir nesta hora. */
-  function vontade(p, hora) {
-    const s = sorte(p.id, 1), sai = 6 + s * 1.6, volta = 17 + sorte(p.id, 2) * 2.5;
-    if (praca && p.idade >= 2 && hora > 5 && hora < 23) {              // festa: todos em roda na praca
-      const g = sorte(p.id, 13) * 6.283, r = 1 + sorte(p.id, 14) * 1.8;
-      return { nome: 'festa', x: praca.x + 0.5 + Math.cos(g) * r, y: praca.y + 0.5 + Math.sin(g) * r };
-    }
-    if (hora < sai || hora > volta) return { nome: 'casa', ...casaDe(p) };
-    if (turno && p.carga && p.entregaX != null) return { nome: 'entrega', x: p.entregaX + 0.5 + (sorte(p.id, 11) - 0.5) * 1.8, y: p.entregaY + 0.5 + (sorte(p.id, 12) - 0.5) * 1.8 };
-    // o lugar que a simulacao da a pessoa e lido de manha e depois do almoco
-    return { nome: `dia${turno}`, x: (p.trabalhoX ?? p.x) + 0.5 + (sorte(p.id, 11) - 0.5) * 1.6, y: (p.trabalhoY ?? p.y) + 0.5 + (sorte(p.id, 12) - 0.5) * 1.6 };
+  // a simulacao da ora o canto da celula, ora o ponto exato
+  const meio = (v) => (Number.isInteger(v) ? v + 0.5 : v);
+  const casaDe = (p) => { const k = casas.get(p.casaId); return k ? caminhos.porta(k) : { x: meio(p.x), y: meio(p.y) }; };
+  const perto = (x, y, tipos, raio = 3) => { let m = null, dm = raio; for (const b of casas.values()) if (tipos.includes(b.tipo)) { const d = Math.hypot(b.x + b.largura / 2 - x, b.y + b.altura / 2 - y); if (d < dm) { dm = d; m = b; } } return m; };
+  /** Agua mais perto, para quem pesca ou enche o balde olhar para ela. */
+  const agua = (x, y) => { for (let r = 0.5; r < 3; r += 0.4) for (let i = 0; i < 12; i++) { const q = { x: x + Math.sin(i * 0.5236) * r, y: y + Math.cos(i * 0.5236) * r }; if (terreno.molhado(q.x, q.y).agua && caminhos.piso(q.x, q.y) < 0.05) return q; } return null; };
+
+  /** O que a hora do dia pede: dormir, festejar ou trabalhar. */
+  function periodo(p, hora) {
+    if (praca && hora > 5 && hora < 23) return 'festa';
+    const sai = 6 + sorte(p.id, 1) * 1.6, volta = 17 + sorte(p.id, 2) * 2.5;
+    return hora < sai || hora > volta || p.atividade === 'de_cama' || p.atividade === 'banho' && !perto(meio(p.trabalhoX ?? p.x), meio(p.trabalhoY ?? p.y), ['sauna']) ? 'casa' : 'dia';
   }
-  const chegar = (v, p) => { if (v.nome === 'entrega') v.carga = null; v.rota = null; v.volta = v.nome === 'casa' ? 0 : caminhos.folga(v, p.idade < 8 ? 0.7 : 0.3); };
+  /** Le da simulacao a tarefa de agora; o corpo so troca de tarefa em horas boas. */
+  function tarefa(v, p) {
+    v.t = { atividade: p.atividade, x: meio(p.trabalhoX ?? p.x), y: meio(p.trabalhoY ?? p.y), carga: p.entregaX != null && LEVAR[p.carga] ? p.carga : null, ex: meio(p.entregaX ?? 0), ey: meio(p.entregaY ?? 0), obra: p.obraId, campo: p.campoId };
+    v.desde = 0; v.vez = 0; v.feito = 0;
+  }
+  const trocou = (v, p) => !v.t || v.t.atividade !== p.atividade || Math.hypot(v.t.x - meio(p.trabalhoX ?? p.x), v.t.y - meio(p.trabalhoY ?? p.y)) > 1.5;
+
+  /** Onde ficar para fazer a tarefa e para onde olhar. */
+  function posto(v, p, eu) {
+    const t = v.t, s = sorte(p.id, 11 + v.vez), a = sorte(p.id, 31 + v.vez * 2) * 6.283, r = Math.sqrt(sorte(p.id, 32 + v.vez * 2)); v.bicho = v.caida = null; v.dentro = false;
+    const roda = (x, y, raio) => ({ x: x + Math.cos(a) * r * raio, y: y + Math.sin(a) * r * raio });
+    switch (t.atividade) {
+      case 'cortar_lenha': {
+        const q = eu.mata?.caida(t.x, t.y, 9), f = q || eu.mata?.perto(t.x, t.y); if (!f) break; v.caida = q || null;
+        const g = Math.atan2(v.x - f.x, v.y - f.y) + (s - 0.5); return { x: f.x + Math.sin(g) * 0.3, y: f.y + Math.cos(g) * 0.3, olha: f };
+      }
+      case 'construir': { const b = casas.get(t.obra) || perto(t.x, t.y, ['casa', 'celeiro', 'armazem', 'oficina', 'igreja', 'curral', 'sauna', 'salao', 'poco']); const e = b && b.tipo !== 'ponte' && b.tipo !== 'pier' && caminhos.encostar(b, s); if (e) return e; break; }
+      case 'fabricar': { const b = perto(t.x, t.y, ['oficina']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
+      case 'rezar': { const b = igreja && Math.hypot(igreja.x + 1 - t.x, igreja.y + 1 - t.y) < 4 && caminhos.encostar(igreja, s, true, 0.25 + s * 0.4); if (b) return b; break; }
+      case 'aprender': case 'ouvir_historias': { const b = perto(t.x, t.y, ['salao', 'igreja', 'casa']), e = b && caminhos.encostar(b, s, true, 0.3 + s * 0.5); if (e) return e; break; }
+      case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
+      case 'visitar': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
+      case 'lavrar': { const f = campos.get(t.campo); if (f) return { x: f.x + 0.3 + sorte(p.id, 31 + v.vez * 2) * (f.largura - 0.6), y: f.y + 0.3 + sorte(p.id, 32 + v.vez * 2) * (f.altura - 0.6) }; break; }
+      case 'cuidar_animais': {
+        const b = eu.rebanho?.perto(t.x, t.y, true, 40, Math.floor(s * 5)); if (!b) break; v.bicho = b; b.cuidado = 12;
+        const g = b.giro + (s < 0.5 ? 1.57 : -1.57), d = b.especie === 'vacas' ? 0.32 : 0.26; return { x: b.x + Math.sin(g) * d, y: b.y + Math.cos(g) * d, olha: b };
+      }
+      case 'pastorear': return { ...roda(t.x, t.y, 2.4), olha: eu.rebanho?.perto(t.x, t.y, true, 12) };
+      case 'cacar': { const b = eu.rebanho?.perto(t.x, t.y, false, 14); if (!b) return roda(t.x, t.y, 2); const g = Math.atan2(v.x - b.x, v.y - b.y) + (s - 0.5) * 1.2; return { x: b.x + Math.sin(g) * 2.2, y: b.y + Math.cos(g) * 2.2, olha: b }; }
+      case 'coletar': return roda(t.x, t.y, 2.2);
+      case 'banho': { const b = perto(t.x, t.y, ['sauna']); if (!b) break; v.dentro = true; return caminhos.porta(b); }
+      case 'passear': return roda(t.x, t.y, 3);
+      case 'comerciar': { const g = s * 6.283; return { x: t.x + Math.sin(g) * 0.7, y: t.y + Math.cos(g) * 0.7, olha: { x: t.x, y: t.y } }; }
+      case 'pescar': { const q = { x: t.x + (s - 0.5) * 0.4, y: t.y + (sorte(p.id, 12) - 0.5) * 0.8 }; return { ...q, naAgua: true }; }
+      case 'buscar_agua': { const b = perto(t.x, t.y, ['poco'], 2.5), e = b && caminhos.encostar(b, s); v.poco = !!e; return e || { x: t.x, y: t.y, naAgua: true }; }
+    }
+    const m = t.carga && !['pescar', 'cacar', 'lavrar', 'cortar_lenha', 'coletar'].includes(t.atividade) && eu.estoque?.perto(t.carga, t.x, t.y);
+    if (m) return juntoDe(m, s);
+    return { x: t.x + (s - 0.5) * 1.4, y: t.y + (sorte(p.id, 12) - 0.5) * 1.4 };
+  }
+  /** Beira livre de uma pilha, olhando para ela. */
+  function juntoDe(m, s) {
+    const cx = m.x + 0.12, cy = m.y + 0.2;
+    for (const d of [0.55, 0.8, 1.1]) for (let i = 0; i < 12; i++) { const g = s * 6.283 + i * 0.5236, q = { x: cx + Math.sin(g) * d, y: cy + Math.cos(g) * d }; if (!caminhos.bloqueado(q.x, q.y)) return { ...q, olha: { x: cx, y: cy } }; }
+    return { x: m.x, y: m.y, olha: m };
+  }
+  /** Destino conforme a etapa: casa, festa, faz (trabalho) ou leva (carga). */
+  function destino(v, p, eu) {
+    if (v.etapa === 'casa') return casaDe(p);
+    if (v.etapa === 'festa') { const g = sorte(p.id, 13) * 6.283, r = 1 + sorte(p.id, 14) * 1.8, x = praca.x + 0.5, y = praca.y + 0.5; return { x: x + Math.cos(g) * r, y: y + Math.sin(g) * r, olha: { x, y } }; }
+    if (v.etapa === 'leva') { const m = eu.estoque?.perto(v.carga, v.t.ex, v.t.ey); return m ? juntoDe(m, sorte(p.id, 11)) : { x: v.t.ex, y: v.t.ey }; }
+    return posto(v, p, eu);
+  }
+  const mirar = (v, q) => { if (q && Math.hypot(q.x - v.x, q.y - v.y) > 0.03) v.giro = Math.atan2(q.x - v.x, q.y - v.y); };
+  function chegar(v) {
+    v.rota = null; v.tempo = 0; const q = v.vai?.naAgua ? agua(v.x, v.y) : v.vai?.olha; mirar(v, q);
+    if (v.etapa === 'leva') { v.etapa = 'larga'; v.largou = false; }
+  }
+  const pedir = (v, p) => { if (!v.espera) { v.espera = true; fila.push({ v, p }); } };
+
+  const POSE = { d: 0, e: 0, ad: 0, ae: 0, cx: 0, perna: 0, y: 0, gira: 0, md: null, me: null, chao: null, banco: false, bate: null, u: 0 }, pose = { ...POSE };
+  const por = (n, m, cor = branco) => { const k = malhas[n]; if (k.count >= k.instanceMatrix.count) return; k.setMatrixAt(k.count, m); k.setColorAt(k.count++, cor); };
+  /** Matriz de uma junta: desloca e gira a partir de `pai`. */
+  const articular = (pai, x, y, z, rx, rz = 0) => { aux.makeRotationFromEuler(eul.set(rx, 0, rz, 'ZXY')).setPosition(x, y, z); return junta.multiplyMatrices(pai, aux); };
 
   return {
-    grupo, onde, escolhida: null, aparencia: veste,
+    grupo, onde, escolhida: null, aparencia: veste, mata: null, rebanho: null, estoque: null,
     atualizar(mundo, mudouChao) {
-      praca = mundo.festa ? mundo.centro : null; lista = mundo.pessoas.slice(0, MAX); casas = new Map(mundo.construcoes.map((k) => [k.id, k]));
+      centro = mundo.centro; praca = mundo.festa ? centro : null; lista = mundo.pessoas.filter((p) => p.idade >= 2).slice(0, MAX); casas = new Map(mundo.construcoes.map((k) => [k.id, k])); campos = new Map(mundo.campos.map((f) => [f.id, f]));
+      igreja = mundo.construcoes.find((k) => k.tipo === 'igreja' && k.estado === 'pronta') || null;
       const vivos = new Set(lista.map((p) => p.id));
       for (const id of vidas.keys()) if (!vivos.has(id)) vidas.delete(id);
-      if (mudouChao) for (const v of vidas.values()) v.nome = null;     // casa ou ponte nova: refaz os caminhos
+      if (mudouChao) for (const v of vidas.values()) v.refazer = true;     // casa ou ponte nova: refaz os caminhos
     },
-    quadro(hora, tempo, dt, real = dt) {
+    /** O que a pessoa esta fazendo na tela, em palavras; null se ela nao aparece. */
+    agora(id) {
+      const v = vidas.get(id), p = lista.find((q) => q.id === id); if (!v || !p) return null;
+      if (p.atividade === 'de_cama') return 'de cama';
+      if (v.etapa === 'casa') return v.rota || v.espera ? 'voltando para casa' : v.hora > 20.5 || v.hora < 6 ? 'dormindo' : 'dentro de casa';
+      if (v.etapa === 'leva' || v.etapa === 'larga') {
+        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : 'o depósito';
+        return v.etapa === 'leva' ? `levando ${nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${nomeDaCarga(v.levou)}`;
+      }
+      const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie }) : g;
+      if (v.etapa === 'festa') return v.rota ? 'indo para a festa' : fala || 'na festa';
+      if (v.t.atividade === 'passear') return 'passeando';
+      const NOME = { visitar: 'visitando alguém', pescar: 'pescando', cacar: 'caçando', pastorear: 'pastoreando', rezar: 'rezando', descansar: 'descansando', brincar: 'brincando', carregar: `buscando ${nomeDaCarga(v.t.carga)} para a obra`, guardar: `arrumando ${nomeDaCarga(v.t.carga || 'as coisas')} para guardar`, buscar_lenha: 'buscando lenha', buscar_comida: 'buscando comida', banho: 'tomando banho na sauna', em_casa: 'em casa' };
+      const IDA = { cortar_lenha: 'indo cortar lenha', lavrar: 'indo para a lavoura', cuidar_animais: 'indo cuidar dos animais', construir: 'indo para a obra', fabricar: 'indo para a oficina', pescar: 'indo pescar', cacar: 'atrás da caça', coletar: 'andando pela mata', em_casa: 'em casa', pastorear: 'andando com o rebanho', rezar: 'indo rezar', visitar: 'indo visitar alguém', aprender: 'indo estudar', comerciar: 'indo ver o mercador', buscar_agua: 'indo buscar água', banho: 'indo para a sauna' };
+      return v.rota ? IDA[v.t.atividade] || NOME[v.t.atividade] || fala : NOME[v.t.atividade] || fala || ({ buscar_agua: 'buscando água', cortar_lenha: 'cortando lenha' })[v.t.atividade] || null;
+    },
+    quadro(hora, tempo, dt) {
       for (const m of Object.values(malhas)) m.count = 0;
-      onde.clear(); anel.visible = false; turno = hora < 12.5 ? 0 : 1;
-      const por = (n, cor) => { const m = malhas[n]; m.setMatrixAt(m.count, o.matrix); m.setColorAt(m.count++, cor); };
+      onde.clear(); anel.visible = false;
       for (const p of lista) {
-        if (p.idade < 2) continue;                                      // bebes ficam em casa
-        let v = vidas.get(p.id);
-        const quer = vontade(p, hora);
+        let v = vidas.get(p.id); const s = sorte(p.id, 1), crianca = p.idade < 13;
         if (!v) {                                                       // primeira vez na tela: ja esta no lugar
-          const casa = caminhos.livre(casaDe(p).x, casaDe(p).y), l = caminhos.livre(quer.x, quer.y, casa ? caminhos.mancha(casa) : 0) || casa;
-          if (!l) continue;
-          v = { x: l.x, y: l.y, nome: quer.nome, giro: sorte(p.id, 1) * 2 - 0.4, tempo: 0 }; chegar(v, p); vidas.set(p.id, v);
-        } else if (v.nome !== quer.nome && !v.espera) { v.espera = true; fila.push({ v, p }); }
-        let andando = false, trabalhando = false, x = v.x, y = v.y;
+          const casa = caminhos.livre(casaDe(p).x, casaDe(p).y); v = { x: casa?.x ?? 0, y: casa?.y ?? 0, giro: s * 2 - 0.4, tempo: 0, vez: 0, desde: 0 };
+          tarefa(v, p); const e = periodo(p, hora); v.etapa = e === 'dia' ? 'faz' : e;
+          const q = destino(v, p, this), l = caminhos.livre(q.x, q.y, casa ? caminhos.mancha(casa) : 0) || casa; if (!l) continue;
+          v.x = l.x; v.y = l.y; v.vai = q; chegar(v); v.tempo = s * 8; vidas.set(p.id, v);
+        }
+        v.desde += dt; v.hora = hora;
+        // a carga sempre chega ao lugar antes de qualquer outra coisa
+        const ocupada = v.etapa === 'leva' || v.etapa === 'larga', e = periodo(p, hora);
+        if (!ocupada && !v.espera) {
+          if (e !== 'dia') { if (v.etapa !== e) { v.etapa = e; pedir(v, p); } }
+          else if (v.etapa !== 'faz' || (v.desde > 22 && trocou(v, p))) { tarefa(v, p); v.etapa = 'faz'; pedir(v, p); }
+        }
+        if (v.refazer && !v.espera) { v.refazer = false; if (v.rota || caminhos.bloqueado(v.x, v.y)) pedir(v, p); }
+
+        let andando = false, x = v.x, y = v.y; Object.assign(pose, POSE);
         if (v.rota) {
           let resta = v.passo * dt; andando = true;
           while (resta > 0 && v.rota) {
             const q = v.rota[v.i], dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy);
             if (d > 0.01) v.giro = Math.atan2(dx, dy);
-            if (d <= resta) { v.x = q.x; v.y = q.y; resta -= d; if (++v.i >= v.rota.length) chegar(v, p); } else { v.x += dx / d * resta; v.y += dy / d * resta; resta = 0; }
+            if (d <= resta) { v.x = q.x; v.y = q.y; resta -= d; if (++v.i >= v.rota.length) chegar(v); } else { v.x += dx / d * resta; v.y += dy / d * resta; resta = 0; }
           }
-          x = v.x; y = v.y; v.tempo = 0;
-        } else if (v.nome === 'casa') continue;                         // entrou em casa
-        else if (v.volta) { trabalhando = v.nome.startsWith('dia') && GOLPE[v.fazendo];   // trabalha ou brinca em volta
-          v.tempo += dt; const w = p.idade < 8 ? 0.9 : 0.25, a = v.tempo * w, r = v.volta * Math.min(1, v.tempo * 0.5);
-          x += Math.sin(a) * r * 0.9; y += Math.sin(a * 0.7) * r * 0.4;
-          if (caminhos.bloqueado(x, y)) { x = v.x; y = v.y; }
-          if (p.idade < 8) { andando = true; v.giro = Math.atan2(Math.cos(a), Math.cos(a * 0.7) * 0.4); }
+          x = v.x; y = v.y;
+        } else if (v.etapa === 'casa' || (v.etapa === 'faz' && v.dentro)) { v.tempo += dt; continue; }   // entrou em casa ou na sauna
+        if (v.bicho) v.bicho.cuidado = 2;                               // o bicho espera
+        const f = tempo * 9 + s * 9, balanco = Math.sin(f);
+        const levando = v.carga && LEVAR[v.carga];
+        if (andando) {
+          pose.d = -balanco * 0.55; pose.e = balanco * 0.55; pose.perna = null;
+          const md = v.etapa === 'faz' && FERRAMENTA[v.t.atividade]; if (md) { pose.md = md; pose.d = md === 'balde' || md === 'cesto' ? 0.25 : md === 'cajado' ? 0.75 + balanco * 0.1 : 1.15; }
+          if (levando) Object.assign(pose, { d: levando.d, e: v.carga === 'madeira' ? balanco * 0.5 : levando.e, ad: levando.ad || 0, ae: levando.ae || 0, md: null });
+        } else {
+          v.tempo += dt; let gesto = 'parado';
+          if (v.etapa === 'larga') {                                    // abaixa, poe na pilha e so entao solta
+            const k = v.tempo / LARGAR; Object.assign(pose, agachar(Math.sin(Math.min(1, k) * Math.PI))); if (v.carga === 'agua') { pose.ad = levando.ad; pose.ae = levando.ae; }
+            if (k >= 0.5 && !v.largou) { v.largou = true; this.estoque?.mexer(v.carga, v.x, v.y, 1); if (v.carga === 'madeira') this.aoBater?.('tora', lugar); v.carga = null; }
+            if (k >= 1) { v.etapa = 'faz'; v.vez++; if (e === 'dia' && trocou(v, p)) tarefa(v, p); if (e === 'dia') pedir(v, p); }
+            v.gesto = 'larga';
+          } else if (v.etapa === 'festa') { gesto = v.gesto = gestoDe('festejar', { vez: Math.floor(tempo / 12 + s * 9) }); Object.assign(pose, GESTOS[gesto](v.tempo, s)); }
+          else {
+            const t = v.t, dura = t.carga && DURA[t.atividade], feito = (v.feito || 0) + v.tempo;
+            if (dura && feito > dura - 1.2) {                         // junta o que fez e poe nas costas
+              const k = (feito - dura + 1.2) / 1.2; Object.assign(pose, agachar(Math.sin(Math.min(1, k) * Math.PI)));
+              if (k >= 0.5 && !v.carga) { v.carga = v.levou = t.carga; if (t.atividade === 'cortar_lenha') this.mata?.recolher(v.caida?.x ?? v.x, v.caida?.y ?? v.y); else if (['carregar', 'guardar', 'buscar_lenha', 'buscar_comida'].includes(t.atividade)) this.estoque?.mexer(v.carga, v.x, v.y, -1); }
+              if (k >= 1) { v.etapa = 'leva'; v.feito = 0; pedir(v, p); }
+            } else if (t.atividade === 'passear') { pose.d = pose.e = 0.05; if (v.tempo > 2.5) { v.vez++; pedir(v, p); } }
+            else if (t.atividade === 'brincar') {                       // corre em roda
+              const r = (v.volta ??= caminhos.folga(v, 0.7)) * Math.min(1, v.tempo * 0.5), a = v.tempo * 0.9; x += Math.sin(a) * r * 0.9; y += Math.sin(a * 0.7) * r * 0.4;
+              if (caminhos.bloqueado(x, y)) { x = v.x; y = v.y; } andando = r > 0.1; v.giro = Math.atan2(Math.cos(a), Math.cos(a * 0.7) * 0.4); pose.d = 1.6 + balanco * 0.8; pose.e = 1.6 - balanco * 0.8; pose.perna = null; v.gesto = null;
+            } else {
+              const b = casas.get(t.obra);
+              gesto = v.gesto = gestoDe(t.atividade, { campo: campos.get(t.campo)?.estagio, vez: Math.floor(v.tempo / 9) + v.vez, bicho: v.bicho?.especie, caida: !!v.caida, poco: v.poco, crianca, faseDaObra: b?.estado === 'obra' ? b.fase || 1 : 2 });
+              Object.assign(pose, GESTOS[gesto](v.tempo + s * 3, s));
+              if (t.atividade === 'cacar' || t.atividade === 'pastorear') mirar(v, v.vai?.olha);
+              // muda de lugar de vez em quando: outra leira, outro bicho, outro pe de fruta
+              const troca = { lavrar: 9, coletar: 7.5, cuidar_animais: 18, pastorear: 9, cacar: 13, construir: 27 }[t.atividade];
+              if (troca && v.tempo > troca + s * 3 && !(dura && feito > dura - 4)) { v.vez++; v.feito = feito; v.tempo = 0; pedir(v, p); }
+            }
+          }
         }
-        const t = 1.15 * (p.idade < 15 ? 0.55 + p.idade / 33 : 1), a = veste(p), s = sorte(p.id, 1), piso = caminhos.piso(x, y);
-        o.position.set(x - N / 2, Math.max(terreno.altura(x, y), piso) + (andando ? Math.abs(Math.sin(tempo * 7 + s * 9)) * 0.04 : 0), y - N / 2);
-        o.rotation.set(0, v.giro, andando ? Math.sin(tempo * 7 + s * 9) * 0.08 : 0); o.scale.setScalar(t); o.updateMatrix();
-        por('pernas', c.set(B)); por(a.mulher ? 'vestido' : 'tunica', a.roupa); por('rosto', a.pele); por(a.mulher ? 'longo' : 'curto', p.idade > 58 ? c.set('#dcdcd4') : a.cabelo);
-        onde.set(p.id, o.position.clone());
+
+        const t = 1.15 * (p.idade < 15 ? 0.55 + p.idade / 33 : 1), a = veste(p), piso = caminhos.piso(x, y), cabelo = p.idade > 58 ? c.set('#dcdcd4') : a.cabelo;
+        lugar.set(x - N / 2, Math.max(terreno.altura(x, y), piso) + (andando ? Math.abs(balanco) * 0.03 : 0) + pose.y * t, y - N / 2);
+        base.compose(lugar, quat.setFromEuler(eul.set(0, v.giro + pose.gira, andando ? balanco * 0.05 : 0, 'YXZ')), tam.setScalar(t));
+        aux.makeRotationX(pose.cx); aux.setPosition(0, 0.1 - Math.cos(pose.cx) * 0.1, -Math.sin(pose.cx) * 0.1); corpo.multiplyMatrices(base, aux);
+        for (const d of [1, -1]) por('perna', articular(base, d * 0.043, 0.1, 0, -(pose.perna ?? balanco * d * 0.6)));
+        por(a.mulher ? 'vestido' : 'tunica', corpo, a.roupa); por('rosto', corpo, a.pele); por(a.mulher ? 'longo' : 'curto', corpo, cabelo);
+        for (const d of [1, -1]) {
+          const m = articular(corpo, d * 0.1, 0.262, 0, -(d > 0 ? pose.d : pose.e), d * (0.16 + (d > 0 ? pose.ad : pose.ae)));
+          por('braco', m, a.manga); por('mao', m, a.pele);
+          const n = d > 0 ? pose.md : pose.me; if (n) { aux.makeTranslation(0, -0.15, 0); por(n, junta.multiply(aux)); }
+        }
+        onde.set(p.id, lugar.clone());
         // o pe toca o chao cada vez que o corpo desce
-        const pe = Math.floor((tempo * 7 + s * 9) / Math.PI); if (andando && pe !== v.pe) this.aoPisar?.(o.position, 0.45 + 0.55 * Math.min(1, p.idade / 15)); v.pe = pe;
-        if (v.carga && CARGA[v.carga]) por(CARGA[v.carga], c.set(B));
-        else if ((trabalhando || OFICIO[p.profissao]) && v.nome !== 'festa' && v.nome !== 'casa') {
-          if (trabalhando) {
-            const golpe = Math.floor((tempo * 4 + s * 9 - 1.4) / 6.283); if (golpe !== v.golpe) { if (v.golpe != null && trabalhando.som) this.aoBater?.(trabalhando.som, o.position); v.golpe = golpe; }
-             o.rotation.set(Math.max(-0.25, Math.sin(tempo * 4 + s * 9)) * 0.45, v.giro, 0, 'YXZ'); o.updateMatrix(); }
-          por(trabalhando ? trabalhando.com : OFICIO[p.profissao], c.set(B)); o.rotation.order = 'XYZ';
-        }
-        if (p.id === this.escolhida) { anel.visible = true; anel.position.copy(o.position); anel.position.y += 0.03; }
+        const pe = Math.floor(f / Math.PI); if (andando && pe !== v.pe) this.aoPisar?.(lugar, 0.45 + 0.55 * Math.min(1, p.idade / 15)); v.pe = pe;
+        if (v.carga && LEVAR[v.carga]) por(v.carga === 'madeira' && !andando ? 'cTora' : LEVAR[v.carga].malha, corpo);   // na hora de largar a tora desce do ombro para os bracos
+        if (pose.chao) por(`chao_${pose.chao}`, base); if (pose.banco) por('chao_banco', base);
+        if (pose.bate) { if (v.u != null && v.u < 0.7 && pose.u >= 0.7) this.aoBater?.(pose.bate, lugar); v.u = pose.u; } else v.u = null;
+        if (p.id === this.escolhida) { anel.visible = true; anel.position.copy(lugar); anel.position.y += 0.03; }
       }
       // poucas buscas por quadro, para a tela nao engasgar de manha
-      for (let i = 0; i < 6 && fila.length; i++) {
+      for (let i = 0; i < 4 && fila.length; i++) {
         const { v, p } = fila.shift(); v.espera = false; if (vidas.get(p.id) !== v) continue;
-        const quer = vontade(p, hora); v.nome = quer.nome; v.fazendo = p.atividade; v.golpe = null; v.carga = quer.nome === 'entrega' ? p.carga : null; v.rota = caminhos.tracar(v, quer); v.i = 0;
+        v.vai = destino(v, p, this); v.volta = undefined; v.rota = caminhos.tracar(v, v.vai); v.i = 0;
+        // o caminho anda por meias celulas; o ultimo passo leva ao ponto exato, se der
         let d = 0; for (let k = 1; k < v.rota.length; k++) d += Math.hypot(v.rota[k].x - v.rota[k - 1].x, v.rota[k].y - v.rota[k - 1].y);
-        v.passo = Math.max(PASSO * (0.85 + sorte(p.id, 15) * 0.3), d / 32);   // quem vai longe aperta o passo
+        const calmo = v.etapa === 'faz' && ['passear', 'pastorear', 'coletar', 'cacar'].includes(v.t.atividade) ? 0.5 : v.carga ? 0.8 : 1;
+        v.passo = Math.max(PASSO * calmo * (0.85 + sorte(p.id, 15) * 0.3), d / 32);   // quem vai longe aperta o passo
         this.aoTracar?.(v.rota);
       }
       for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     },
+    vidas,
   };
 }
