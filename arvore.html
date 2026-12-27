@@ -158,7 +158,7 @@ let marca = '';
 function mostrarTudo() {
   // A árvore só muda quando alguém nasce, chega, casa, faz aniversário, parte ou morre.
   const { nascimentos, mortes, casamentos, chegadas, partidas } = mundo.estatisticas;
-  const agora = [nascimentos, mortes, casamentos, chegadas, partidas, mundo.ano].join();
+  const agora = [nascimentos, mortes, casamentos, chegadas, partidas, mundo.ano, ...mundo.pessoas.map((p) => p.idade)].join();
   if (agora === marca) return;
   marca = agora;
   gente = arvoreGenealogica(mundo, antigos);
