@@ -37,11 +37,13 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | Campo | Conteúdo |
 |---|---|
 | `ano`, `dia`, `estacao`, `progressoAno` | ano começa em 1; dia 0 a 359; `primavera`, `verao`, `outono`, `inverno`; 0..1 |
+| `mes`, `diaDoMes` | `março` a `fevereiro`; 1 a 30. O ano começa em 1º de março, com a primavera. `dataDoDia(dia)` dá o texto |
+| `clima` | 1 = ano normal; menos, frio; mais, fartura |
 | `porte` | `sítio`, `aldeia` (15), `vila` (50), `cidade` (120) |
 | `centro` | `{x, y}` da praça |
 | `pessoas` | os vivos, ver abaixo |
-| `construcoes` | `{id, tipo, x, y, largura, altura, rotacao, estado, progresso, familia, donos}` |
-| `campos` | `{id, x, y, largura, altura, estagio}` |
+| `construcoes` | `{id, tipo, x, y, largura, altura, rotacao, estado, progresso, fase, entrada, familia, donos}` |
+| `campos` | `{id, x, y, largura, altura, estagio, fase, crescimento}` |
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
 | `recursos` | `{comida, madeira}` do depósito comum; cada casa tem ainda `despensa` e `lenha` |
@@ -56,9 +58,12 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `historico` | um resumo por ano |
 
 - `x`, `y` são o canto noroeste, em células. Índice de célula = `y * largura + x`.
-- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo).
+- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`.
+- `ponte` cobre a travessia inteira, de uma célula de terra à outra; `entrada` `{x, y}` é a margem do lado da vila.
+- `fase` da construção: 1 tábuas no chão (até 1/3), 2 vigas e portas (até 2/3), 3 em pé. Leva ao menos 60 dias, e a madeira de cada fase chega antes de ela começar.
 - `estado`: `obra`, `pronta`, `abandonada`. `rotacao`: porta para 0 sul, 1 oeste, 2 norte, 3 leste.
 - `estagio`: `preparo`, `broto`, `verde`, `maduro`, `colhido`, `pousio`.
+- `fase` do campo: 0 terra nua, 1 broto, 2 verde, 3 maduro; `crescimento` 0..1. Cada campo tem o seu ritmo.
 
 ### Pessoas
 
@@ -69,6 +74,12 @@ O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da faze
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
 `profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
 As atividades e seus textos estão em `ATIVIDADES`.
+
+## Por onde se anda
+
+`podeAndar(mundo, x, y)`: falso para água, paredes e fora do mapa; ponte pronta e píer deixam passar.
+`porta(mundo, construcao)`: o ponto em frente à porta. Riacho (classe 1 de `relevo-fino.json`) se atravessa.
+A simulação só dá casa, campo, trabalho e visita aonde se chega a pé. Quem fica ilhado tem `isolado: true` e espera a ponte em casa.
 
 ## Pop-up de uma pessoa
 

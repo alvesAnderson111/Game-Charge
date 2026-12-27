@@ -6,6 +6,7 @@ const LUGARES = {
   celeiro: { nome: 'Celeiro', texto: 'Guarda a colheita dos campos e aumenta o estoque da vila.', oficio: 'lavrador' },
   oficina: { nome: 'Oficina', texto: 'Onde os artesãos fazem ferramentas e utensílios.', oficio: 'artesao' },
   igreja: { nome: 'Templo', texto: 'Lugar de oração e das festas da vila.', oficio: 'sacerdote' },
+  ponte: { nome: 'Ponte', texto: 'Liga as duas margens a pé.', oficio: null },
   pier: { nome: 'Píer', texto: 'De onde saem os barcos de pesca.', oficio: 'pescador' },
 };
 const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
@@ -16,7 +17,7 @@ export function dadosDaCasa(mundo, id) {
   const casa = b.tipo === 'casa', lugar = LUGARES[b.tipo] || { nome: 'Construção' };
   const gente = casa ? mundo.pessoas.filter((p) => p.casaId === id).sort((p, q) => q.idade - p.idade) : [];
   const idades = Math.max(0, mundo.ano - (b.anoConstrucao ?? mundo.ano));
-  const estado = b.estado === 'obra' ? `Em construção, ${Math.floor(b.progresso * 100)}%` : b.estado === 'abandonada' ? 'Abandonada'
+  const estado = b.estado === 'obra' ? `Em construção: ${['tábuas e estacas', 'vigas e porta', 'quase de pé'][(b.fase || Math.min(3, 1 + Math.floor(b.progresso * 3))) - 1]} (${Math.floor(b.progresso * 100)}%)` : b.estado === 'abandonada' ? 'Abandonada'
     : `De pé desde o ano ${b.anoConstrucao}${idades ? `, há ${idades} ${idades === 1 ? 'ano' : 'anos'}` : ''}`;
   const d = { tipo: b.tipo, id, estado, gente: gente.map((p) => p.id), despensa: [], abandonada: b.estado === 'abandonada' };
   if (casa) {

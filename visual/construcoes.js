@@ -1,6 +1,7 @@
 // Construcoes da vila: base de pedra, enxaimel, telhados coloridos, toldos e flores.
 import * as THREE from './lib/three.module.js';
 import { materialNeve, comum } from './neve.js';
+import { nivelDoTablado } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 
 const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
@@ -109,6 +110,12 @@ const MODELOS = {
       ...[0, 1].map((i) => caixa(0.5, 0.07, 0.14, '#c3c79f', 0, i * 0.06 - 0.02, 1.02 - i * 0.12)), ...canteiro(0.62, 0.78, 9, 3), ...canteiro(-0.62, 0.78, 9, 8), ...poste(-0.36, 0.98)],
     luz: [...[-0.44, -0.22, 0.22, 0.44].map((x) => vidro(x, 1.15, 0.33, 0.1, 0.18)), vidro(0, 2.12, 0.24, 0.13, 0.2), vidro(-0.23, 0.51, 0.98, 0.07, 0.08)],
   }),
+  /** Ponte de tabuas com corrimao; `n` e o comprimento em celulas, no eixo z. */
+  ponte: (n) => ({
+    corpo: [...Array.from({ length: Math.round((n + 0.9) / 0.15) }, (_, i) => caixa(0.62, 0.05, 0.13, i % 3 ? TABUA : '#c98f4e', 0, 0.14, -(n + 0.9) / 2 + 0.07 + i * 0.15)),
+      ...[-0.31, 0.31].flatMap((x) => [caixa(0.07, 0.08, n + 0.9, VIGA2, x, 0.07, 0), caixa(0.05, 0.05, n + 0.9, VIVA, x, 0.42, 0),
+        ...Array.from({ length: Math.ceil(n) + 1 }, (_, i) => caixa(0.07, 0.95, 0.07, VIGA, x, -0.5, -(n + 0.8) / 2 + i * (n + 0.8) / Math.ceil(n)))])],
+  }),
   pier: () => ({
     corpo: [...Array.from({ length: 13 }, (_, i) => caixa(0.6 + sorte(i, 3) * 0.05, 0.05, 0.14, i % 3 ? TABUA : '#c98f4e', 0, 0.14, -0.94 + i * 0.156)), ...[-0.9, -0.3, 0.3, 0.9].flatMap((z) => [-0.3, 0.3].map((x) => caixa(0.08, 0.85, 0.08, VIGA, x, -0.45, z))),
       ...barril(0.12, 0.7).map((g) => g.translate(0, 0.19, 0)), caixa(0.24, 0.1, 0.84, VIVA, 0.62, 0.01, 0.3), caixa(0.17, 0.02, 0.74, '#5a3524', 0.62, 0.11, 0.3), ...[0.1, 0.5].map((z) => caixa(0.24, 0.03, 0.08, '#e0b06a', 0.62, 0.11, z)), ...[0.74, -0.14].map((z) => caixa(0.07, 0.24, 0.08, VIGA, 0.62, 0.03, z))],
@@ -125,11 +132,35 @@ export function criarConstrucoes(terreno) {
   const N = terreno.N, grupo = new THREE.Group(), modelos = {}, vivas = new Map();
   const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
   const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0 }); luz.color.setScalar(1.6);
-  const gObra = juntar([...[-0.7, 0, 0.7].flatMap((x) => [-0.42, 0.42].map((z) => caixa(0.06, 0.8, 0.06, VIVA, x, 0, z))),
-    ...[-0.42, 0.42].map((z) => caixa(1.5, 0.06, 0.06, VIVA, 0, 0.78, z)), ...[0, 1, 2].map((i) => caixa(0.5, 0.05, 0.08, i % 2 ? TABUA : '#e0b06a', 0.3, i * 0.05, 0.7)), ...barril(-0.4, 0.72)]);
+  // obra em tres fases: 1 tabuas e estacas, 2 vigas e porta, 3 casa em pe com andaime
+  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9] };
+  const obras = {};
+  const pilha = (x, z, n) => Array.from({ length: n }, (_, i) => caixa(0.56 - (i % 2) * 0.05, 0.05, 0.09, ['#e0b06a', TABUA, '#c98f4e'][i % 3], x + (i % 2) * 0.03, ((i / 3) | 0) * 0.055, z + (i % 3) * 0.1));
+  function etapa(tipo, fase, n) {
+    const k = `${tipo}${fase}${n}`; if (obras[k]) return obras[k];
+    if (tipo === 'ponte' || tipo === 'pier') {
+      const c = tipo === 'ponte' ? n + 0.8 : 1.8, postes = [-0.3, 0.3].flatMap((x) => Array.from({ length: Math.ceil(c) + 1 }, (_, i) => caixa(0.08, 0.72, 0.08, VIGA, x, -0.5, -c / 2 + i * c / Math.ceil(c))));
+      const r = fase === 1 ? postes.filter((_, i) => i % 3 === 0) : [...postes, ...[-0.3, 0.3].map((x) => caixa(0.07, 0.08, c, VIGA2, x, 0.07, 0)), ...(fase === 3 ? Array.from({ length: Math.round(c / 0.3) }, (_, i) => caixa(0.6, 0.05, 0.13, TABUA, 0, 0.14, -c / 2 + 0.07 + i * 0.3)) : [])];
+      return (obras[k] = juntar(r));
+    }
+    const [l, p, a, t] = MEDIDA[tipo] || MEDIDA.casa, cantos = [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => [i * l / 2, j * p / 2]));
+    let r;
+    if (fase === 1) r = [caixa(l + 0.1, 0.03, p + 0.1, '#8a6a42', 0, 0, 0), ...cantos.map(([x, z]) => caixa(0.05, 0.2, 0.05, VIVA, x, 0, z)), ...pilha(-0.2, -0.15, 9), ...pilha(0.42, 0.12, 6), ...barril(-0.55, 0.22, 0.8)];
+    else if (fase === 2) {
+      const h = Math.hypot(t, p / 2), inc = Math.atan2(t, p / 2);
+      r = [caixa(l + 0.08, 0.1, p + 0.08, PEDRA, 0, 0, 0), ...cantos.map(([x, z]) => caixa(0.07, a, 0.07, VIGA, x, 0.05, z)), ...[-1, 1].map((d) => caixa(l + 0.05, 0.06, 0.06, VIVA, 0, a, d * p / 2)), ...[-1, 0, 1].map((i) => caixa(0.06, 0.06, p, VIGA2, i * l / 2, a, 0)),
+        ...[-1, -0.33, 0.33, 1].flatMap((i) => [-1, 1].map((d) => peca(new THREE.BoxGeometry(0.05, 0.05, h), '#e0b06a', i * l / 2, a + t / 2 + 0.03, d * p / 4, 0, d * inc))), caixa(l + 0.05, 0.06, 0.06, VIVA, 0, a + t, 0),
+        ...porta(-l * 0.3, p / 2 + 0.02), ...pilha(0.35, p / 2 + 0.16, 4)];
+    } else {
+      const z = p / 2 + 0.2, y = a * 0.62;
+      r = [...[-1, 0, 1].map((i) => caixa(0.04, a + 0.35, 0.04, '#e0b06a', i * l / 2, 0, z)), caixa(l + 0.1, 0.035, 0.17, TABUA, 0, y, z - 0.06), caixa(l + 0.1, 0.035, 0.035, '#e0b06a', 0, a + 0.3, z), ...pilha(l / 2 + 0.12, -0.1, 3)];
+    }
+    return (obras[k] = juntar(r));
+  }
+  const compr = (b) => (b.tipo === 'ponte' ? Math.max(b.largura, b.altura) : 0);
   const modelo = (b) => {
-    const v = variante(b), k = b.tipo + v;
-    if (!modelos[k]) { const m = (MODELOS[b.tipo] || MODELOS.casa)(v); modelos[k] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca }; }
+    const v = variante(b), k = b.tipo + v + '-' + compr(b);
+    if (!modelos[k]) { const m = (MODELOS[b.tipo] || MODELOS.casa)(v || compr(b)); modelos[k] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca }; }
     return modelos[k];
   };
 
@@ -137,7 +168,7 @@ export function criarConstrucoes(terreno) {
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
   let escolhida = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, celeiro: 1.9, armazem: 1.95, oficina: 1.8 };
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
@@ -160,15 +191,16 @@ export function criarConstrucoes(terreno) {
       if (!v) {
         v = new THREE.Group(); v.tipo = b.tipo;
         let h = 0; for (const [i, j] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.4], [0, -0.4]]) h += terreno.altura(cx + i, cy + j) / 5;
-        v.position.set(cx - N / 2, Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
+        v.position.set(cx - N / 2, b.tipo === 'ponte' || b.tipo === 'pier' ? nivelDoTablado(terreno, b) : Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
         v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
-        v.obra = new THREE.Mesh(gObra, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
+        v.obra = new THREE.Mesh(m.corpo, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
         if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz); v.add(v.luz); }
         v.updateMatrixWorld(); vivas.set(b.id, v); grupo.add(v);
       }
-      const obra = b.estado === 'obra';
-      v.obra.visible = obra; v.corpo.visible = !obra || b.progresso > 0.6;
-      v.corpo.scale.y = obra ? b.progresso : 1;
+      const obra = b.estado === 'obra', fase = b.fase || (b.progresso < 1 / 3 ? 1 : b.progresso < 2 / 3 ? 2 : 3);
+      const deAgua = b.tipo === 'ponte' || b.tipo === 'pier';
+      v.obra.visible = obra; if (obra) v.obra.geometry = etapa(b.tipo, fase, compr(b));
+      v.corpo.visible = !obra || (fase === 3 && !deAgua);
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
       if (v.luz) v.luz.visible = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));

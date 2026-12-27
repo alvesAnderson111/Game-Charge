@@ -36,6 +36,7 @@ button { cursor: pointer; }
 .ano p { font: 18px/1.6 var(--serifa); margin: 0 0 6px; max-width: 62ch; }
 .ano p.marco { color: var(--garanca); font-weight: 600; }
 .ano p.balanco { color: var(--fraca); font-style: italic; }
+.ano .data { display: block; font: 13px/1.4 var(--lisa); color: var(--fraca); }
 .ano .pena { font: 14px var(--lisa); color: var(--musgo); }
 .nome { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 3px; }
 .nome:hover { text-decoration-color: currentColor; }
@@ -81,7 +82,7 @@ dialog p { margin: 8px 0; }
 </div>
 <dialog id="ficha"></dialog>
 <script type="module">
-import { abrirMundo, criarRelogio, diasAtrasados, ficha } from './logica/index.js';
+import { abrirMundo, criarRelogio, dataDoDia, diasAtrasados, ficha } from './logica/index.js';
 
 const $ = (id) => document.getElementById(id);
 const ESTACOES = { primavera: 'primavera', verao: 'verão', outono: 'outono', inverno: 'inverno' };
@@ -169,7 +170,8 @@ async function mostrarLivro() {
   $('livro').replaceChildren(...anos.map(([ano, doAno]) => criar('section', { className: 'ano' },
     criar('h2', { textContent: `Ano ${ano}` }),
     criar('div', {},
-      ...doAno.toReversed().map((r) => criar('p', { className: r.marco ? 'marco' : r.tipo }, ...comNomes(r))),
+      ...doAno.toReversed().map((r) => criar('p', { className: r.marco ? 'marco' : r.tipo }, 
+        criar('small', { className: 'data', textContent: dataDoDia(r.dia).texto }), ...comNomes(r))),
       criar('span', { className: 'pena', textContent: `Pela mão de ${doAno.at(-1).escriba}` })))));
   if (!anos.length) $('livro').append(criar('p', { className: 'fraco', textContent: 'Nada disso foi escrito neste livro ainda.' }));
 }
@@ -189,7 +191,7 @@ function mostrarVolumes() {
 function mostrarTudo() {
   const escriba = mundo.escriba.lista.at(-1);
   $('agora').replaceChildren(
-    `Ano ${mundo.ano}, ${ESTACOES[mundo.estacao]}. ${mundo.pessoas.length} moradores. Escreve agora `,
+    `${dataDoDia(mundo.dia).texto} do ano ${mundo.ano}, ${ESTACOES[mundo.estacao]}. ${mundo.pessoas.length} moradores. Escreve agora `,
     botaoPessoa(escriba.id, escriba.nome), mundo.festa ? `. Hoje tem festa: ${mundo.festa.nome}.` : '.');
   mostrarVolumes();
   mostrarLivro().catch(mostrarErro);

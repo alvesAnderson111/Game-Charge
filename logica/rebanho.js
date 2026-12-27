@@ -2,6 +2,7 @@
 import { sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { LIVRE, casasProntas, indice, prontas, registrar } from './estado.js';
+import { regiaoDoCentro, regioes } from './passagem.js';
 import { produtividade } from './mente.js';
 
 const DIA_CRIAS = 40;
@@ -72,6 +73,8 @@ export function pasto(mundo) {
   if (mundo.pasto) return mundo.pasto;
   const { largura, altura, construivel } = mundo.terreno;
   const { ocupacao } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
   const { x: cx, y: cy } = mundo.centro;
   let menor = Infinity;
   mundo.pasto = { x: cx + 0.5, y: cy + 0.5 };
@@ -83,7 +86,7 @@ export function pasto(mundo) {
       for (let j = -2; j <= 2 && aberto; j++) {
         for (let i = -2; i <= 2 && aberto; i++) {
           const c = (y + j) * largura + x + i;
-          aberto = construivel[c] === 1 && ocupacao[c] === LIVRE && mundo.madeira[c] < 30;
+          aberto = construivel[c] === 1 && mapa[c] === aqui && ocupacao[c] === LIVRE && mundo.madeira[c] < 30;
         }
       }
       if (!aberto) continue;

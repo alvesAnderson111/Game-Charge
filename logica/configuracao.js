@@ -4,6 +4,15 @@
 export const DIAS_POR_ANO = 360;
 export const ESTACOES = ['primavera', 'verao', 'outono', 'inverno'];
 
+// Doze meses de 30 dias. O ano da vila começa com a primavera, em 1º de março.
+export const MESES = ['março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'janeiro', 'fevereiro'];
+
+export function dataDoDia(dia) {
+  const mes = MESES[Math.floor(dia / 30)];
+  const diaDoMes = (dia % 30) + 1;
+  return { mes, diaDoMes, texto: `${diaDoMes === 1 ? '1º' : diaDoMes} de ${mes}` };
+}
+
 export const CONFIGURACAO_PADRAO = {
   tempo: {
     minutosPorAno: 48, // minutos reais: um dia da cidade dura 8 segundos

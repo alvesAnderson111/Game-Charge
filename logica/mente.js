@@ -3,6 +3,7 @@
 // que fazer, faz amigos e desafetos, e guarda as próprias lembranças.
 import { influenciaDoChefe } from './tradicoes.js';
 import { chance, escolher, normal, sortear } from './aleatorio.js';
+import { podeAndar } from './passagem.js';
 import { contato } from './doencas.js';
 import { buscarPessoa, registrar, nomeCompleto } from './estado.js';
 
@@ -56,6 +57,9 @@ export function criarMente(mundo, { pai, mae } = {}) {
     lacos: [], // { id, valor } de -100 (rixa) a 100 (amizade de vida)
     lembrancas: [], // { ano, texto }
     rotina: null,
+    campoId: null, // onde o lavrador trabalha hoje
+    obraId: null, // a obra do construtor
+    isolado: false, // a casa ficou sem caminho até a vila
   };
 }
 
@@ -113,12 +117,12 @@ function companhia(mundo, pessoa) {
   const amigos = pessoa.lacos.filter((l) => l.valor > 0);
   if (amigos.length && chance(mundo, 0.65)) {
     const amigo = buscarPessoa(mundo, escolher(mundo, amigos).id);
-    if (amigo?.vivo) return amigo;
+    if (amigo?.vivo && !amigo.isolado) return amigo;
   }
   // Alguém de idade parecida que não seja um desafeto nem more junto.
   for (let tentativa = 0; tentativa < 6; tentativa++) {
     const outro = escolher(mundo, mundo.pessoas);
-    if (outro === pessoa || outro.idade < 5 || outro.casaId === pessoa.casaId) continue;
+    if (outro === pessoa || outro.idade < 5 || outro.isolado || outro.casaId === pessoa.casaId) continue;
     if (Math.abs(outro.idade - pessoa.idade) > (pessoa.idade < 15 ? 5 : 15)) continue;
     if (sentimento(pessoa, outro) > -20) return outro;
   }
@@ -128,7 +132,7 @@ function companhia(mundo, pessoa) {
 /** Cada pessoa pesa vontade e necessidade e escolhe o dia dela. */
 function decidirDia(mundo, p, igreja) {
   const casa = { atividade: 'em_casa', x: p.x, y: p.y };
-  if (p.idade < 5) return casa;
+  if (p.idade < 5 || p.isolado) return casa;
   if (mundo.festa && !p.doenca && chance(mundo, 0.75 + p.tracos.sociavel / 500)) {
     if (chance(mundo, 0.25)) {
       const outro = companhia(mundo, p);
@@ -136,10 +140,9 @@ function decidirDia(mundo, p, igreja) {
     }
     const angulo = sortear(mundo) * 2 * Math.PI;
     const raio = 1 + sortear(mundo) * 2.5;
-    return {
-      atividade: 'festejar',
-      x: mundo.centro.x + 0.5 + Math.cos(angulo) * raio, y: mundo.centro.y + 0.5 + Math.sin(angulo) * raio,
-    };
+    const meio = { x: mundo.centro.x + 0.5, y: mundo.centro.y + 0.5 };
+    const roda = { x: meio.x + Math.cos(angulo) * raio, y: meio.y + Math.sin(angulo) * raio };
+    return { atividade: 'festejar', ...(podeAndar(mundo, roda.x, roda.y) ? roda : meio) };
   }
   if (p.doenca) return { ...casa, atividade: 'de_cama' };
   const { tracos } = p;

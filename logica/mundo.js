@@ -1,13 +1,15 @@
 // O mundo e a passagem dos dias.
-import { CONFIGURACAO_PADRAO, DIAS_POR_ANO, ESTACOES, combinar } from './configuracao.js';
+import {
+  CONFIGURACAO_PADRAO, DIAS_POR_ANO, ESTACOES, combinar, dataDoDia,
+} from './configuracao.js';
 import {
   casasProntas, indice, nomeCompleto, primeiraVez, registrar,
 } from './estado.js';
 import {
-  cuidarDasCasas, iniciarObra, planejarObras, trabalharNasObras,
+  TERRA_NUA, abrirCampo, cuidarDasCasas, faseDaObra, iniciarObra, planejarObras, trabalharNasObras,
 } from './construcao.js';
 import {
-  cuidarDaMadeira, cuidarDosCampos, distribuirTrabalho, planejarCampos, posicionar,
+  abandonarIlhados, cuidarDaMadeira, distribuirTrabalho, planejarCampos, posicionar,
   rebrotar, sortearInverno,
 } from './economia.js';
 import {
@@ -17,12 +19,13 @@ import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
 import { cuidarDaLideranca, festejar } from './tradicoes.js';
 import { comer, comidaTotal } from './despensa.js';
 import { passarDoencas, talvezComeceSurto } from './doencas.js';
+import { cuidarDosCampos, escalarLavradores } from './lavoura.js';
 import { cuidarDoRebanho } from './rebanho.js';
 import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 1;
+const VERSAO = 2;
 const MAXIMO_HISTORICO = 1000;
 
 export const PORTES = [
@@ -55,7 +58,9 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     pasto: null,
     ultimoAbateDeFome: null,
     ultimaColheita: 0,
-    climaAnterior: 1,
+    clima: 1, // 1 = ano normal; menos, frio e chuva; mais, sol e fartura
+    colheitaDoAno: 0,
+    fimDaColheita: null,
     fome: 0,
     frio: false,
     invernoRigoroso: false,
@@ -88,6 +93,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
   registrar(mundo, 'fundacao', `Tudo começou com ${familias.join(', e ')}.`, { marco: true });
   planejarCampos(mundo);
   distribuirTrabalho(mundo);
+  escalarLavradores(mundo);
   pensarODia(mundo);
   escreverODia(mundo);
   return mundo;
@@ -97,6 +103,9 @@ export function atualizarData(mundo) {
   mundo.ano = Math.floor(mundo.diaTotal / DIAS_POR_ANO) + 1;
   mundo.dia = mundo.diaTotal % DIAS_POR_ANO;
   mundo.estacao = ESTACOES[Math.floor(mundo.dia / 90)];
+  const { mes, diaDoMes } = dataDoDia(mundo.dia);
+  mundo.mes = mes;
+  mundo.diaDoMes = diaDoMes;
   mundo.progressoAno = mundo.dia / DIAS_POR_ANO;
 }
 
@@ -119,6 +128,7 @@ function viverUmDia(mundo) {
   if (dia === 270) sortearInverno(mundo);
 
   festejar(mundo);
+  escalarLavradores(mundo);
   pensarODia(mundo);
   passarDoencas(mundo);
   viverODia(mundo);
@@ -185,13 +195,44 @@ export function salvar(mundo) {
   return JSON.stringify({ ...resto, mata });
 }
 
+/** Versão 2: chão com física, obras e plantações em três fases, meses. A história continua a mesma. */
+function atualizarParaVersao2(mundo) {
+  mundo.versao = 2;
+  mundo.clima = mundo.climaAnterior ?? 1;
+  delete mundo.climaAnterior;
+  mundo.colheitaDoAno = 0;
+  mundo.fimDaColheita = null;
+  for (const obra of mundo.construcoes) {
+    obra.fase = faseDaObra(obra.progresso);
+    obra.fasesPagas = obra.estado === 'obra' ? obra.fase : 3;
+  }
+  const crescimento = { broto: 0.15, verde: 0.6, maduro: 1 };
+  for (const campo of mundo.campos) {
+    Object.assign(campo, TERRA_NUA);
+    if (!(campo.estagio in crescimento)) continue;
+    campo.crescimento = crescimento[campo.estagio];
+    campo.fase = { broto: 1, verde: 2, maduro: 3 }[campo.estagio];
+    campo.diasPlantado = Math.max(1, mundo.dia - 30);
+    campo.cuidado = (campo.diasPlantado * 0.75) / mundo.configuracao.comida.camposPorLavrador;
+  }
+  for (const p of mundo.pessoas) Object.assign(p, { campoId: null, obraId: null, isolado: false });
+  atualizarData(mundo);
+  // Campos que ficaram do outro lado do rio são trocados por outros deste lado.
+  for (let faltam = abandonarIlhados(mundo); faltam > 0 && abrirCampo(mundo); faltam--);
+  distribuirTrabalho(mundo);
+  escalarLavradores(mundo);
+  // O dia de hoje termina em casa: o destino antigo podia ser do outro lado do rio.
+  for (const p of mundo.pessoas) Object.assign(p, { atividade: 'em_casa', trabalhoX: p.x, trabalhoY: p.y });
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
-  if (resto.versao !== VERSAO) throw new Error(`Mundo salvo em outra versão: ${resto.versao}`);
+  if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
   const madeira = Uint8Array.from(terreno.madeira);
   for (let i = 0; i < mata.length; i += 2) madeira[mata[i]] = mata[i + 1];
   const mundo = { ...resto, terreno, madeira };
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
+  if (mundo.versao < 2) atualizarParaVersao2(mundo);
   return mundo;
 }
