@@ -28,8 +28,9 @@ float neveEm(vec3 w, float cima){
 }`;
 
 /** Material fosco com neve; `folha` faz a copa encolher no inverno. `ramos` pinta folhagem miuda em tres tons e tira
-    os riscos entre as faces; com valor 2 tambem recorta a beira da copa, folha por folha. */
-export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = false, ramos = 0 } = {}) {
+    os riscos entre as faces; com valor 2 tambem recorta a beira da copa, folha por folha.
+    `liso` so tira os riscos. */
+export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = false, ramos = 0, liso = ramos > 0 } = {}) {
   const m = new THREE.MeshLambertMaterial(opcoes);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, comum);
@@ -66,8 +67,8 @@ export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = fal
         }` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.02,1.08,1.16), ${neve.toFixed(2)}*segura*neveEm(vMundo, normalize(vCima).y));
         diffuseColor.rgb *= nuvens(vMundo) * (1.-.13*uMolhado);`);
-    if (ramos) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.;');
+    if (liso) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.;');
   };
-  m.customProgramCacheKey = () => `neve${folha}${neve}${vento}${ramos}`;
+  m.customProgramCacheKey = () => `neve${folha}${neve}${vento}${ramos}${liso}`;
   return m;
 }
