@@ -1,12 +1,10 @@
 // Liga o tempo real ao da cidade. O dia de hoje depende só da hora real, então
 // a cidade "roda" mesmo sem ninguém olhando: quem abre a página vive os dias
 // que faltam desde o último mundo salvo e chega ao mesmo presente que todos.
-import { DIAS_POR_ANO } from './configuracao.js';
 import { avancarDias, carregar, criarMundo } from './mundo.js';
+import { msPorDia } from './turno.js';
 
 const MAXIMO_DIAS_POR_QUADRO = 90; // para a tela não travar enquanto alcança o presente
-
-export const msPorDia = (mundo) => (mundo.configuracao.tempo.minutosPorAno * 60000) / DIAS_POR_ANO;
 
 const diaReal = (mundo, agora) => (agora - mundo.inicioReal) / msPorDia(mundo);
 

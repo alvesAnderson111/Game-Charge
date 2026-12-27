@@ -12,6 +12,7 @@ import { influenciaDoChefe } from './tradicoes.js';
 import {
   LIVRE, buscarConstrucao, casasProntas, idade, indice, prontas, refazerOcupacao, registrar,
 } from './estado.js';
+import { turnoDeObra } from './turno.js';
 
 const PESCADORES_POR_PIER = 4;
 const MATA_MINIMA = 40; // só corta onde há árvores de verdade
@@ -152,7 +153,8 @@ export function posicionar(mundo) {
         break;
       }
       case 'construtor': {
-        const obra = proximo('construir', obras);
+        // No meio do turno ninguém troca de obra.
+        const obra = (turnoDeObra(mundo) && obras.find((o) => o.id === p.obraId)) || proximo('construir', obras);
         p.obraId = obra?.id ?? null;
         atividade = obra ? 'construir' : 'em_casa';
         local = obra && porta(mundo, obra);

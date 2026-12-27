@@ -88,10 +88,12 @@ export function criarPessoas(terreno, caminhos) {
     const sai = 6 + sorte(p.id, 1) * 1.6, volta = 17 + sorte(p.id, 2) * 2.5;
     return hora < sai || hora > volta || p.atividade === 'de_cama' || p.atividade === 'banho' && !perto(meio(p.trabalhoX ?? p.x), meio(p.trabalhoY ?? p.y), ['sauna']) ? 'casa' : 'dia';
   }
+  const naObra = (p) => p.obraId != null && (p.atividade === 'construir' || p.atividade === 'carregar');
   /** A simulacao recolhe a colheita em poucos dias; quem lavra termina de carregar os feixes que ainda estao a vista. */
   function ajuda(p, eu) {
     if (p.idade < 13 || p.atividade === 'de_cama' || p.atividade === 'recolher' && campos.get(p.campoId)?.feixes > 0) return null;
-    return p.profissao === 'lavrador' || !lista.some((o) => o.profissao === 'lavrador' && o.idade >= 13 && o.atividade !== 'de_cama') ? eu.roca?.sobra(meio(p.x), meio(p.y)) : null;
+    if (naObra(p)) return null;                                       // a obra so sobe com quem esta nela
+    return p.profissao === 'lavrador' || !lista.some((o) => o.profissao === 'lavrador' && o.idade >= 13 && o.atividade !== 'de_cama' && !naObra(o)) ? eu.roca?.sobra(meio(p.x), meio(p.y)) : null;
   }
   /** Le da simulacao a tarefa de agora; o corpo so troca de tarefa em horas boas. */
   function tarefa(v, p, eu) {

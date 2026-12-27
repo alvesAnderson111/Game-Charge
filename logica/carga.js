@@ -6,6 +6,7 @@ import { PROJETOS } from './construcao.js';
 import { LENHA_POR_CASA, consumoDaCasa, despensaCheia, reservaDeLenha } from './despensa.js';
 import { ligadaAoCentro, pontoDe, porta } from './passagem.js';
 import { produtividade } from './mente.js';
+import { turnoDeObra } from './turno.js';
 
 const CARGA_POR_DIA = 4; // m³ por carregador
 const GUARDADORES = 2;
@@ -21,24 +22,33 @@ export const pilhaDaObra = (obra) => (obra.estado !== 'obra' ? 0
 /**
  * Mutirão: a obra sem gente recebe quem está sem serviço, como o lavrador depois da
  * colheita e o lenhador com a pilha cheia. Numa vila pequena é assim que se constrói.
+ * Quem começou o turno numa obra fica nela até a tarde.
  */
-function chamarMutirao(mundo) {
+function chamarMutirao(mundo, turno) {
   const obras = mundo.construcoes.filter((c) => c.estado === 'obra' && ligadaAoCentro(mundo, c));
   const gente = new Map(obras.map((o) => [o.id, 0]));
   const sobraMadeira = madeiraSobrando(mundo);
   const livres = [];
   for (const p of mundo.pessoas) {
-    if (p.profissao === 'construtor') {
-      if (gente.has(p.obraId)) gente.set(p.obraId, gente.get(p.obraId) + 1);
+    const ocupado = p.profissao === 'construtor' || (turno && ['construir', 'carregar'].includes(p.atividade) && !p.isolado && !p.doenca);
+    if (ocupado && gente.has(p.obraId)) {
+      gente.set(p.obraId, gente.get(p.obraId) + 1);
       continue;
     }
     p.obraId = null;
+    p.naObra = 0;
     if (!p.rotina || p.isolado) continue;
     if (p.profissao === 'lenhador') p.rotina = { ...(p.alvoCorte == null ? p.descanso : pontoDe(mundo, p.alvoCorte)), atividade: 'cortar_lenha' };
     const semCampo = p.profissao === 'lavrador' && p.rotina.atividade === 'cuidar_animais';
-    if (semCampo || (p.profissao === 'lenhador' && sobraMadeira)) livres.push(p);
+    if (p.profissao === 'construtor' || semCampo || (p.profissao === 'lenhador' && sobraMadeira)) livres.push(p);
   }
-  for (const obra of obras) {
+  if (!turno) return;
+  // Obra sem ninguém e sem quem esteja livre: o lenhador deixa o machado, se a lenha das casas está garantida.
+  if (!livres.length && mundo.recursos.madeira > reservaDeLenha(mundo)) {
+    const lenhador = mundo.pessoas.find((p) => p.profissao === 'lenhador' && p.obraId == null && p.rotina && !p.isolado && !p.doenca);
+    if (lenhador && [...gente.values()].some((n) => !n)) livres.push(lenhador);
+  }
+  for (const obra of obras.toSorted((a, b) => gente.get(a.id) - gente.get(b.id) || a.id - b.id)) {
     while (gente.get(obra.id) < GENTE_POR_OBRA && livres.length) {
       livres.shift().obraId = obra.id;
       gente.set(obra.id, gente.get(obra.id) + 1);
@@ -52,14 +62,19 @@ export function escalarCarregadores(mundo) {
   const porCasa = Map.groupBy(mundo.pessoas, (p) => p.casaId);
   const guardar = porGuardar(mundo);
   let guardadores = guardar ? GUARDADORES : 0;
-  chamarMutirao(mundo);
+  const turno = turnoDeObra(mundo);
+  chamarMutirao(mundo, turno);
   for (const p of mundo.pessoas) {
     if (!p.rotina || p.isolado || !p.profissao) continue;
     const { rotina } = p;
     delete rotina.carga;
-    if (p.obraId != null) {
+    // Fora do turno, o construtor descansa; os outros voltam ao próprio ofício.
+    if (p.profissao === 'construtor' && (!turno || p.obraId == null)) {
+      p.rotina = { atividade: 'em_casa', x: p.x, y: p.y };
+      continue;
+    }
+    if (turno && p.obraId != null) {
       const obra = buscarConstrucao(mundo, p.obraId);
-      if (obra?.estado !== 'obra') continue;
       const canteiro = porta(mundo, obra);
       p.rotina = faltaMaterial(obra)
         ? { atividade: 'carregar', ...lugar(origem, 'madeira'), carga: 'madeira', entrega: canteiro }

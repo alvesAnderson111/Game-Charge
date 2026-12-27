@@ -1,5 +1,6 @@
 export { criarMundo, avancarDias, avancarAnos, salvar, carregar, PORTES } from './mundo.js';
-export { abrirMundo, criarRelogio, diasAtrasados, msPorDia, sincronizar } from './relogio.js';
+export { abrirMundo, criarRelogio, diasAtrasados, sincronizar } from './relogio.js';
+export { SEGUNDOS_POR_DIA_DE_LUZ, horaDaVila, msPorDia, trabalhandoNaObra, turnoDeObra } from './turno.js';
 export { CONFIGURACAO_PADRAO, DIAS_POR_ANO, ESTACOES, MESES, dataDoDia } from './configuracao.js';
 export { OFICIOS, TRACOS, textoDoSonho } from './mente.js';
 export { pilhaDaObra } from './carga.js';

@@ -1,5 +1,6 @@
 // Resume uma construcao para a janela: quem mora ou trabalha ali e como ela esta.
 import { racao, consumoDiario } from '../logica/despensa.js';
+import { horaDaVila, turnoDeObra } from '../logica/turno.js';
 
 const LUGARES = {
   armazem: { nome: 'Armazém', texto: 'Guarda a comida que as famílias entregam para a vila.', oficio: null },
@@ -44,6 +45,11 @@ export function dadosDaCasa(mundo, id) {
       if (b.guarda.madeira >= 1) d.despensa.push(`Madeira: ${Math.round(b.guarda.madeira)} m³`);
     }
     if ((b.tipo === 'armazem' || b.tipo === 'celeiro') && b.estado === 'pronta' && consumo) d.despensa.push(`Estoque comum da vila: comida para ${dias(mundo.recursos.comida / consumo)}`);
+  }
+  if (b.estado === 'obra') {
+    const nela = mundo.pessoas.filter((p) => p.obraId === id && ['construir', 'carregar'].includes(p.atividade)), hora = horaDaVila(mundo);
+    d.gente = nela.map((p) => p.id); d.tituloGente = nela.length ? 'Trabalhando na obra' : null;
+    if (!nela.length) d.texto = mundo.festa ? 'Parada por causa da festa.' : turnoDeObra(mundo) ? 'Parada: ninguém pôde vir trabalhar agora.' : `Parada até ${hora < 12 ? 'o dia começar' : 'amanhã de manhã'}.`;
   }
   if (b.tipo === 'oficina' && b.estado === 'pronta') {
     const { ferro, ferramentas } = mundo.recursos;
