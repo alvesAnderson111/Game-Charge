@@ -1,6 +1,7 @@
 // Guarda o presente da cidade em disco. É o que a tarefa agendada do GitHub roda:
 //   node logica/guardar.js <pasta> [semente]
 // Na pasta ficam mundo.json (o presente), volumes.json (índice da crônica)
+// linhagem.json (quem o mundo já esqueceu, para a árvore das famílias)
 // e um arquivo por livro que o escriba já fechou.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +32,10 @@ for (const livro of mundo.estante) {
   volumes.push({ volume: livro.volume, deAno: livro.deAno, ateAno: livro.ateAno, arquivo });
 }
 mundo.estante = [];
+if (mundo.esquecidos.length || !ler('linhagem.json')) {
+  gravar('linhagem.json', JSON.stringify([...JSON.parse(ler('linhagem.json') ?? '[]'), ...mundo.esquecidos]));
+  mundo.esquecidos = [];
+}
 gravar('volumes.json', JSON.stringify(volumes));
 
 const texto = salvar(mundo);

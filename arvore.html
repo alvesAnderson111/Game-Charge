@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árvore das famílias</title>
+<link rel="stylesheet" href="paginas/estilo.css">
+<style>
+.pagina { max-width: none; }
+.procura { position: relative; }
+#busca { width: min(300px, calc(100vw - 40px)); }
+#achados { position: absolute; z-index: 2; top: 44px; left: 0; width: 100%; margin: 0; padding: 0; list-style: none; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; }
+#achados button { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+#achados button:hover, #achados button:focus-visible { background: var(--fundo); }
+#caminho { margin: 0 0 16px; }
+.quadro { overflow: auto; margin: 0 -20px; padding: 4px 20px 24px; }
+.tronco { margin: 0 0 28px; width: max-content; }
+.tronco ul { list-style: none; margin: 0; padding: 0 0 0 44px; display: flex; flex-direction: column; }
+.tronco > ul { padding-left: 0; }
+.tronco li { position: relative; display: flex; align-items: flex-start; }
+.tronco li + li { margin-top: 10px; }
+/* Os galhos: um traço que chega a cada filho, e outro que sai de quem tem filhos à vista. */
+.tronco ul ul > li::before { content: ""; position: absolute; left: -22px; width: 22px; top: 19px; border-top: 2px solid var(--linha); }
+.tronco ul ul > li::after { content: ""; position: absolute; left: -22px; top: -10px; bottom: 0; border-left: 2px solid var(--linha); }
+.tronco ul ul > li:first-child::after { top: 19px; }
+.tronco ul ul > li:last-child::after { bottom: auto; height: 31px; }
+.tronco ul ul > li:only-child::after { display: none; }
+.aberto::after { content: ""; position: absolute; left: 100%; top: 18px; width: 23px; border-top: 2px solid var(--linha); }
+.cartao { position: relative; width: 256px; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
+.cartao.vivo { border-color: var(--musgo); }
+.cartao.escolhido { box-shadow: 0 0 0 2px var(--garanca); }
+.cartao p { margin: 0; color: var(--fraca); }
+.cartao .quem { font: 600 16px/1.3 var(--serifa); color: var(--tinta); }
+.cartao .quem .nome { text-align: left; }
+.cartao .estado { color: var(--musgo); }
+.cartao .ramo { margin-top: 6px; min-height: 28px; padding: 2px 10px; border: 1px solid var(--linha); border-radius: 14px; background: none; color: var(--tinta); font: 13px var(--lisa); }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header><h1>Árvore das famílias</h1><div class="ligacoes"><a href="index.html">Ver a vila</a><a href="cronica.html">Crônica do escriba</a><a href="graficos.html">Gráficos</a></div></header>
+  <p class="agora" id="agora" role="status">Juntando as famílias…</p>
+  <nav aria-label="De onde começar">
+    <button id="fundadores" aria-pressed="true">Desde os fundadores</button>
+    <div class="procura"><input id="busca" type="search" placeholder="Procurar pelo nome" aria-label="Procurar uma pessoa, viva ou morta" autocomplete="off"><ul id="achados" hidden></ul></div>
+  </nav>
+  <p id="caminho" hidden></p>
+  <main class="quadro" id="quadro"></main>
+</div>
+<dialog id="ficha"></dialog>
+<script type="module">
+import { arvoreGenealogica, caminhoDeOrigem, descendentesDe, ficha } from './logica/index.js';
+import { $, abrirFicha, buscar, criar, manterVivo, viverAteAgora } from './paginas/comum.js';
+
+const CABEM = 40; // quantas pessoas a árvore já mostra abertas
+let mundo;
+let antigos = [];
+let gente;
+const mexidos = new Map(); // id -> aberto ou fechado por quem está olhando
+
+const nomes = new Intl.ListFormat('pt-BR');
+const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+const anos = (n) => (n === 0 ? 'menos de 1 ano' : `${n} ano${n === 1 ? '' : 's'}`);
+
+/** Quem o mundo ainda lembra tem ficha; os muito antigos só têm lugar na árvore. */
+function botao(id, texto = gente.get(id).nome) {
+  const b = criar('button', { className: 'nome', type: 'button', textContent: texto });
+  b.addEventListener('click', () => { if (ficha(mundo, id)) abrirFicha(id); else location.hash = id; });
+  return b;
+}
+
+const vida = (p) => (p.vivo ? anos(p.idade)
+  : p.partiu ? `Partiu do vale no ano ${p.saiu}` : `Morreu no ano ${p.saiu}, ${p.idade ? 'aos' : 'com'} ${anos(p.idade)}`);
+
+function cartao(p, aberto) {
+  const escolhido = String(p.id) === location.hash.slice(1);
+  const el = criar('div', { className: `cartao${p.vivo ? ' vivo' : ''}${aberto ? ' aberto' : ''}${escolhido ? ' escolhido' : ''}` },
+    criar('p', { className: 'quem' }, botao(p.id)), criar('p', { className: p.vivo ? 'estado' : '', textContent: vida(p) }));
+  if (p.pares.length) el.append(criar('p', {}, 'Com ', ...p.pares.flatMap((id, i) => [i ? ' e ' : '', botao(id)])));
+  if (p.filhos.length) {
+    const quantos = descendentesDe(gente, [p.id]).size;
+    const b = criar('button', {
+      className: 'ramo', type: 'button',
+      textContent: aberto ? 'Recolher' : `+ ${quantos} descendente${quantos === 1 ? '' : 's'}`,
+    });
+    b.setAttribute('aria-expanded', String(aberto));
+    b.setAttribute('aria-label', `${b.textContent} de ${p.nome}`);
+    b.addEventListener('click', () => { mexidos.set(p.id, !aberto); desenhar(); });
+    el.append(b);
+  }
+  return el;
+}
+
+/** Abre geração por geração enquanto couber; o resto se abre com um clique. */
+function abertosDeInicio(raizes) {
+  const abertos = new Set();
+  let camada = raizes;
+  let total = raizes.length;
+  while (camada.length) {
+    const proxima = camada.flatMap((id) => gente.get(id).filhos);
+    if (!proxima.length || (total + proxima.length > CABEM && abertos.size)) break;
+    for (const id of camada) abertos.add(id);
+    total += proxima.length;
+    camada = proxima;
+  }
+  return abertos;
+}
+
+function galho(id, abertos) {
+  const p = gente.get(id);
+  const aberto = p.filhos.length > 0 && (mexidos.get(id) ?? abertos.has(id));
+  const li = criar('li', {}, cartao(p, aberto));
+  if (aberto) li.append(criar('ul', {}, ...p.filhos.map((filho) => galho(filho, abertos))));
+  return li;
+}
+
+/** Um de cada casal de fundadores: o par aparece no mesmo cartão. */
+function raizesFundadoras() {
+  const vistos = new Set();
+  const raizes = [];
+  for (const p of [...gente.values()].filter((x) => x.fundador).sort((a, b) => a.id - b.id)) {
+    if (vistos.has(p.id)) continue;
+    raizes.push(p.id);
+    // Filhos de um segundo casamento ficam só com quem os teve.
+    for (const par of p.pares) if (gente.get(par).filhos.every((f) => p.filhos.includes(f))) vistos.add(par);
+  }
+  return raizes;
+}
+
+function desenhar() {
+  const escolhido = gente.get(Number(location.hash.slice(1)));
+  const caminho = escolhido ? caminhoDeOrigem(gente, escolhido.id) : [];
+  // Quem não tem filhos aparece ao lado dos irmãos, a partir do pai ou da mãe.
+  const raizes = !escolhido ? raizesFundadoras() : [escolhido.filhos.length ? escolhido.id : caminho.at(-2) ?? escolhido.id];
+  $('fundadores').setAttribute('aria-pressed', String(!escolhido));
+  $('caminho').hidden = !escolhido;
+  if (escolhido) {
+    const ligacao = (id) => criar('a', { href: `#${id}`, textContent: gente.get(id).nome });
+    $('caminho').replaceChildren(caminho.length === 1
+      ? `${escolhido.nome} ${escolhido.fundador ? 'é uma das quatro pessoas que fundaram a vila.' : 'chegou de fora.'}`
+      : 'De quem veio: ', ...(caminho.length === 1 ? [] : caminho.flatMap((id, i) => [i ? ' → ' : '', id === escolhido.id ? escolhido.nome : ligacao(id)])));
+  }
+  const abertos = abertosDeInicio(raizes);
+  const { scrollLeft, scrollTop } = $('quadro');
+  $('quadro').replaceChildren(...raizes.map((id) => criar('section', { className: 'tronco' }, criar('ul', {}, galho(id, abertos)))));
+  Object.assign($('quadro'), { scrollLeft, scrollTop });
+}
+
+function contar() {
+  const fundadores = [...gente.values()].filter((p) => p.fundador);
+  const linha = descendentesDe(gente, fundadores.map((p) => p.id));
+  const vivos = [...linha].filter((id) => gente.get(id).vivo).length;
+  $('agora').textContent = `A vila começou com ${nomes.format(fundadores.map((p) => p.nome.split(' ')[0]))}. ` +
+    (linha.size ? `Já ${linha.size === 1 ? 'nasceu 1 descendente' : `nasceram ${linha.size} descendentes`} deles, e ${vivos} ${vivos === 1 ? 'vive' : 'vivem'} aqui hoje, entre ${mundo.pessoas.length} moradores.` : 'Ainda não nasceu ninguém.');
+}
+
+let marca = '';
+function mostrarTudo() {
+  // A árvore só muda quando alguém nasce, chega, casa, faz aniversário, parte ou morre.
+  const { nascimentos, mortes, casamentos, chegadas, partidas } = mundo.estatisticas;
+  const agora = [nascimentos, mortes, casamentos, chegadas, partidas, mundo.ano].join();
+  if (agora === marca) return;
+  marca = agora;
+  gente = arvoreGenealogica(mundo, antigos);
+  contar();
+  desenhar();
+}
+
+function procurar() {
+  const termo = semAcento($('busca').value.trim());
+  const achados = termo ? [...gente.values()].filter((p) => semAcento(`${p.nome} ${p.familia}`).includes(termo))
+    .sort((a, b) => b.vivo - a.vivo || b.nasceu - a.nasceu).slice(0, 8) : [];
+  $('achados').hidden = !termo;
+  $('achados').replaceChildren(...achados.map((p) => {
+    const b = criar('button', { type: 'button' }, p.nome, criar('small', { className: 'fraco', textContent: ` ${vida(p)}` }));
+    b.addEventListener('click', () => { $('busca').value = ''; procurar(); location.hash = p.id; });
+    return criar('li', {}, b);
+  }));
+  if (termo && !achados.length) $('achados').append(criar('li', { className: 'fraco', textContent: 'Ninguém com esse nome.', style: 'padding: 8px 12px' }));
+}
+
+async function abrir() {
+  const [aberto, linhagem] = await Promise.all([
+    viverAteAgora((ano) => { $('agora').textContent = `Alcançando o presente… ano ${ano}`; }), buscar('estado/linhagem.json')]);
+  mundo = aberto;
+  antigos = linhagem ? await linhagem.json() : [];
+  mostrarTudo();
+  manterVivo(mostrarTudo);
+}
+
+addEventListener('hashchange', () => { if (!gente) return; mexidos.clear(); desenhar(); $('quadro').scrollTo(0, 0); scrollTo(0, 0); });
+$('fundadores').addEventListener('click', () => { if (location.hash) location.hash = ''; });
+$('busca').addEventListener('input', procurar);
+$('busca').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('busca').value = ''; procurar(); } });
+abrir().catch((erro) => {
+  console.error(erro);
+  $('agora').textContent = 'Não consegui abrir a árvore. Recarregue a página para tentar de novo.';
+});
+</script>
+</body>
+</html>

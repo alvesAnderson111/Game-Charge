@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gráficos da vila</title>
+<link rel="stylesheet" href="paginas/estilo.css">
+<style>
+:root { --serie-1: #2a78d6; --serie-2: #b0641c; }
+@media (prefers-color-scheme: dark) { :root { --serie-1: #338ced; --serie-2: #e0752e; } }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+figure { position: relative; margin: 0; padding: 16px 18px 12px; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; min-width: 0; }
+figure h2 { margin: 0; font: 600 19px var(--serifa); }
+figure .valor { margin: 2px 0 8px; color: var(--fraca); }
+figure .valor strong { color: var(--tinta); font-size: 26px; font-weight: 600; }
+svg { display: block; width: 100%; height: 210px; touch-action: pan-y; }
+svg text { font: 12px var(--lisa); fill: var(--fraca); font-variant-numeric: tabular-nums; }
+.grade { stroke: var(--linha); stroke-width: 1; }
+.traco { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mira { stroke: var(--fraca); stroke-width: 1; }
+.dica { position: absolute; z-index: 1; pointer-events: none; padding: 6px 10px; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; font-size: 14px; white-space: nowrap; }
+.dica div::before, .legenda span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--cor); }
+.legenda { display: flex; gap: 16px; margin: 2px 0 8px; font-size: 14px; color: var(--fraca); min-height: 34px; align-items: center; }
+details { margin-top: 20px; }
+summary { cursor: pointer; }
+.rolagem { overflow-x: auto; max-height: 420px; }
+table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--linha); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header><h1>Gráficos da vila</h1><div class="ligacoes"><a href="index.html">Ver a vila</a><a href="cronica.html">Crônica do escriba</a><a href="arvore.html">Árvore das famílias</a></div></header>
+  <p class="agora" id="agora" role="status">Somando os números…</p>
+  <nav aria-label="Período">
+    <button data-modo="mensal" aria-pressed="false">Mês a mês</button>
+    <button data-modo="anual" aria-pressed="false">Ano a ano</button>
+  </nav>
+  <main class="graficos" id="graficos"></main>
+  <details><summary>Ver os números em tabela</summary><div class="rolagem"><table id="tabela"></table></div></details>
+</div>
+<script type="module">
+import { DIAS_POR_ANO, comidaTotal, consumoDiario, dataDoDia } from './logica/index.js';
+import { $, criar, manterVivo, viverAteAgora } from './paginas/comum.js';
+
+const ESQUERDA = 60;
+const DIREITA = 14;
+const TOPO = 10;
+const BASE = 26;
+const ALTURA = 210;
+const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const svg = (marca, dados = {}, ...filhos) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', marca);
+  for (const [nome, valor] of Object.entries(dados)) el.setAttribute(nome, valor);
+  el.append(...filhos);
+  return el;
+};
+
+const GRAFICOS = [
+  { titulo: 'População', series: [{ campo: 'populacao', nome: 'moradores' }], destaque: (m) => [numero.format(m.pessoas.length), m.pessoas.length === 1 ? 'morador hoje' : 'moradores hoje'] },
+  { titulo: 'Comida guardada', series: [{ campo: 'comida', nome: 'rações' }],
+    destaque: (m) => [numero.format(comidaTotal(m)), `rações hoje, o bastante para ${numero.format(comidaTotal(m) / consumoDiario(m))} dias`] },
+  { titulo: 'Madeira no depósito', series: [{ campo: 'madeira', nome: 'm³' }], destaque: (m) => [numero.format(m.recursos.madeira), 'm³ hoje'] },
+  { titulo: 'Nascimentos e mortes', soAnual: true, series: [{ campo: 'nascimentos', nome: 'nascimentos' }, { campo: 'mortes', nome: 'mortes' }] },
+];
+
+let mundo;
+let modo = null;
+
+const hoje = () => ({
+  quando: mundo.ano + mundo.dia / DIAS_POR_ANO, rotulo: `Hoje, ${dataDoDia(mundo.dia).texto} do ano ${mundo.ano}`,
+  populacao: mundo.pessoas.length, comida: Math.round(comidaTotal(mundo)), madeira: Math.round(mundo.recursos.madeira),
+});
+
+function pontosDe(qual) {
+  if (qual === 'anual') return mundo.historico.map((h) => ({ ...h, quando: h.ano + 1, rotulo: `Fim do ano ${h.ano}` }));
+  return mundo.mensal.map((m) => ({ ...m, quando: m.ano + m.dia / DIAS_POR_ANO, rotulo: `${dataDoDia(m.dia).texto} do ano ${m.ano}` }));
+}
+
+/** Com muitos anos, um ponto por década: ano a ano viraria um rabisco. */
+function porDecada(anos) {
+  if (anos.length <= 60) return anos;
+  return [...Map.groupBy(anos, (h) => Math.ceil(h.ano / 10))].filter(([, lista]) => lista.length === 10).map(([decada, lista]) => ({
+    quando: decada * 10 + 1, rotulo: `Anos ${decada * 10 - 9} a ${decada * 10}`,
+    nascimentos: lista.reduce((s, h) => s + h.nascimentos, 0), mortes: lista.reduce((s, h) => s + h.mortes, 0),
+  }));
+}
+
+/** Um passo redondo que dá de 3 a 5 marcas. */
+function passoRedondo(tamanho, marcas = 4) {
+  const bruto = Math.max(tamanho / marcas, 1e-9);
+  const base = 10 ** Math.floor(Math.log10(bruto));
+  return [1, 2, 5, 10].map((n) => n * base).find((passo) => passo >= bruto);
+}
+
+function marcasDoTempo(de, ate, qual) {
+  if (qual === 'mensal' && ate - de < 2) {
+    const marcas = [];
+    const passo = Math.max(1, Math.ceil(((ate - de) * 12) / 5));
+    for (let mes = Math.ceil(de * 12 - 0.01); mes <= ate * 12 + 0.01; mes += passo) {
+      const dia = (((mes % 12) + 12) % 12) * 30;
+      marcas.push([mes / 12, dia === 0 ? `ano ${Math.round(mes / 12)}` : dataDoDia(dia).mes.slice(0, 3)]);
+    }
+    return marcas;
+  }
+  const passo = Math.max(1, passoRedondo(ate - de, 5));
+  const marcas = [];
+  for (let ano = Math.ceil(de / passo) * passo; ano <= ate; ano += passo) marcas.push([ano, `ano ${ano}`]);
+  return marcas;
+}
+
+function desenhar(area, { titulo, series }, pontos, qual) {
+  const largura = area.clientWidth || 420;
+  const maximo = Math.max(1, ...pontos.flatMap((p) => series.map((s) => p[s.campo])));
+  const passo = Math.max(1, passoRedondo(maximo));
+  const teto = Math.ceil(maximo / passo) * passo;
+  const [de, ate] = [pontos[0].quando, pontos.at(-1).quando];
+  const x = (q) => ESQUERDA + ((q - de) / (ate - de)) * (largura - ESQUERDA - DIREITA);
+  const y = (v) => TOPO + (1 - v / teto) * (ALTURA - TOPO - BASE);
+  const desenho = svg('svg', { viewBox: `0 0 ${largura} ${ALTURA}`, role: 'img', tabindex: 0, 'aria-label': `${titulo}. Use as setas para ler cada valor.` });
+  for (let v = 0; v <= teto; v += passo) {
+    desenho.append(svg('line', { class: 'grade', x1: ESQUERDA, x2: largura - DIREITA, y1: y(v), y2: y(v) }),
+      svg('text', { x: ESQUERDA - 8, y: y(v) + 4, 'text-anchor': 'end' }, numero.format(v)));
+  }
+  let fim = -Infinity;
+  for (const [quando, texto] of marcasDoTempo(de, ate, qual)) {
+    const meio = Math.min(Math.max(x(quando), ESQUERDA + 14), largura - DIREITA - 18);
+    if (meio - fim < 62) continue;
+    fim = meio;
+    desenho.append(svg('text', { x: meio, y: ALTURA - 6, 'text-anchor': 'middle' }, texto));
+  }
+  series.forEach((s, i) => {
+    const cor = `var(--serie-${i + 1})`;
+    const linha = pontos.map((p, k) => `${k ? 'L' : 'M'}${x(p.quando).toFixed(1)},${y(p[s.campo]).toFixed(1)}`).join('');
+    if (series.length === 1) desenho.append(svg('path', { d: `${linha}V${y(0)}H${x(de)}Z`, style: `fill: ${cor}; opacity: .1` }));
+    desenho.append(svg('path', { class: 'traco', d: linha, style: `stroke: ${cor}` }));
+  });
+  const mira = svg('g', { visibility: 'hidden' });
+  desenho.append(mira);
+  area.replaceChildren(desenho);
+
+  const dica = area.parentElement.querySelector('.dica');
+  let atual = pontos.length - 1;
+  const apontar = (indice) => {
+    atual = Math.max(0, Math.min(pontos.length - 1, indice));
+    const p = pontos[atual];
+    mira.setAttribute('visibility', 'visible');
+    mira.replaceChildren(svg('line', { class: 'mira', x1: x(p.quando), x2: x(p.quando), y1: TOPO, y2: y(0) }),
+      ...series.map((s, i) => svg('circle', { cx: x(p.quando), cy: y(p[s.campo]), r: 4.5, style: `fill: var(--serie-${i + 1}); stroke: var(--folha); stroke-width: 2` })));
+    dica.hidden = false;
+    dica.replaceChildren(...series.map((s, i) => {
+      const linha = criar('div', {}, criar('strong', { textContent: numero.format(p[s.campo]) }), ` ${s.nome}`);
+      linha.style.setProperty('--cor', `var(--serie-${i + 1})`);
+      return linha;
+    }), criar('small', { className: 'fraco', textContent: p.rotulo }));
+    const lado = area.offsetLeft + x(p.quando);
+    dica.style.left = `${lado + dica.offsetWidth + 16 > area.parentElement.clientWidth ? Math.max(4, lado - dica.offsetWidth - 12) : lado + 12}px`;
+    dica.style.top = `${area.offsetTop + 8}px`;
+  };
+  const sair = () => { mira.setAttribute('visibility', 'hidden'); dica.hidden = true; };
+  const seguir = (e) => {
+    const alvo = de + ((e.clientX - desenho.getBoundingClientRect().left - ESQUERDA) / (largura - ESQUERDA - DIREITA)) * (ate - de);
+    apontar(pontos.reduce((perto, p, i) => (Math.abs(p.quando - alvo) < Math.abs(pontos[perto].quando - alvo) ? i : perto), 0));
+  };
+  desenho.addEventListener('pointermove', seguir);
+  desenho.addEventListener('pointerdown', seguir);
+  desenho.addEventListener('pointerleave', sair);
+  desenho.addEventListener('focus', () => { if (desenho.matches(':focus-visible')) apontar(atual); });
+  desenho.addEventListener('blur', sair);
+  desenho.addEventListener('keydown', (e) => {
+    const passos = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }[e.key];
+    if (!passos) return;
+    e.preventDefault();
+    apontar(atual + passos);
+  });
+}
+
+const quadros = GRAFICOS.map((g) => {
+  const valor = criar('p', { className: g.destaque ? 'valor' : 'legenda' });
+  if (!g.destaque) {
+    valor.append(...g.series.map((s, i) => {
+      const item = criar('span', { textContent: s.nome });
+      item.style.setProperty('--cor', `var(--serie-${i + 1})`);
+      return item;
+    }));
+  }
+  const area = criar('div');
+  const figura = criar('figure', {}, criar('h2', { textContent: g.titulo }), valor, area, criar('div', { className: 'dica', hidden: true }));
+  $('graficos').append(figura);
+  return { g, valor, area, figura };
+});
+
+function mostrarTudo() {
+  modo ??= mundo.historico.length >= 5 ? 'anual' : 'mensal';
+  for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
+  $('agora').textContent = `Hoje é ${dataDoDia(mundo.dia).texto} do ano ${mundo.ano}. Um mês da vila dura 4 minutos, e um ano, 48.`;
+  for (const { g, valor, area, figura } of quadros) {
+    if (g.destaque) {
+      const [quanto, texto] = g.destaque(mundo);
+      valor.replaceChildren(criar('strong', { textContent: quanto }), ` ${texto}`);
+    }
+    if (figura.matches(':hover, :focus-within') && area.firstChild) continue; // não tira o desenho de quem está lendo
+    const qual = g.soAnual ? 'anual' : modo;
+    const anotados = [...pontosDe(qual), ...(g.soAnual ? [] : [hoje()])].filter((p) => g.series.every((s) => p[s.campo] != null));
+    const pontos = g.soAnual ? porDecada(anotados) : anotados;
+    if (g.soAnual) figura.firstChild.textContent = `${g.titulo} por ${pontos === anotados ? 'ano' : 'década'}`;
+    if (pontos.length > 1 && pontos.at(-1).quando > pontos[0].quando) desenhar(area, g, pontos, qual);
+    else area.replaceChildren(criar('p', { className: 'fraco', textContent: g.soAnual ? 'Este gráfico começa quando a vila completar dois anos anotados.' : 'O primeiro ponto é anotado na virada do mês. Volte em alguns minutos.' }));
+  }
+  mostrarTabela();
+}
+
+function mostrarTabela() {
+  if (!$('tabela').closest('details').open) return;
+  const campos = [['populacao', 'Moradores'], ['comida', 'Comida (rações)'], ['madeira', 'Madeira (m³)'],
+    ...(modo === 'anual' ? [['nascimentos', 'Nascimentos'], ['mortes', 'Mortes']] : [])];
+  $('tabela').replaceChildren(
+    criar('thead', {}, criar('tr', {}, ...['Quando', ...campos.map(([, nome]) => nome)].map((t) => criar('th', { scope: 'col', textContent: t })))),
+    criar('tbody', {}, ...[...pontosDe(modo), hoje()].reverse().map((p) => criar('tr', {}, criar('td', { textContent: p.rotulo }),
+      ...campos.map(([campo]) => criar('td', { textContent: p[campo] == null ? '' : numero.format(p[campo]) }))))));
+}
+
+for (const b of document.querySelectorAll('[data-modo]')) b.addEventListener('click', () => { modo = b.dataset.modo; mostrarTudo(); });
+$('tabela').closest('details').addEventListener('toggle', () => { if (mundo) mostrarTabela(); });
+let largura = innerWidth;
+addEventListener('resize', () => { if (mundo && innerWidth !== largura) { largura = innerWidth; mostrarTudo(); } });
+
+async function abrir() {
+  mundo = await viverAteAgora((ano) => { $('agora').textContent = `Alcançando o presente… ano ${ano}`; });
+  mostrarTudo();
+  manterVivo(mostrarTudo);
+}
+abrir().catch((erro) => {
+  console.error(erro);
+  $('agora').textContent = 'Não consegui abrir os gráficos. Recarregue a página para tentar de novo.';
+});
+</script>
+</body>
+</html>

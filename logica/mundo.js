@@ -30,8 +30,9 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 4;
-const MAXIMO_HISTORICO = 1000;
+const VERSAO = 5;
+const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
+const MESES_GUARDADOS = 120;
 
 export const PORTES = [
   { nome: 'sítio', minimo: 0 },
@@ -82,7 +83,9 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     chefes: [],
     eventos: [],
     marcos: [],
-    historico: [],
+    historico: [], // um resumo por ano
+    mensal: [], // um resumo por mês, dos últimos dez anos
+    esquecidos: [], // linhas da árvore genealógica ainda não guardadas em arquivo
     estatisticas: {
       nascimentos: 0, mortes: 0, casamentos: 0, chegadas: 0, partidas: 0, picoPopulacao: 0, maiorGeracao: 1,
     },
@@ -169,6 +172,7 @@ function viverUmDia(mundo) {
   cuidarDasFerramentas(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
   conferirPorte(mundo);
+  if (dia % 30 === 0) anotarMes(mundo);
   escreverODia(mundo);
   if (dia === DIAS_POR_ANO - 1) fecharLivroDoAno(mundo, mundo.inicioDoAno);
 }
@@ -185,6 +189,8 @@ function conferirPorte(mundo) {
 }
 
 function fecharAno(mundo) {
+  const { nascimentos, mortes, casamentos } = mundo.estatisticas;
+  const antes = mundo.inicioDoAno ?? { nascimentos: 0, mortes: 0, casamentos: 0 };
   mundo.inicioDoAno = { ...mundo.estatisticas };
   mundo.historico.push({
     ano: mundo.ano - 1,
@@ -195,8 +201,19 @@ function fecharAno(mundo) {
     madeira: Math.round(mundo.recursos.madeira),
     vacas: mundo.rebanho.vacas,
     ovelhas: mundo.rebanho.ovelhas,
+    nascimentos: nascimentos - antes.nascimentos,
+    mortes: mortes - antes.mortes,
+    casamentos: casamentos - antes.casamentos,
   });
-  if (mundo.historico.length > MAXIMO_HISTORICO) mundo.historico.shift();
+  mundo.historico = mundo.historico.filter((h) => h.ano % 10 === 0 || h.ano > mundo.ano - ANOS_DETALHADOS);
+}
+
+function anotarMes(mundo) {
+  mundo.mensal.push({
+    ano: mundo.ano, dia: mundo.dia, populacao: mundo.pessoas.length,
+    comida: Math.round(comidaTotal(mundo)), madeira: Math.round(mundo.recursos.madeira),
+  });
+  if (mundo.mensal.length > MESES_GUARDADOS) mundo.mensal.shift();
 }
 
 export function avancarDias(mundo, dias) {
@@ -260,6 +277,17 @@ function acrescentarVersao4(mundo) {
   }
 }
 
+/** Versão 5: números por mês e linhas da árvore. Nascimentos e mortes de anos passados saem do livro do escriba. */
+function acrescentarVersao5(mundo) {
+  Object.assign(mundo, { mensal: [], esquecidos: [] });
+  const registros = [...mundo.estante, mundo.livro].flatMap((l) => l.registros);
+  for (const h of mundo.historico) {
+    if (h.ano < (mundo.estante[0] ?? mundo.livro).deAno) continue; // esse livro já está em arquivo
+    const quantos = (tipo) => registros.filter((r) => r.ano === h.ano && r.tipo === tipo).length;
+    Object.assign(h, { nascimentos: quantos('nascimento'), mortes: quantos('morte'), casamentos: quantos('casamento') });
+  }
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -269,6 +297,7 @@ export function carregar(texto, terreno) {
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
   if (mundo.versao < 4) acrescentarVersao4(mundo);
+  if (mundo.versao < 5) acrescentarVersao5(mundo);
   if (mundo.versao < 2) atualizarParaVersao2(mundo);
   if (mundo.versao < 3) {
     completarLivro(mundo);
@@ -278,5 +307,6 @@ export function carregar(texto, terreno) {
     povoarMata(mundo);
     mundo.versao = 4;
   }
+  mundo.versao = VERSAO;
   return mundo;
 }

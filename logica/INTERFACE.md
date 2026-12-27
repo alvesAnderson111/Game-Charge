@@ -60,7 +60,9 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `escriba` | `{titularId, interino, lista}` |
 | `livro`, `estante` | volume aberto da crônica; volumes fechados ainda não guardados em arquivo |
 | `eventos`, `marcos` | `{id, ano, dia, tipo, texto, pessoas, lugar}`; os 400 últimos; os históricos |
-| `historico` | um resumo por ano |
+| `historico` | um resumo por ano: `{ano, populacao, casas, campos, comida, madeira, vacas, ovelhas, nascimentos, mortes, casamentos}`; depois de 500 anos, um em cada dez |
+| `mensal` | `{ano, dia, populacao, comida, madeira}` dos últimos 120 meses |
+| `esquecidos` | linhas da árvore que ainda não foram para `estado/linhagem.json` |
 
 - `x`, `y` são o canto noroeste, em células. Índice de célula = `y * largura + x`.
 - `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`.
@@ -100,6 +102,13 @@ irmaos [], filhos [], amigos [], desafetos [], vinculoComEscriba, lembrancas [{a
 arvore {ancestrais: {…, pai, mae}, descendentes: {…, filhos}}`
 
 Parentes e amigos vêm como `{id, nome, sexo, vivo, partiu, idade, anoNascimento, anoMorte}`, prontos para abrir outra ficha.
+
+## Árvore genealógica
+
+`arvoreGenealogica(mundo, antigos)`, com `antigos` vindo de `estado/linhagem.json`, devolve um `Map` de id para
+`{id, nome, sexo, familia, geracao, nasceu, saiu, idade, vivo, partiu, fundador, paiId, maeId, pares [ids], filhos [ids]}`
+com todos os que já existiram. `descendentesDe(gente, ids)` e `caminhoDeOrigem(gente, id)` andam por ela.
+A página abre em uma pessoa com `arvore.html#id`.
 
 ## Mudar o temperamento do mundo
 

@@ -6,4 +6,6 @@ export { passoDoTempo } from './tempo.js';
 export { ESPECIES } from './fauna.js';
 export { podeAndar, porta } from './passagem.js';
 export { ficha, ATIVIDADES, NOMES_OFICIO } from './ficha.js';
+export { arvoreGenealogica, caminhoDeOrigem, descendentesDe } from './linhagem.js';
+export { comidaTotal, consumoDiario } from './despensa.js';
 export { criarTerrenoTeste } from './terreno-teste.js';

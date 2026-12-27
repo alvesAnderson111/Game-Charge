@@ -16,7 +16,7 @@ e publica o site. Entre uma vez e outra, a página de quem abre continua a conta
 ## Pastas
 
 - `logica/`: a simulação e a crônica do escriba. Veja a [interface](logica/INTERFACE.md). `npm test` testa, `npm run cronica` conta uma história no terminal.
-- `cronica.html`: o livro do escriba e os moradores.
+- `cronica.html`: o livro do escriba e os moradores. `arvore.html`: as famílias desde os fundadores. `graficos.html`: população, comida e madeira. O que têm em comum está em `paginas/`.
 - `mundo/`: terreno real em dados (`terreno.json`, `relevo-fino.json`) e o [estudo do relevo](mundo/ESTUDO.md).
 - `visual/`: desenho em three.js. Só lê o estado da vila, nunca o altera.
 - `ferramentas/relevo/`: gera os dados do terreno.

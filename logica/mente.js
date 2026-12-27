@@ -282,7 +282,7 @@ export function envelhecerMentes(mundo) {
 const FRASES_SONHO = {
   casa_propria: (nome) => `${nome} realizou o sonho de ter a própria casa.`,
   familia_grande: (nome, p) => `${nome} sonhava com uma família grande e já tem ${p.filhos} filhos.`,
-  mestre: (nome, p) => `Depois de ${p.anosNoOficio} anos, todos reconhecem ${nome} como mestre no ofício de ${OFICIOS[p.profissao]}.`,
+  mestre: (nome, p) => `${p.anosNoOficio > 1 ? `Depois de ${p.anosNoOficio} anos, todos` : 'Todos'} reconhecem ${nome} como mestre no ofício de ${OFICIOS[p.profissao]}.`,
   ver_o_mundo: (nome) => `${nome} voltou de uma longa viagem para além do vale, com muitas histórias.`,
   viver_em_paz: (nome, p) => `${nome} chegou aos ${p.idade} anos em paz, como sempre quis.`,
   ser_corajoso: (nome) => `${nome} atravessou as montanhas em pleno inverno, e só se fala nisso.`,

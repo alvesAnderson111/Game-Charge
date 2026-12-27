@@ -80,7 +80,8 @@ jobs:
       - name: Montar o site
         run: |
           mkdir _site
-          cp -r index.html cronica.html logica mundo visual estado _site/
+          cp -r *.html logica mundo paginas visual estado _site/
+          if [ -d som ]; then cp -r som _site/; fi
           node logica/publicar.js _site
 
       - uses: actions/upload-pages-artifact@v5
