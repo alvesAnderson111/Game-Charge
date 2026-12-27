@@ -35,9 +35,9 @@ export function criarArvores(t, terreno) {
   };
   const gCopa = juntar([bola(0.42, 0, 1.25, 0, 1), bola(0.3, 0.2, 0.98, 0.12, 0), bola(0.27, -0.17, 1.6, -0.07, 0)]);
 
-  const mPinus = materialNeve({ vertexColors: true }, { neve: 0.8 });
-  const mTronco = materialNeve({ vertexColors: true }, { neve: 0.4 });
-  const mCopa = materialNeve({ vertexColors: true }, { folha: true, neve: 0.7 });
+  const mPinus = materialNeve({ vertexColors: true }, { neve: 0.8, vento: true });
+  const mTronco = materialNeve({ vertexColors: true }, { neve: 0.4, vento: true });
+  const mCopa = materialNeve({ vertexColors: true }, { folha: true, neve: 0.7, vento: true });
   const grupo = new THREE.Group(), copas = [], blocos = [], c = new THREE.Color();
   const malha = (g, m, l, esfera) => {
     const i = new THREE.InstancedMesh(g, m, l.length); i.castShadow = i.receiveShadow = true; i.boundingSphere = esfera; grupo.add(i); return i;
@@ -60,6 +60,20 @@ export function criarArvores(t, terreno) {
     blocos.push({ l, malhas: [mt, mc] });
   }
 
+  // tocos de quem foi cortada, e arvores tombando
+  const gToco = juntar([peca(new THREE.CylinderGeometry(0.085, 0.11, 0.13, 7), '#7a4a2c', 0, 0.065, 0), peca(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 7), '#e6c08a', 0, 0.135, 0)]);
+  const TOCOS = 1500, tocos = new THREE.InstancedMesh(gToco, materialNeve({ vertexColors: true }, { neve: 0.8 }), TOCOS), cortadas = new Set();
+  tocos.count = 0; tocos.castShadow = tocos.receiveShadow = true; tocos.frustumCulled = false; grupo.add(tocos);
+  const gToras = juntar([0, 1, 2].flatMap((i) => [peca(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 7), '#8a5a35', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.045, 0.045, 0.63, 7), '#e6c08a', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2)]));
+  const quedas = []; let estreia = true;
+  function tombar(a, pinheiro, s) {
+    if (quedas.length > 12) return;
+    const g = new THREE.Group(), corpo = new THREE.Group(); g.position.set(a.px - N / 2, a.h, a.py - N / 2); g.rotation.y = a.g; g.scale.setScalar(s);
+    for (const m of pinheiro ? [new THREE.Mesh(gPinus, mPinus)] : [new THREE.Mesh(gTronco, mTronco), new THREE.Mesh(gCopa, mCopa)]) { m.castShadow = true; corpo.add(m); }
+    const toras = new THREE.Mesh(gToras, mTronco); toras.position.z = 0.5; toras.visible = false; toras.castShadow = true;
+    g.add(corpo, toras); grupo.add(g); quedas.push({ g, corpo, toras, t: 0 });
+  }
+
   const o = new THREE.Object3D(), atual = new Map();
   let bloqueio = new Set();
   function tamanho(a, madeira) {
@@ -72,7 +86,9 @@ export function criarArvores(t, terreno) {
     l.forEach((a, i) => {
       const s = tamanho(a, madeira);
       if (atual.get(a) === s) return;
-      atual.set(a, s); mudou = true;
+      const antes = atual.get(a); atual.set(a, s); mudou = true;
+      // cortada de uma vez: tomba e deixa o toco. Limpeza para casa ou campo nao deixa nada
+      if (!s && !bloqueio.has(a.k) && t.madeira[a.k] > a.limiar) { cortadas.add(a); if (antes > 0.4 && !estreia) tombar(a, malhas.length === 1, antes); } else cortadas.delete(a);
       o.position.set(a.px - N / 2, a.h - 0.04, a.py - N / 2); o.rotation.y = a.g; o.scale.setScalar(s || 1e-5); o.updateMatrix();
       for (const m of malhas) m.setMatrixAt(i, o.matrix);
     });
@@ -88,6 +104,20 @@ export function criarArvores(t, terreno) {
       for (const p of mundo.caminhos) bloqueio.add(p.y * N + p.x);
       const madeira = mundo.madeira || t.madeira;
       for (const b of blocos) escrever(b.l, b.malhas, madeira);
+      estreia = false; tocos.count = 0; o.scale.setScalar(1);
+      for (const a of cortadas) {
+        if (tocos.count >= TOCOS) break;
+        o.position.set(a.px - N / 2, a.h - 0.01, a.py - N / 2); o.rotation.y = a.g; o.scale.setScalar(a.e); o.updateMatrix(); tocos.setMatrixAt(tocos.count++, o.matrix);
+      }
+      tocos.instanceMatrix.needsUpdate = true;
+    },
+    quadro(dt) {
+      for (let i = quedas.length - 1; i >= 0; i--) {
+        const q = quedas[i]; q.t += dt;
+        const k = Math.min(1, Math.max(0, (q.t - 0.5) / 1.3)); q.corpo.rotation.x = k * k * 1.5 + (q.t < 0.5 ? Math.sin(q.t * 40) * 0.02 : 0);
+        if (q.t > 3.2) { q.corpo.visible = false; q.toras.visible = true; }
+        if (q.t > 14) { grupo.remove(q.g); quedas.splice(i, 1); }
+      }
     },
   };
 }

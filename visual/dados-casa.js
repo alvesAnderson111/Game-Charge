@@ -36,6 +36,11 @@ export function dadosDaCasa(mundo, id) {
     const consumo = consumoDiario(mundo);
     if ((b.tipo === 'armazem' || b.tipo === 'celeiro') && b.estado === 'pronta' && consumo) d.despensa.push(`Estoque comum da vila: comida para ${dias(mundo.recursos.comida / consumo)}`);
   }
+  if (b.tipo === 'oficina' && b.estado === 'pronta') {
+    const { ferro, ferramentas } = mundo.recursos;
+    if (ferramentas != null) d.despensa.push(`Ferramentas prontas: ${Math.floor(typeof ferramentas === 'number' ? ferramentas : Object.values(ferramentas).reduce((s, v) => s + v, 0))}`);
+    if (ferro != null) d.despensa.push(`Ferro: ${Math.floor(ferro)}`);
+  }
   // o que aconteceu neste lugar
   const vistos = new Set();
   d.historia = [...mundo.marcos, ...mundo.eventos].filter((e) => e.lugar && e.lugar.x === b.x && e.lugar.y === b.y && !vistos.has(e.id) && vistos.add(e.id))

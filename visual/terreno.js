@@ -121,8 +121,9 @@ export function criarTerreno(t, fino) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vNor = normal; vMapa = uv;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
+        #define TEM_TEMPO
         varying vec3 vMundo; varying vec3 vNor; varying vec2 vMapa;
-        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo, uFlor; uniform sampler2D tPedra;
+        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo, uFlor, uChuva; uniform sampler2D tPedra;
         ${RUIDO}\n${NEVE}
         float gAgua; vec2 gOnda; float gRocha;`)
       .replace('#include <color_fragment>', `
@@ -176,10 +177,14 @@ export function criarTerreno(t, fino) {
         float espuma = smoothstep(.44,.5,m.r)*(1.-smoothstep(.53,.62,m.r)) * smoothstep(.36,.6,w2+.16*sin(uTempo*.8+g1*20.));
         mar = mix(mar, vec3(.62,.72,.72), espuma*mix(.25,.5,perto));
         mar += vec3(.1,.17,.16)*step(.66,w2+w1*.25)*perto;
+        // pingos de chuva: aneis que abrem na agua
+        vec2 gq = floor(p*2.6), gf = fract(p*2.6)-.5; float gt = fract(uTempo*1.1+aleat(gq)*7.), gr = length(gf-(vec2(aleat(gq+3.),aleat(gq+9.))-.5)*.4);
+        mar += vec3(.16,.2,.2)*uChuva*detalhe*step(abs(gr-gt*.3),.035)*(1.-gt);
+        cor *= 1.-.2*uMolhado*(1.-nv);
         cor = mix(cor, mar, ag);
         cor = mix(cor, mix(vec3(.16,.3,.32), vec3(.75,.82,.84), smoothstep(.12,.4,incl)*(.3+.55*ruido(vec2(p.x*7.,p.y*7.)+uTempo*1.5))), ri*.9);
         gAgua = max(ag, ri); gOnda = (vec2(w1,w2)-.47)*.2*perto;
-        diffuseColor.rgb = cor;`)
+        diffuseColor.rgb = cor*nuvens(vMundo);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .55, gAgua);')
       .replace('#include <normal_fragment_maps>', `
         vec2 b = vec2(ruido(p*6.+3.1)-ruido(p*6.+vec2(3.6,3.1)), ruido(p*6.+9.)-ruido(p*6.+vec2(9.,9.5)));

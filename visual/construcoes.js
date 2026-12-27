@@ -3,6 +3,7 @@ import * as THREE from './lib/three.module.js';
 import { materialNeve, comum } from './neve.js';
 import { nivelDoTablado } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
+import { lampiao } from './estacoes.js';
 
 const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
 const REBOCO = ['#d9c9a0', '#cbbf9f', '#dcbf8c', '#bcc2a2', '#d8b7a0'];
@@ -194,7 +195,7 @@ export function criarConstrucoes(terreno) {
         v.position.set(cx - N / 2, b.tipo === 'ponte' || b.tipo === 'pier' ? nivelDoTablado(terreno, b) : Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
         v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
         v.obra = new THREE.Mesh(m.corpo, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
-        if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz); v.add(v.luz); }
+        if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz.clone()); v.add(v.luz); }
         v.updateMatrixWorld(); vivas.set(b.id, v); grupo.add(v);
       }
       const obra = b.estado === 'obra', fase = b.fase || (b.progresso < 1 / 3 ? 1 : b.progresso < 2 / 3 ? 2 : 3);
@@ -202,7 +203,7 @@ export function criarConstrucoes(terreno) {
       v.obra.visible = obra; if (obra) v.obra.geometry = etapa(b.tipo, fase, compr(b));
       v.corpo.visible = !obra || (fase === 3 && !deAgua);
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
-      if (v.luz) v.luz.visible = b.estado === 'pronta';
+      v.pronta = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));
     }
     for (const [id, v] of vivas) if (!vistos.has(id)) { grupo.remove(v); vivas.delete(id); }
@@ -222,10 +223,11 @@ export function criarConstrucoes(terreno) {
       }
       return melhor;
     },
-    quadro(noite, pxPorCelula) {
+    quadro(hora, noite, pxPorCelula) {
       const v = vivas.get(escolhida); seta.visible = !!v;
       if (v) { seta.position.copy(v.position); seta.position.y += (ALTURA[v.tipo] || 1.75) + Math.sin(comum.uTempo.value * 3) * 0.08; }
-      luz.opacity = noite; matF.uniforms.uEscala.value = pxPorCelula;
+      for (const [id, k] of vivas) if (k.luz) { const l = k.pronta ? lampiao(id, hora, noite) : 0; k.luz.visible = l > 0.02; k.luz.material.opacity = l; }
+      matF.uniforms.uEscala.value = pxPorCelula;
     },
   };
 }
