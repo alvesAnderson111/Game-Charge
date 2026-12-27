@@ -77,7 +77,7 @@ test('quem carrega sai da origem e chega a um lugar aonde se anda', () => {
       assert.ok(podeAndar(mundo, p.entregaX, p.entregaY));
     }
   }
-  for (const caso of ['carregar/madeira', 'cortar_lenha/madeira', 'lavrar/comida', 'cacar/comida']) assert.ok(vistas.has(caso), caso);
+  for (const caso of ['carregar/madeira', 'cortar_lenha/madeira', 'recolher/comida', 'cacar/comida']) assert.ok(vistas.has(caso), caso);
 });
 
 test('os bichos andam em terra firme, têm filhotes e não somem do vale', () => {

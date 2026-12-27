@@ -32,7 +32,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 6;
+const VERSAO = 7;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -332,6 +332,8 @@ export function carregar(texto, terreno) {
     mundo.versao = 4;
   }
   if (mundo.versao < 6) acrescentarVersao6(mundo);
+  // Versão 7: os feixes são levados do campo. Os de antes já estavam contados nas despensas.
+  if (mundo.versao < 7) for (const campo of mundo.campos) Object.assign(campo, { colheita: 0, feixes: 0 });
   mundo.versao = VERSAO;
   return mundo;
 }

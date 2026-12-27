@@ -27,6 +27,9 @@ export function origem(mundo, coisa) {
   return lugares.find((l) => l.guarda[coisa] >= 4) ?? lugares.reduce((a, b) => (b.guarda[coisa] > a.guarda[coisa] ? b : a));
 }
 
+/** Há madeira para o inverno de todas as casas e para a próxima obra: o machado pode esperar. */
+export const madeiraSobrando = (mundo) => mundo.recursos.madeira >= 60 + casasProntas(mundo).length * 12;
+
 /** O ponto aonde se chega para guardar ou buscar. */
 export const acesso = (mundo, lugar) =>
   (lugar === mundo.patio ? { x: lugar.x + 0.5, y: lugar.y + 1.5 } : porta(mundo, lugar));
