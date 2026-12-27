@@ -44,7 +44,8 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `campos` | `{id, x, y, largura, altura, estagio}` |
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
-| `recursos` | `{comida, madeira}` |
+| `recursos` | `{comida, madeira}` do depósito comum; cada casa tem ainda `despensa` e `lenha` |
+| `surto` | `null` ou `{nome, desde, casos, mortes}` |
 | `rebanho` | `{vacas, ovelhas}` (cabeças; pastam em volta de `pasto`, `{x, y}`) |
 | `fome` | 0..1 |
 | `festa` | `null` ou `{nome, ate}` |
@@ -62,7 +63,7 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 ### Pessoas
 
 `id, nome, patronimico, familia, sexo ('F'|'M'), idade, paiId, maeId, conjugeId, casaId, profissao,
-atividade, x, y, trabalhoX, trabalhoY, humor, tracos, talento, sonho, lacos, lembrancas, aprendiz`
+atividade, x, y, trabalhoX, trabalhoY, humor, tracos, talento, habilidades, fome, frio, doenca, sonho, lacos, lembrancas, aprendiz`
 
 O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da fazenda da linhagem.
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
@@ -75,7 +76,8 @@ As atividades e seus textos estão em `ATIVIDADES`.
 
 `id, nome (completo), familia, patronimico, sexo, idade, vivo, partiu, anoNascimento, anoMorte,
 morte {ano, dia, causa}, geracao, fundador, chefe, aprendizDeEscriba, resumo, jeito [textos], tracos {0..100},
-profissao, talento, atividade, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],
+profissao, talento, habilidades [{oficio, nivel}], atividade, doenca,
+necessidades {fome, sono, frio, companhia: 0..100}, despensa {comida, lenha}, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],
 irmaos [], filhos [], amigos [], desafetos [], vinculoComEscriba, lembrancas [{ano, idade, texto}] recentes primeiro,
 arvore {ancestrais: {…, pai, mae}, descendentes: {…, filhos}}`
 

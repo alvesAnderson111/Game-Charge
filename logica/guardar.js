@@ -8,7 +8,7 @@ import { abrirMundo, carregar, salvar, sincronizar } from './index.js';
 
 const pasta = process.argv[2];
 if (!pasta) throw new Error('Uso: node logica/guardar.js <pasta> [semente]');
-const semente = Number(process.argv[3] ?? 1);
+const semente = Number(process.argv[3] ?? 1); // só vale quando o mundo ainda não nasceu
 mkdirSync(pasta, { recursive: true });
 
 const caminho = (nome) => join(pasta, nome);

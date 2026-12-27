@@ -100,7 +100,7 @@ function lugarParaPier(mundo) {
         const [dx, dy] = VIZINHOS[rotacao];
         const terra = (y + dy) * largura + x + dx;
         const fundo = (y - dy) * largura + x - dx;
-        if (agua[terra] || ocupacao[terra] === CONSTRUCAO || !agua[fundo] || ocupacao[fundo]) continue;
+        if (agua[terra] || ocupacao[terra] === CONSTRUCAO || ocupacao[terra] === CAMPO || !agua[fundo] || ocupacao[fundo]) continue;
         const pertoDeOutro = mundo.construcoes.some(
           (c) => c.tipo === 'pier' && Math.hypot(c.x - x, c.y - y) < 6);
         if (pertoDeOutro) continue;
@@ -114,6 +114,17 @@ function lugarParaPier(mundo) {
     }
   }
   return melhor;
+}
+
+/** A porta olha para o centro, a não ser que ali haja uma lavoura ou outra casa. */
+function escolherRotacao(mundo, area) {
+  const { agua, ocupacao } = indice(mundo);
+  const preferida = virarParaCentro(mundo, area);
+  const livre = [0, 1, 3, 2].map((giro) => (preferida + giro) % 4).find((rotacao) => {
+    const porta = celulaDaPorta(mundo, area, rotacao);
+    return !agua[porta] && (ocupacao[porta] === LIVRE || ocupacao[porta] === CAMINHO);
+  });
+  return livre ?? preferida;
 }
 
 function virarParaCentro(mundo, area) {
@@ -132,6 +143,7 @@ function celulaDaPorta(mundo, { x, y, largura, altura }, rotacao) {
 function tracarRota(mundo, origem) {
   const { largura, altura, elevacao } = mundo.terreno;
   const { agua, ocupacao } = indice(mundo);
+  if (agua[origem] || (ocupacao[origem] !== LIVRE && ocupacao[origem] !== CAMINHO)) return [];
   const destino = mundo.centro.y * largura + mundo.centro.x;
   const estimativa = (c) =>
     0.35 * Math.hypot((c % largura) - mundo.centro.x, Math.floor(c / largura) - mundo.centro.y);
@@ -218,7 +230,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
   const lugar = tipo === 'pier' ? lugarParaPier(mundo) : lugarParaConstrucao(mundo, tipo);
   if (!lugar) return null;
   const { entrada, ...area } = lugar;
-  const rotacao = area.rotacao ?? virarParaCentro(mundo, area);
+  const rotacao = area.rotacao ?? escolherRotacao(mundo, area);
   const obra = {
     id: novoId(mundo), tipo, ...area, rotacao,
     estado: pronta ? 'pronta' : 'obra',

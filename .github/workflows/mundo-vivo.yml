@@ -1,0 +1,83 @@
+# Mantém a cidade no ar sozinha. A cada 4 horas a simulação vive os dias que
+# passaram, guarda o presente na branch "mundo-vivo" e publica o site.
+# Entre uma vez e outra, a própria página continua a simulação até a hora real.
+name: Mundo vivo
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+# Nunca dois ao mesmo tempo: o mundo tem um só presente.
+concurrency:
+  group: mundo-vivo
+  cancel-in-progress: false
+
+jobs:
+  viver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Buscar o último presente
+        run: |
+          mkdir -p estado
+          # 2 = a branch ainda não existe (o mundo vai nascer). Qualquer outro erro
+          # para tudo, para uma falha de rede nunca apagar a história.
+          codigo=0
+          git ls-remote --exit-code --heads origin mundo-vivo > /dev/null || codigo=$?
+          if [ "$codigo" -eq 0 ]; then
+            git fetch --depth 1 origin mundo-vivo
+            git archive FETCH_HEAD | tar -x -C estado
+            test -s estado/mundo.json
+          elif [ "$codigo" -ne 2 ]; then
+            exit "$codigo"
+          fi
+
+      - name: Viver até agora
+        run: node logica/guardar.js estado
+
+      - name: Guardar o presente
+        run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/indice"
+          git --work-tree=estado add --all --force .
+          arvore=$(git write-tree)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Um commit só, sempre trocado: a branch não engorda.
+          versao=$(git commit-tree "$arvore" -m "Presente da cidade")
+          git push --force origin "$versao:refs/heads/mundo-vivo"
+
+      - name: Montar o site
+        run: |
+          mkdir _site
+          cp -r index.html cronica.html logica mundo visual estado _site/
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: publicar
+        uses: actions/deploy-pages@v5
+
+      - name: Não deixar o agendamento dormir
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # O GitHub desliga agendamentos de repositórios parados há muito tempo.
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mundo-vivo.yml/enable" || true

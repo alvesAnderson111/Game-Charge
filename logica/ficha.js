@@ -87,7 +87,7 @@ function resumo(mundo, p, filhos) {
   }
   if (!p.vivo) {
     frases.push(p.partiu ? `Partiu do vale no ano ${anoMorte}, aos ${p.idade} anos.`
-      : p.idade < 1 ? `Morreu ainda bebê, no ano ${anoMorte}.` : `Morreu no ano ${anoMorte}, aos ${p.idade} ano${p.idade > 1 ? 's' : ''}, de ${p.causa}.`);
+      : p.idade < 1 ? `Morreu ainda bebê, no ano ${anoMorte}.` : `Morreu no ano ${anoMorte}, aos ${p.idade} ano${p.idade > 1 ? 's' : ''}, ${p.causa === 'acidente' ? 'em um acidente' : `de ${p.causa}`}.`);
   }
   return frases.join(' ');
 }
