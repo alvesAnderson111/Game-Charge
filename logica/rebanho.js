@@ -2,7 +2,7 @@
 import { sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { LIVRE, casasProntas, indice, prontas, registrar } from './estado.js';
-import { regiaoDoCentro, regioes } from './passagem.js';
+import { porta, regiaoDoCentro, regioes } from './passagem.js';
 import { produtividade } from './mente.js';
 
 const DIA_CRIAS = 40;
@@ -41,6 +41,9 @@ export function cuidarDoRebanho(mundo) {
     mundo.pasto = null;
     pasto(mundo, usado);
   }
+  // No inverno o rebanho fica junto do curral.
+  const [curral] = prontas(mundo, 'curral');
+  if (mundo.dia === 270 && curral) mundo.pasto = porta(mundo, curral);
   if (mundo.dia === DIA_CRIAS) {
     for (const [especie, taxa] of Object.entries(CRIAS)) {
       rebanho.filhotes[especie] = rebanho[especie] >= 2 ? Math.floor(rebanho[especie] * taxa + sortear(mundo)) : 0;
@@ -51,7 +54,7 @@ export function cuidarDoRebanho(mundo) {
     rebanho.filhotes = { vacas: 0, ovelhas: 0 }; // já cresceram
     const regras = configuracao.rebanho;
     const vagas = 2 + Math.floor(casasProntas(mundo).length * regras.vacasPorCasa) +
-      prontas(mundo, 'celeiro').length * regras.vacasPorCeleiro;
+      (prontas(mundo, 'celeiro').length + prontas(mundo, 'curral').length) * regras.vacasPorCeleiro;
     abater(mundo, 'vacas', rebanho.vacas - vagas);
     abater(mundo, 'ovelhas', rebanho.ovelhas - Math.floor(vagas * regras.ovelhasPorVaca));
     if (rebanho.vacas < 2 && mundo.fome < 0.1) rebanho.vacas = 2; // trocadas com os vales vizinhos
@@ -67,6 +70,13 @@ export function cuidarDoRebanho(mundo) {
     }
   }
   return leite;
+}
+
+/** De manhã: quem cuida dos animais vai aonde eles estão. */
+export function escalarPastores(mundo) {
+  for (const { isolado, rotina } of mundo.pessoas) {
+    if (!isolado && ['cuidar_animais', 'pastorear'].includes(rotina?.atividade)) Object.assign(rotina, pasto(mundo));
+  }
 }
 
 function abater(mundo, especie, quantos) {

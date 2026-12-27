@@ -6,7 +6,7 @@ import {
   casasProntas, indice, nomeCompleto, primeiraVez, registrar,
 } from './estado.js';
 import {
-  TERRA_NUA, abrirCampo, cuidarDasCasas, faseDaObra, iniciarObra, planejarObras, trabalharNasObras,
+  TERRA_NUA, abrirCampo, abrirPatio, cuidarDasCasas, faseDaObra, iniciarObra, planejarObras, trabalharNasObras,
 } from './construcao.js';
 import {
   abandonarIlhados, cuidarDaMadeira, distribuirTrabalho, escalarCacadores, planejarCampos, posicionar,
@@ -20,8 +20,10 @@ import { cuidarDaLideranca, festejar } from './tradicoes.js';
 import { comer, comidaTotal } from './despensa.js';
 import { passarDoencas, talvezComeceSurto } from './doencas.js';
 import { cuidarDosCampos, escalarLavradores } from './lavoura.js';
-import { cuidarDoRebanho } from './rebanho.js';
-import { escalarCarregadores, levarMaterial } from './carga.js';
+import { cuidarDoRebanho, escalarPastores } from './rebanho.js';
+import { acertarGuarda, guardaVazia } from './armazem.js';
+import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
+import { cumprirRecados, escalarRecados } from './necessidades.js';
 import { receberMercador } from './comercio.js';
 import { cuidarDaFauna, povoarMata } from './fauna.js';
 import { cuidarDasFerramentas } from './ferramentas.js';
@@ -30,7 +32,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 5;
+const VERSAO = 6;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -68,6 +70,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     tempo: tempoInicial(), // o que faz hoje: { tipo, forca, ate }
     umidade: 0.5, // da terra, 0..1
     pasto: null,
+    patio: null, // onde fica ao relento o que não cabe no armazém
     ultimoAbateDeFome: null,
     ultimaColheita: 0,
     clima: 1, // 1 = ano normal; menos, frio e chuva; mais, sol e fartura
@@ -103,14 +106,14 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     marido.casaId = esposa.casaId = casa.id;
     familias.push(`${nomeCompleto(esposa)} e ${nomeCompleto(marido)}`);
   }
+  abrirPatio(mundo);
+  acertarGuarda(mundo);
   fundarLinhagem(mundo);
   povoarMata(mundo);
   registrar(mundo, 'fundacao', `Tudo começou com ${familias.join(', e ')}.`, { marco: true });
   planejarCampos(mundo);
   distribuirTrabalho(mundo);
-  escalarLavradores(mundo);
-  escalarCacadores(mundo);
-  escalarCarregadores(mundo);
+  escalarODia(mundo);
   pensarODia(mundo);
   escreverODia(mundo);
   return mundo;
@@ -124,6 +127,15 @@ export function atualizarData(mundo) {
   mundo.mes = mes;
   mundo.diaDoMes = diaDoMes;
   mundo.progressoAno = mundo.dia / DIAS_POR_ANO;
+}
+
+/** De manhã, cada um sabe o que o ofício e a casa pedem dele. */
+function escalarODia(mundo) {
+  escalarLavradores(mundo);
+  escalarPastores(mundo);
+  escalarCacadores(mundo);
+  escalarCarregadores(mundo);
+  escalarRecados(mundo);
 }
 
 function viverUmDia(mundo) {
@@ -148,9 +160,7 @@ function viverUmDia(mundo) {
   cuidarDaFauna(mundo);
   receberMercador(mundo);
   festejar(mundo);
-  escalarLavradores(mundo);
-  escalarCacadores(mundo);
-  escalarCarregadores(mundo);
+  escalarODia(mundo);
   pensarODia(mundo);
   passarDoencas(mundo);
   viverODia(mundo);
@@ -165,12 +175,15 @@ function viverUmDia(mundo) {
   } else if (dia % 10 === 0) {
     posicionar(mundo);
   }
+  cumprirRecados(mundo);
   cuidarDosCampos(mundo);
+  guardarNoArmazem(mundo);
   levarMaterial(mundo);
   trabalharNasObras(mundo);
   cuidarDaMadeira(mundo);
   cuidarDasFerramentas(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
+  acertarGuarda(mundo);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
   escreverODia(mundo);
@@ -288,6 +301,17 @@ function acrescentarVersao5(mundo) {
   }
 }
 
+/** Versão 6: pátio, armazém com o que guarda, água em casa e recados. O que a vila já tinha é posto nos lugares. */
+function acrescentarVersao6(mundo) {
+  for (const c of mundo.construcoes) {
+    if (c.tipo === 'casa') Object.assign(c, { agua: 5, ajuda: false });
+    if (c.tipo === 'armazem' || c.tipo === 'celeiro') c.guarda = guardaVazia();
+  }
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) Object.assign(p, { sede: 0, recado: null });
+  abrirPatio(mundo);
+  acertarGuarda(mundo);
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -307,6 +331,7 @@ export function carregar(texto, terreno) {
     povoarMata(mundo);
     mundo.versao = 4;
   }
+  if (mundo.versao < 6) acrescentarVersao6(mundo);
   mundo.versao = VERSAO;
   return mundo;
 }

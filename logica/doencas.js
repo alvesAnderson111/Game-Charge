@@ -1,7 +1,7 @@
 // Doença que passa de pessoa para pessoa: dentro de casa, nas visitas e nas festas.
 import { chance, escolher, inteiro, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
-import { registrar } from './estado.js';
+import { prontas, registrar } from './estado.js';
 
 const TIPOS = [
   // contagio: chance por dia de contato; risco: chance de morrer ao longo da doença
@@ -16,6 +16,9 @@ const VIZINHANCA = 16; // células
 const tipoDe = (nome) => TIPOS.find((t) => t.nome === nome);
 const suscetivel = (mundo, p, nome) => !p.doenca && (p.imune[nome] ?? 0) <= mundo.diaTotal;
 
+/** Quem toma banho de vapor adoece menos. */
+const asseio = (mundo) => (prontas(mundo, 'sauna').length ? 0.8 : 1);
+
 export function adoecer(mundo, p, nome) {
   if (!suscetivel(mundo, p, nome)) return false;
   p.doenca = { nome, ate: mundo.diaTotal + inteiro(mundo, ...tipoDe(nome).dias) };
@@ -28,7 +31,7 @@ export function contato(mundo, a, b) {
   for (const [de, para] of [[a, b], [b, a]]) {
     if (!de.doenca) continue;
     const { nome } = de.doenca;
-    const fragil = 1 + para.fome + para.frio;
+    const fragil = (1 + para.fome + para.frio + para.sede * 0.5) * asseio(mundo);
     if (chance(mundo, (tipoDe(nome).contagio * 3 * fragil) / para.vigor)) adoecer(mundo, para, nome);
   }
 }
@@ -57,7 +60,7 @@ export function passarDoencas(mundo) {
         continue;
       }
       for (const p of porCasa.get(doente.casaId)) {
-        if (p !== doente && chance(mundo, tipoDe(nome).contagio / p.vigor)) adoecer(mundo, p, nome);
+        if (p !== doente && chance(mundo, (tipoDe(nome).contagio * asseio(mundo)) / p.vigor)) adoecer(mundo, p, nome);
       }
       // E um encontro por dia com alguém da vizinhança.
       const outro = escolher(mundo, mundo.pessoas);

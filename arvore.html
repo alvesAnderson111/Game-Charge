@@ -12,28 +12,34 @@
 #achados { position: absolute; z-index: 2; top: 44px; left: 0; width: 100%; margin: 0; padding: 0; list-style: none; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; }
 #achados button { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 #achados button:hover, #achados button:focus-visible { background: var(--fundo); }
-#caminho { margin: 0 0 16px; }
-.quadro { overflow: auto; margin: 0 -20px; padding: 4px 20px 24px; }
-.tronco { margin: 0 0 28px; width: max-content; }
-.tronco ul { list-style: none; margin: 0; padding: 0 0 0 44px; display: flex; flex-direction: column; }
-.tronco > ul { padding-left: 0; }
-.tronco li { position: relative; display: flex; align-items: flex-start; }
-.tronco li + li { margin-top: 10px; }
-/* Os galhos: um traço que chega a cada filho, e outro que sai de quem tem filhos à vista. */
-.tronco ul ul > li::before { content: ""; position: absolute; left: -22px; width: 22px; top: 19px; border-top: 2px solid var(--linha); }
-.tronco ul ul > li::after { content: ""; position: absolute; left: -22px; top: -10px; bottom: 0; border-left: 2px solid var(--linha); }
-.tronco ul ul > li:first-child::after { top: 19px; }
-.tronco ul ul > li:last-child::after { bottom: auto; height: 31px; }
-.tronco ul ul > li:only-child::after { display: none; }
-.aberto::after { content: ""; position: absolute; left: 100%; top: 18px; width: 23px; border-top: 2px solid var(--linha); }
-.cartao { position: relative; width: 256px; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
-.cartao.vivo { border-color: var(--musgo); }
-.cartao.escolhido { box-shadow: 0 0 0 2px var(--garanca); }
-.cartao p { margin: 0; color: var(--fraca); }
-.cartao .quem { font: 600 16px/1.3 var(--serifa); color: var(--tinta); }
-.cartao .quem .nome { text-align: left; }
-.cartao .estado { color: var(--musgo); }
-.cartao .ramo { margin-top: 6px; min-height: 28px; padding: 2px 10px; border: 1px solid var(--linha); border-radius: 14px; background: none; color: var(--tinta); font: 13px var(--lisa); }
+#titulo { font: 600 24px/1.25 var(--serifa); margin: 0 0 4px; }
+.explica { margin: 0 0 12px; color: var(--fraca); }
+.acoes { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; }
+.acoes button { min-height: 32px; border: 0; background: none; padding: 0; color: var(--garanca); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 12px; font-size: 14px; color: var(--fraca); }
+.legenda span { display: flex; align-items: center; gap: 7px; }
+.legenda i { width: 18px; height: 14px; border: 2px solid var(--linha); border-radius: 4px; }
+.legenda .vivo { border-color: var(--musgo); background: var(--folha); }
+.legenda .casal { height: 0; border: 0; border-top: 4px solid var(--garanca); border-radius: 0; }
+.legenda .filhos { height: 0; border: 0; border-top: 2px solid var(--fraca); border-radius: 0; }
+.quadro { overflow-x: auto; margin: 0 -20px; }
+.desenho { position: relative; min-width: 100%; }
+.faixa { position: absolute; left: 0; right: 0; border-top: 1px solid var(--linha); }
+.faixa.par { background: color-mix(in srgb, var(--linha) 28%, transparent); }
+.rotulo { position: absolute; left: 0; right: 0; pointer-events: none; }
+.rotulo h2 { position: sticky; left: 12px; width: max-content; margin: 0; padding: 6px 8px; font: 600 14px/20px var(--lisa); background: var(--fundo); border-radius: 0 0 6px 6px; }
+.desenho svg { position: absolute; top: 0; left: 0; pointer-events: none; }
+.filiacao { fill: none; stroke: var(--fraca); stroke-width: 2; }
+.casados { stroke: var(--garanca); stroke-width: 4; }
+.pessoa { position: absolute; display: flex; flex-direction: column; justify-content: center; padding: 4px 6px; border: 2px solid var(--linha); border-radius: 8px; background: var(--fundo); color: var(--fraca); font: 12px/1.3 var(--lisa); text-align: center; }
+.pessoa b { font: 600 16px/1.2 var(--serifa); color: var(--tinta); }
+.pessoa.vivo { border-color: var(--musgo); background: var(--folha); }
+.pessoa.escolhido { background: var(--tinta); border-color: var(--tinta); color: var(--fundo); }
+.pessoa.escolhido b { color: inherit; }
+.pessoa:hover b { text-decoration: underline; }
+.pessoa .laco { font-weight: 600; color: var(--garanca); }
+.pessoa.escolhido .laco { color: inherit; }
+.mais { position: absolute; padding: 2px 4px; border: 0; background: none; color: var(--garanca); font: 13px/1.3 var(--lisa); text-decoration: underline; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -44,106 +50,128 @@
     <button id="fundadores" aria-pressed="true">Desde os fundadores</button>
     <div class="procura"><input id="busca" type="search" placeholder="Procurar pelo nome" aria-label="Procurar uma pessoa, viva ou morta" autocomplete="off"><ul id="achados" hidden></ul></div>
   </nav>
-  <p id="caminho" hidden></p>
-  <main class="quadro" id="quadro"></main>
+  <main>
+    <h2 id="titulo"></h2>
+    <p class="explica" id="explica"></p>
+    <div class="acoes" id="acoes"></div>
+    <p class="legenda" aria-hidden="true"><span><i class="vivo"></i>vive hoje</span><span><i></i>já morreu ou partiu</span><span><i class="casal"></i>casal</span><span><i class="filhos"></i>filhos do casal</span></p>
+    <div class="quadro" id="quadro" tabindex="0" role="region" aria-label="Desenho da árvore"></div>
+  </main>
 </div>
 <dialog id="ficha"></dialog>
 <script type="module">
-import { arvoreGenealogica, caminhoDeOrigem, descendentesDe, ficha } from './logica/index.js';
+import { arvoreGenealogica, descendentesDe, ficha } from './logica/index.js';
+import { arvoreDaPessoa, arvoreDosFundadores } from './paginas/desenho-arvore.js';
 import { $, abrirFicha, buscar, criar, manterVivo, viverAteAgora } from './paginas/comum.js';
 
-const CABEM = 40; // quantas pessoas a árvore já mostra abertas
 let mundo;
 let antigos = [];
 let gente;
-const mexidos = new Map(); // id -> aberto ou fechado por quem está olhando
+let centro = 0; // onde a rolagem começa, para a pessoa escolhida ficar à vista
 
 const nomes = new Intl.ListFormat('pt-BR');
 const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 const anos = (n) => (n === 0 ? 'menos de 1 ano' : `${n} ano${n === 1 ? '' : 's'}`);
 
-/** Quem o mundo ainda lembra tem ficha; os muito antigos só têm lugar na árvore. */
-function botao(id, texto = gente.get(id).nome) {
-  const b = criar('button', { className: 'nome', type: 'button', textContent: texto });
-  b.addEventListener('click', () => { if (ficha(mundo, id)) abrirFicha(id); else location.hash = id; });
-  return b;
-}
-
 const vida = (p) => (p.vivo ? anos(p.idade)
   : p.partiu ? `Partiu do vale no ano ${p.saiu}` : `Morreu no ano ${p.saiu}, ${p.idade ? 'aos' : 'com'} ${anos(p.idade)}`);
 
-function cartao(p, aberto) {
-  const escolhido = String(p.id) === location.hash.slice(1);
-  const el = criar('div', { className: `cartao${p.vivo ? ' vivo' : ''}${aberto ? ' aberto' : ''}${escolhido ? ' escolhido' : ''}` },
-    criar('p', { className: 'quem' }, botao(p.id)), criar('p', { className: p.vivo ? 'estado' : '', textContent: vida(p) }));
-  if (p.pares.length) el.append(criar('p', {}, 'Com ', ...p.pares.flatMap((id, i) => [i ? ' e ' : '', botao(id)])));
-  if (p.filhos.length) {
-    const quantos = descendentesDe(gente, [p.id]).size;
-    const b = criar('button', {
-      className: 'ramo', type: 'button',
-      textContent: aberto ? 'Recolher' : `+ ${quantos} descendente${quantos === 1 ? '' : 's'}`,
-    });
-    b.setAttribute('aria-expanded', String(aberto));
-    b.setAttribute('aria-label', `${b.textContent} de ${p.nome}`);
-    b.addEventListener('click', () => { mexidos.set(p.id, !aberto); desenhar(); });
-    el.append(b);
-  }
-  return el;
-}
+const LARGURA = 112;
+const ALTURA = 66;
+const VAO = 20; // entre os dois de um casal, e metade do vão entre famílias
+const FAIXA = 156;
+const TOPO = 40; // o rótulo da geração
+const MARGEM = 20;
 
-/** Abre geração por geração enquanto couber; o resto se abre com um clique. */
-function abertosDeInicio(raizes) {
-  const abertos = new Set();
-  let camada = raizes;
-  let total = raizes.length;
-  while (camada.length) {
-    const proxima = camada.flatMap((id) => gente.get(id).filhos);
-    if (!proxima.length || (total + proxima.length > CABEM && abertos.size)) break;
-    for (const id of camada) abertos.add(id);
-    total += proxima.length;
-    camada = proxima;
-  }
-  return abertos;
-}
-
-function galho(id, abertos) {
-  const p = gente.get(id);
-  const aberto = p.filhos.length > 0 && (mexidos.get(id) ?? abertos.has(id));
-  const li = criar('li', {}, cartao(p, aberto));
-  if (aberto) li.append(criar('ul', {}, ...p.filhos.map((filho) => galho(filho, abertos))));
-  return li;
-}
-
-/** Um de cada casal de fundadores: o par aparece no mesmo cartão. */
-function raizesFundadoras() {
-  const vistos = new Set();
-  const raizes = [];
-  for (const p of [...gente.values()].filter((x) => x.fundador).sort((a, b) => a.id - b.id)) {
-    if (vistos.has(p.id)) continue;
-    raizes.push(p.id);
-    // Filhos de um segundo casamento ficam só com quem os teve.
-    for (const par of p.pares) if (gente.get(par).filhos.every((f) => p.filhos.includes(f))) vistos.add(par);
-  }
-  return raizes;
-}
+const curta = (p) => (p.vivo ? anos(p.idade) : p.partiu ? 'foi embora' : p.idade ? `morreu aos ${p.idade}` : 'morreu bebê');
 
 function desenhar() {
   const escolhido = gente.get(Number(location.hash.slice(1)));
-  const caminho = escolhido ? caminhoDeOrigem(gente, escolhido.id) : [];
-  // Quem não tem filhos aparece ao lado dos irmãos, a partir do pai ou da mãe.
-  const raizes = !escolhido ? raizesFundadoras() : [escolhido.filhos.length ? escolhido.id : caminho.at(-2) ?? escolhido.id];
+  const arvore = escolhido ? arvoreDaPessoa(gente, escolhido.id) : arvoreDosFundadores(gente);
+  const nome = escolhido?.nome.split(' ')[0];
   $('fundadores').setAttribute('aria-pressed', String(!escolhido));
-  $('caminho').hidden = !escolhido;
-  if (escolhido) {
-    const ligacao = (id) => criar('a', { href: `#${id}`, textContent: gente.get(id).nome });
-    $('caminho').replaceChildren(caminho.length === 1
-      ? `${escolhido.nome} ${escolhido.fundador ? 'é uma das quatro pessoas que fundaram a vila.' : 'chegou de fora.'}`
-      : 'De quem veio: ', ...(caminho.length === 1 ? [] : caminho.flatMap((id, i) => [i ? ' → ' : '', id === escolhido.id ? escolhido.nome : ligacao(id)])));
+  $('titulo').textContent = escolhido ? `A família de ${escolhido.nome}` : 'Dos fundadores para baixo';
+  $('explica').textContent = escolhido
+    ? `Os mais velhos ficam em cima e os mais novos embaixo. A palavra em cada quadro diz o que a pessoa é de ${nome}. Toque em alguém para ver a família dessa pessoa.`
+    : 'Cada faixa é uma geração. Os casais ficam lado a lado, e os filhos, na faixa de baixo. Toque em alguém para ver a família dessa pessoa.';
+  const acoes = [];
+  if (escolhido && ficha(mundo, escolhido.id)) {
+    const ler = criar('button', { type: 'button', textContent: `Ler sobre ${nome}` });
+    ler.addEventListener('click', () => abrirFicha(escolhido.id));
+    acoes.push(ler);
   }
-  const abertos = abertosDeInicio(raizes);
-  const { scrollLeft, scrollTop } = $('quadro');
-  $('quadro').replaceChildren(...raizes.map((id) => criar('section', { className: 'tronco' }, criar('ul', {}, galho(id, abertos)))));
-  Object.assign($('quadro'), { scrollLeft, scrollTop });
+  $('acoes').replaceChildren(...acoes);
+  $('acoes').hidden = !acoes.length;
+
+  const passo = LARGURA + VAO;
+  const largura = arvore.colunas * passo - VAO + 2 * MARGEM;
+  const altura = arvore.faixas.length * FAIXA;
+  const sobra = Math.max(0, ($('quadro').clientWidth - largura) / 2);
+  const esquerda = (x) => sobra + MARGEM + x * passo;
+  const meio = (x) => esquerda(x) + LARGURA / 2;
+  const alto = (faixa) => faixa * FAIXA + TOPO;
+  const lugar = new Map(arvore.pessoas.map((p) => [p.id, p]));
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', largura + 2 * sobra);
+  svg.setAttribute('height', altura);
+  const traco = (classe, d) => {
+    const linha = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    linha.setAttribute('class', classe);
+    linha.setAttribute('d', d);
+    svg.append(linha);
+  };
+  for (const { pais, filhos, altura: nivel, niveis } of arvore.familias) {
+    const [a, b] = pais.map((id) => lugar.get(id));
+    const vizinhos = b && Math.abs(a.x - b.x) < 1.01;
+    // Sai do traço do casal ou, se só um dos dois está à vista, de baixo dele.
+    const x = vizinhos ? (meio(a.x) + meio(b.x)) / 2 : meio((b ?? a).x);
+    const y = alto(a.faixa) + (vizinhos ? ALTURA / 2 : ALTURA);
+    const barra = (a.faixa + 1) * FAIXA - 6 - ((nivel + 1) * 28) / (niveis + 1);
+    for (const id of filhos) {
+      const f = lugar.get(id);
+      traco('filiacao', `M${x} ${y}V${barra}H${meio(f.x)}V${alto(f.faixa)}`);
+    }
+  }
+  for (const [a, b] of arvore.casais) {
+    const [p, q] = [lugar.get(a), lugar.get(b)].sort((m, n) => m.x - n.x);
+    traco('casados', `M${esquerda(p.x) + LARGURA} ${alto(p.faixa) + ALTURA / 2}H${esquerda(q.x)}`);
+  }
+
+  const desenho = criar('div', { className: 'desenho' });
+  desenho.style.cssText = `width:${largura}px;height:${altura}px`;
+  const rotulos = arvore.faixas.map((rotulo, i) => {
+    const faixa = criar('div', { className: `faixa${i % 2 ? '' : ' par'}` });
+    faixa.style.cssText = `top:${i * FAIXA}px;height:${FAIXA}px`;
+    desenho.append(faixa);
+    const texto = criar('div', { className: 'rotulo' }, criar('h2', { textContent: rotulo }));
+    texto.style.top = `${i * FAIXA + 1}px`;
+    return texto;
+  });
+  desenho.append(svg, ...rotulos);
+  for (const { id, x, faixa, laco, mais } of arvore.pessoas) {
+    const p = gente.get(id);
+    const [primeiro] = p.nome.split(' ');
+    const b = criar('button', {
+      type: 'button', title: p.nome,
+      className: `pessoa${p.vivo ? ' vivo' : ''}${id === escolhido?.id ? ' escolhido' : ''}`,
+    }, ...(laco ? [criar('span', { className: 'laco', textContent: laco })] : []), criar('b', { textContent: primeiro }), criar('span', { textContent: curta(p) }));
+    b.style.cssText = `left:${esquerda(x)}px;top:${alto(faixa)}px;width:${LARGURA}px;height:${ALTURA}px`;
+    b.addEventListener('click', () => { location.hash = id; });
+    desenho.append(b);
+    if (!mais) continue;
+    const ver = criar('button', { type: 'button', className: 'mais', textContent: `+ ${mais} filho${mais === 1 ? '' : 's'}` });
+    ver.setAttribute('aria-label', `Ver ${mais === 1 ? 'o filho' : `os ${mais} filhos`} de ${p.nome}`);
+    ver.style.cssText = `left:${esquerda(x)}px;top:${alto(faixa) + ALTURA + 4}px;width:${LARGURA}px`;
+    ver.addEventListener('click', () => { location.hash = id; });
+    desenho.append(ver);
+  }
+  const { scrollLeft } = $('quadro');
+  $('quadro').replaceChildren(desenho);
+  $('quadro').scrollLeft = scrollLeft;
+  // Começa na pessoa escolhida ou no primeiro casal.
+  const [{ id: alvo }] = escolhido ? [escolhido] : arvore.pessoas.filter((p) => p.faixa === 0).sort((a, b) => a.x - b.x);
+  centro = meio(lugar.get(alvo).x) + (escolhido ? 0 : passo / 2) - $('quadro').clientWidth / 2;
 }
 
 function contar() {
@@ -185,10 +213,12 @@ async function abrir() {
   mundo = aberto;
   antigos = linhagem ? await linhagem.json() : [];
   mostrarTudo();
+  $('quadro').scrollLeft = centro;
   manterVivo(mostrarTudo);
 }
 
-addEventListener('hashchange', () => { if (!gente) return; mexidos.clear(); desenhar(); $('quadro').scrollTo(0, 0); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!gente) return; desenhar(); $('quadro').scrollLeft = centro; scrollTo(0, 0); });
+addEventListener('resize', () => { if (gente) desenhar(); });
 $('fundadores').addEventListener('click', () => { if (location.hash) location.hash = ''; });
 $('busca').addEventListener('input', procurar);
 $('busca').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('busca').value = ''; procurar(); } });

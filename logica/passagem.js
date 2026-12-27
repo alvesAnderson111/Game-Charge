@@ -64,12 +64,33 @@ export function regioes(mundo) {
   return mapa;
 }
 
+/** Os pontos, do lado da vila, em que se enche um balde no rio. */
+export function margens(mundo) {
+  const dados = indice(mundo);
+  if (dados.margens) return dados.margens;
+  const { agua, ocupacao } = dados;
+  const { largura } = mundo.terreno;
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
+  dados.margens = [];
+  for (let c = 0; c < mapa.length; c++) {
+    if (mapa[c] !== aqui || agua[c] || ocupacao[c] === CAMPO) continue;
+    const x = c % largura;
+    const y = Math.floor(c / largura);
+    if (VIZINHOS.some(([dx, dy]) => agua[celulaEm(mundo, x + dx, y + dy)])) dados.margens.push(pontoDe(mundo, c));
+  }
+  return dados.margens;
+}
+
 export const regiaoDoCentro = (mundo) => regioes(mundo)[celulaEm(mundo, mundo.centro.x, mundo.centro.y)];
 
 export function celulaDaPorta(mundo, construcao, rotacao = construcao.rotacao) {
   const { x, y, largura, altura, entrada } = construcao;
   if (entrada) return celulaEm(mundo, entrada.x, entrada.y);
-  const [i, j] = [[x, y + altura], [x - 1, y], [x, y - 1], [x + largura, y]][rotacao];
+  // No meio da parede; com número par de células, a da esquerda.
+  const mx = x + ((largura - 1) >> 1);
+  const my = y + ((altura - 1) >> 1);
+  const [i, j] = [[mx, y + altura], [x - 1, my], [mx, y - 1], [x + largura, my]][rotacao];
   return celulaEm(mundo, i, j);
 }
 

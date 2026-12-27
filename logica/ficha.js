@@ -26,7 +26,9 @@ export const ATIVIDADES = {
   passear: 'passeando', brincar: 'brincando', aprender: 'aprendendo', festejar: 'na festa',
   lavrar: 'na lavoura', cuidar_animais: 'cuidando dos animais', cortar_lenha: 'cortando lenha',
   pastorear: 'pastoreando', construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
-  cacar: 'caçando', carregar: 'carregando material', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
+  cacar: 'caçando', carregar: 'levando madeira para a obra', guardar: 'guardando no armazém',
+  buscar_agua: 'buscando água', buscar_lenha: 'buscando lenha', buscar_comida: 'buscando comida',
+  banho: 'na casa de banhos', ouvir_historias: 'ouvindo histórias no salão', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
 };
 
 const g = (p, [feminino, masculino]) => (p.sexo === 'F' ? feminino : masculino);
@@ -117,12 +119,12 @@ export function ficha(mundo, id) {
     atividade: p.vivo ? ATIVIDADES[p.atividade] : null,
     doenca: p.doenca?.nome ?? null,
     necessidades: p.vivo ? { // 0 bem, 100 urgente
-      fome: Math.round(p.fome * 100), sono: Math.round(p.cansaco), frio: Math.round(p.frio * 100), companhia: Math.round(p.solidao),
+      fome: Math.round(p.fome * 100), sede: Math.round(p.sede * 100), sono: Math.round(p.cansaco), frio: Math.round(p.frio * 100), companhia: Math.round(p.solidao),
     } : null,
     habilidades: Object.entries(p.habilidades).filter(([, nivel]) => nivel >= 10)
       .toSorted((a, b) => b[1] - a[1])
       .map(([oficio, nivel]) => ({ oficio: g(p, NOMES_OFICIO[oficio]), nivel: Math.round(nivel) })),
-    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha) } : null,
+    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha), agua: Math.round(casa.agua) } : null,
     humor: p.vivo ? Math.round(p.humor) : null,
     tracos: { ...p.tracos },
     ferramenta: fichaDaFerramenta(p),
