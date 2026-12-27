@@ -24,8 +24,8 @@ export function criarArvores(t, terreno) {
     g.setIndex(bons); return peca(g, cor, 0, y + a / 2, 0, y * 9);
   };
   const tubo = (r0, r1, a) => new THREE.CylinderGeometry(r0, r1, a, 4, 1, true);
-  const gPinus = juntar([peca(tubo(0.05, 0.08, 0.5), '#5a4433', 0, 0.2, 0),
-    cone(0.52, 0.95, 0.3, '#2c4a2c'), cone(0.41, 0.85, 0.82, '#34552f'), cone(0.27, 0.78, 1.32, '#3e6236')]);
+  const gPinus = juntar([peca(tubo(0.05, 0.08, 0.5), '#8a4f2c', 0, 0.2, 0),
+    cone(0.52, 0.95, 0.3, '#2a6a50'), cone(0.41, 0.85, 0.82, '#35805a'), cone(0.27, 0.78, 1.32, '#4c9a5e')]);
   const galho = (a, r) => peca(new THREE.CylinderGeometry(0.012, 0.03, 0.75, 3, 1, true), '#8d857b', Math.sin(a) * 0.17, 1.15, Math.cos(a) * 0.17, a, r);
   const gTronco = juntar([peca(tubo(0.03, 0.06, 1.6), '#d3cdc0', 0, 0.75, 0),
     galho(0, 0.5), galho(2.1, 0.55), galho(4.2, 0.45)]);
@@ -51,7 +51,7 @@ export function criarArvores(t, terreno) {
   const esfera = (l) => new THREE.Box3().setFromPoints(l.map((a) => new THREE.Vector3(a.px - N / 2, a.h + 1, a.py - N / 2))).expandByScalar(2).getBoundingSphere(new THREE.Sphere());
   for (const l of porBloco(lista.p)) {
     const mp = malha(gPinus, mPinus, l, esfera(l));
-    l.forEach((a, i) => mp.setColorAt(i, c.setHSL(0.28 + sorte(a.k, 40) * 0.05, 0.25, 0.72 + sorte(a.k, 41) * 0.25)));
+    l.forEach((a, i) => mp.setColorAt(i, c.setHSL(0.28 + sorte(a.k, 40) * 0.05, 0.3, 0.78 + sorte(a.k, 41) * 0.2)));
     blocos.push({ l, malhas: [mp] });
   }
   for (const l of porBloco(lista.b)) {

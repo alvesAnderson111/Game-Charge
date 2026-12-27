@@ -5,10 +5,10 @@ const TOMBO = 0.6;   // inclinacao, em radianos
 
 export function criarCamera(tela, terreno) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1200), meio = terreno.N / 2;
-  const e = { x: 0, z: 0, vao: 44, giro: Math.PI / 4 }, alvo = { ...e };
+  const e = { x: 0, z: 0, vao: 13, giro: Math.PI / 4 }, alvo = { ...e };
   const c = { camera, centro: new THREE.Vector3(), vao: e.vao };
   const limitar = () => {
-    alvo.vao = Math.min(240, Math.max(5, alvo.vao));
+    alvo.vao = Math.min(240, Math.max(4, alvo.vao));
     for (const k of ['x', 'z']) alvo[k] = Math.min(meio, Math.max(-meio, alvo[k]));
   };
   c.ir = (o, ja) => { Object.assign(alvo, o); limitar(); if (ja) Object.assign(e, alvo); };
@@ -16,11 +16,15 @@ export function criarCamera(tela, terreno) {
     const k = alvo.vao / tela.clientHeight, s = Math.sin(e.giro), q = Math.cos(e.giro), v = dy * k / Math.sin(TOMBO);
     alvo.x -= dx * k * q + v * s; alvo.z -= -dx * k * s + v * q; limitar();
   };
-  c.quadro = (dt) => {
+  /** linhas = altura da imagem em pixels de arte; a camera anda de pixel em pixel. */
+  c.quadro = (dt, linhas) => {
     const f = 1 - Math.exp(-dt * 9);
     for (const k in e) e[k] += (alvo[k] - e[k]) * f;
     const prop = tela.clientWidth / tela.clientHeight;
     c.centro.set(e.x, Math.max(0, terreno.altura(e.x + meio, e.z + meio)), e.z);
+    const passo = e.vao / linhas, dir = new THREE.Vector3(Math.cos(e.giro), 0, -Math.sin(e.giro));
+    const cima = new THREE.Vector3(-Math.sin(e.giro) * Math.sin(TOMBO), Math.cos(TOMBO), -Math.cos(e.giro) * Math.sin(TOMBO));
+    for (const v of [dir, cima]) { const q = c.centro.dot(v); c.centro.addScaledVector(v, Math.round(q / passo) * passo - q); }
     camera.top = e.vao / 2; camera.bottom = -camera.top; camera.right = camera.top * prop; camera.left = -camera.right;
     camera.position.copy(c.centro).add(new THREE.Vector3(Math.sin(e.giro) * Math.cos(TOMBO), Math.sin(TOMBO), Math.cos(e.giro) * Math.cos(TOMBO)).multiplyScalar(400));
     camera.lookAt(c.centro); camera.updateProjectionMatrix(); c.vao = e.vao;

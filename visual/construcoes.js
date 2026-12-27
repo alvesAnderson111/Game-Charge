@@ -1,84 +1,141 @@
-// Construcoes da vila norueguesa medieval: toras, turfa, estacas e igreja de madeira.
+// Construcoes da vila: base de pedra, enxaimel, telhados coloridos, toldos e flores.
 import * as THREE from './lib/three.module.js';
 import { materialNeve, comum } from './neve.js';
-import { peca, caixa, telhado, juntar, sorte } from './geometria.js';
+import { peca, caixa, juntar, sorte } from './geometria.js';
 
-const TORA = '#76553a', TORA2 = '#6a4a31', ALCATRAO = '#5f4229', TURFA = '#6d7f3d', PEDRA = '#8b877d', TABUA = '#8f7a5c', TELHA = '#75604a';
+const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
+const REBOCO = ['#d9c9a0', '#cbbf9f', '#dcbf8c', '#bcc2a2', '#d8b7a0'];
+const TELHADOS = [['#d8433f', '#b93040', '#ec6a55'], ['#4a63d6', '#3949ad', '#6d8bea'], ['#3f9d72', '#2f7d62', '#69bd84'], ['#dd8a35', '#bd6a2c', '#f0ab4e'], ['#a3486b', '#823657', '#c76f8b']];
+const FLOR = ['#f27a9b', '#f6d44c', '#f4f0e0', '#b06be0', '#ee5a4a'], FOLHA = '#5f9a35', FOLHA2 = '#86b83a';
 
-function toras(l, p, a, cor, y) {
-  const n = Math.round(a / 0.07), r = [];
-  for (let i = 0; i < n; i++) r.push(caixa(l + (i % 2) * 0.05, a / n * 0.96, p + ((i + 1) % 2) * 0.05, i % 2 ? cor : TORA2, 0, y + i * a / n, 0));
+/** Telhado de duas aguas feito de telhas; cumeeira no eixo x. */
+function telhas(l, p, a, y, cores, semente = 1, empena = REBOCO[0]) {
+  const h = p / 2, inc = Math.atan2(a, h), r = [], fila = Math.max(3, Math.round(Math.hypot(a, h) / 0.13)), n = Math.round(l / 0.15);
+  const s = new THREE.Shape([new THREE.Vector2(-h * 0.9, 0), new THREE.Vector2(h * 0.9, 0), new THREE.Vector2(0, a * 0.94)]);
+  const miolo = new THREE.ExtrudeGeometry(s, { depth: l * 0.9, bevelEnabled: false }); miolo.translate(0, 0, -l * 0.45);
+  r.push(peca(miolo, empena, 0, y, 0, Math.PI / 2));
+  for (const d of [1, -1]) for (let i = 0; i < fila; i++) {
+    const t = (i + 0.5) / fila * 1.1;
+    for (let j = 0; j < n; j++) {
+      const v = sorte(i * 31 + j + semente * 97, d + 2);
+      r.push(peca(new THREE.BoxGeometry(l / n * 0.96, 0.045, Math.hypot(a, h) / fila * 1.25), cores[v < 0.6 ? 0 : v < 0.85 ? 1 : 2],
+        (j + 0.5) / n * l - l / 2, y + a - a * t + 0.03 + (i % 2) * 0.004, d * h * t, 0, d * (inc - 0.1)));
+    }
+  }
+  r.push(caixa(l + 0.06, 0.07, 0.09, VIVA, 0, y + a + 0.015, 0));
+  for (const x of [-1, 1]) for (const d of [1, -1]) r.push(peca(new THREE.BoxGeometry(0.06, 0.07, Math.hypot(a, h) * 1.12), VIVA, x * (l / 2 + 0.01), y + a / 2 * 0.95 + 0.01, d * h * 0.54, 0, d * inc));
   return r;
 }
-const PORTA = '#2e2017', LUZ = '#ffd27a';
-const janela = (x, y, z, l = 0.09, a = 0.08) => peca(new THREE.BoxGeometry(l * 1.2, a * 1.2, 0.05), LUZ, x, y, z);
+/** Paredes: pedra embaixo, reboco em cima, vigas aparentes. */
+function paredes(l, p, a, cor, vaos = 3) {
+  const r = [caixa(l + 0.08, 0.6, p + 0.08, PEDRA2, 0, -0.48, 0), caixa(l, a, p, cor, 0, 0.1, 0)];
+  for (let i = 0; i < l / 0.2; i++) for (const d of [1, -1]) r.push(caixa(0.13 + sorte(i, 5) * 0.05, 0.09, 0.03, sorte(i, d + 8) < 0.5 ? PEDRA : '#a4ab8c', -l / 2 + 0.1 + i * 0.2, 0.01, d * (p / 2 + 0.045)));
+  for (const d of [1, -1]) {
+    r.push(caixa(l + 0.05, 0.05, 0.04, VIGA, 0, 0.1, d * (p / 2 + 0.01)), caixa(l + 0.05, 0.06, 0.04, VIGA, 0, a + 0.05, d * (p / 2 + 0.01)));
+    for (let i = 0; i <= vaos; i++) r.push(caixa(0.055, a, 0.045, i % vaos ? VIGA2 : VIVA, -l / 2 + i * l / vaos, 0.1, d * (p / 2 + 0.01)));
+    r.push(caixa(0.05, 0.05, p + 0.04, VIGA, d * (l / 2 + 0.01), 0.1, 0), caixa(0.05, 0.06, p + 0.04, VIGA, d * (l / 2 + 0.01), a + 0.05, 0), caixa(0.05, a, 0.05, VIGA2, d * (l / 2 + 0.01), 0.1, 0));
+  }
+  return r;
+}
+const porta = (x, z, l = 0.2, a = 0.33) => [caixa(l + 0.08, a + 0.05, 0.03, VIVA, x, 0.08, z), caixa(l, a, 0.05, PORTA, x, 0.08, z), caixa(0.025, 0.025, 0.03, '#f0c24c', x + l * 0.3, 0.22, z + 0.02), caixa(l + 0.16, 0.05, 0.14, '#aab092', x, 0, z + 0.08)];
+const vidro = (x, y, z, l = 0.13, a = 0.14, ry = 0) => peca(new THREE.BoxGeometry(l, a, 0.05), LUZ, x, y, z, ry);
+function janela(x, y, z, s) {
+  const r = [caixa(0.2, 0.2, 0.03, VIVA, x, y - 0.1, z), caixa(0.14, 0.14, 0.045, '#3c4a5c', x, y - 0.07, z), caixa(0.22, 0.05, 0.09, VIGA2, x, y - 0.15, z + 0.045)];
+  for (let i = 0; i < 5; i++) r.push(caixa(0.045, 0.05, 0.05, i % 2 ? FLOR[(s + i) % 5] : FOLHA2, x - 0.09 + i * 0.045, y - 0.1 + sorte(s, i) * 0.02, z + 0.06));
+  return r;
+}
+function barril(x, z, s = 1) {
+  return [peca(new THREE.CylinderGeometry(0.075 * s, 0.075 * s, 0.19 * s, 8), TABUA, x, 0.095 * s, z), peca(new THREE.CylinderGeometry(0.083 * s, 0.083 * s, 0.03 * s, 8), '#5a5f66', x, 0.05 * s, z), peca(new THREE.CylinderGeometry(0.083 * s, 0.083 * s, 0.03 * s, 8), '#5a5f66', x, 0.14 * s, z)];
+}
+function canteiro(x, z, n, s) {
+  const r = [];
+  for (let i = 0; i < n; i++) {
+    const a = x + (sorte(s, i) - 0.5) * 0.34, b = z + (sorte(s, i + 50) - 0.5) * 0.16, h = 0.06 + sorte(s, i + 90) * 0.08;
+    r.push(caixa(0.05, h, 0.05, i % 3 ? FOLHA : FOLHA2, a, 0, b)); if (i % 2) r.push(caixa(0.045, 0.045, 0.045, FLOR[(s + i) % 5], a, h, b));
+  }
+  return r;
+}
+function toldo(l, p, y, z, cores, n = 7) {
+  const r = [];
+  for (let i = 0; i < n; i++) {
+    const x = -l / 2 + (i + 0.5) * l / n, c = cores[i % 2];
+    r.push(peca(new THREE.BoxGeometry(l / n, 0.025, p), c, x, y, z, 0, 0.42), caixa(l / n, 0.07, 0.02, c, x, y - p * 0.2 - 0.075, z + p * 0.46));
+  }
+  return r;
+}
+/** Barraca com toldo listrado e frutas. */
+function barraca(x, z, cores) {
+  const r = [caixa(0.6, 0.2, 0.22, TABUA, 0, 0, 0), caixa(0.64, 0.03, 0.26, VIVA, 0, 0.2, 0), ...[-0.29, 0.29].flatMap((a) => [caixa(0.04, 0.6, 0.04, VIGA2, a, 0, 0.12), caixa(0.04, 0.72, 0.04, VIGA2, a, 0, -0.14)]), ...toldo(0.7, 0.44, 0.68, 0, cores, 7)];
+  for (let i = 0; i < 12; i++) r.push(caixa(0.05, 0.05, 0.05, ['#d8433f', '#86b83a', '#e08f2f'][(i / 4) | 0], -0.24 + (i / 4 | 0) * 0.17 + (i % 2) * 0.06, 0.23, -0.05 + ((i % 4) >> 1) * 0.07));
+  return r.map((g) => g.translate(x, 0, z));
+}
+const poste = (x, z) => [caixa(0.05, 0.62, 0.05, '#39464f', x, 0, z), caixa(0.1, 0.05, 0.1, '#4d5b63', x, 0, z), caixa(0.17, 0.035, 0.035, '#39464f', x + 0.06, 0.6, z), caixa(0.09, 0.03, 0.09, '#39464f', x + 0.13, 0.555, z)];
 
 const MODELOS = {
-  casa: () => ({
-    corpo: [caixa(1.62, 0.5, 0.82, PEDRA, 0, -0.42, 0), ...toras(1.52, 0.72, 0.4, TORA, 0.08), ...telhado(1.78, 0.98, 0.46, 0.09, TURFA, TORA2, 0.47),
-      caixa(0.2, 0.31, 0.03, PORTA, -0.2, 0.08, 0.385), caixa(0.14, 0.1, 0.14, PEDRA, 0.2, 0.92, 0),
-      caixa(0.42, 0.13, 0.16, TABUA, 0.55, 0, 0.62), caixa(0.36, 0.07, 0.13, '#a48b66', 0.55, 0.13, 0.62)],
-    luz: [janela(0.22, 0.3, 0.385), janela(0.5, 0.3, 0.385), janela(-0.52, 0.3, 0.385)], fumaca: [0.2, 1.08, 0],
+  casa: (v) => ({
+    corpo: [...paredes(1.42, 0.8, 0.5, REBOCO[v % 5]), ...telhas(1.62, 1.12, 0.62, 0.6, TELHADOS[v % 5], v + 1, REBOCO[v % 5]),
+      ...porta(v % 2 ? 0.02 : -0.44, 0.42), ...janela(v % 2 ? -0.46 : 0.02, 0.36, 0.42, v), ...janela(0.47, 0.36, 0.42, v + 2),
+      ...toldo(0.36, 0.2, 0.52, 0.5, [TELHADOS[(v + 2) % 5][0], TELHADOS[(v + 2) % 5][2]], 4).map((g) => g.translate(v % 2 ? 0.02 : -0.44, 0, 0)),
+      caixa(0.17, 0.5, 0.17, PEDRA, 0.4, 0.82, -0.2), caixa(0.22, 0.05, 0.22, PEDRA2, 0.4, 1.3, -0.2),
+      ...barril(0.84, 0.3), ...(v % 3 ? barril(0.86, 0.1, 0.8) : canteiro(0.86, 0.05, 5, v)), ...canteiro(0.42, 0.58, 8, v * 3 + 1), ...canteiro(-0.78, 0.5, 6, v * 5 + 2)],
+    luz: [vidro(v % 2 ? -0.46 : 0.02, 0.36, 0.425), vidro(0.47, 0.36, 0.425), vidro(0.72, 0.38, 0.18, 0.12, 0.14, Math.PI / 2)], fumaca: [0.4, 1.38, -0.2],
   }),
   celeiro: () => ({
-    corpo: [caixa(1.72, 0.5, 1.12, PEDRA, 0, -0.42, 0), caixa(1.64, 0.55, 1.02, TABUA, 0, 0.08, 0), ...telhado(1.9, 1.3, 0.62, 0.07, TELHA, TABUA, 0.62),
-      caixa(0.46, 0.42, 0.04, PORTA, 0, 0.08, 0.515), ...[-0.7, -0.42, 0.42, 0.7].map((x) => caixa(0.05, 0.55, 0.04, ALCATRAO, x, 0.08, 0.52)),
-      peca(new THREE.ConeGeometry(0.2, 0.34, 8), '#c4a45a', 0.72, 0.17, 0.78)],
+    corpo: [caixa(1.7, 0.6, 1.1, PEDRA2, 0, -0.48, 0), caixa(1.6, 0.62, 1, '#b8472f', 0, 0.1, 0), ...Array.from({ length: 13 }, (_, i) => caixa(0.03, 0.62, 0.02, '#8f3227', -0.78 + i * 0.13, 0.1, 0.505)),
+      ...[-0.8, 0.8].flatMap((x) => [0.5, -0.5].map((z) => caixa(0.07, 0.62, 0.07, '#ead9ac', x, 0.1, z))), ...telhas(1.86, 1.36, 0.74, 0.72, ['#a0713f', '#825832', '#bd8c50'], 7, '#b8472f'),
+      caixa(0.6, 0.5, 0.04, '#ead9ac', 0, 0.1, 0.51), caixa(0.52, 0.45, 0.06, PORTA, 0, 0.1, 0.51), caixa(0.68, 0.05, 0.05, '#ead9ac', 0, 0.3, 0.54, 0, 0, 0.68),
+      ...[[0.72, 0.72], [0.5, 0.78], [-0.74, 0.74]].map(([x, z], i) => peca(new THREE.CylinderGeometry(0.13, 0.13, 0.2, 9), i % 2 ? '#e9c45c' : '#d8ab43', x, 0.13, z, i, 0, Math.PI / 2))],
   }),
-  armazem: () => ({   // stabbur, erguido em estacas contra ratos
-    corpo: [...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]].map(([x, z]) => caixa(0.1, 0.72, 0.1, PEDRA, x * 0.42, -0.45, z * 0.34)),
-      caixa(1.12, 0.06, 0.92, ALCATRAO, 0, 0.26, 0), ...toras(0.98, 0.78, 0.34, TORA, 0.32), caixa(1.2, 0.06, 1, ALCATRAO, 0, 0.66, 0),
-      ...toras(1.12, 0.92, 0.28, TORA, 0.72), ...telhado(1.38, 1.14, 0.5, 0.09, TURFA, TORA2, 0.98), caixa(0.2, 0.27, 0.03, PORTA, 0, 0.32, 0.42), caixa(0.24, 0.13, 0.16, PEDRA, 0, 0, 0.62)],
+  armazem: () => ({
+    corpo: [...[-0.42, 0, 0.42].flatMap((x) => [-0.32, 0.32].map((z) => caixa(0.12, 0.78, 0.12, PEDRA, x, -0.48, z))), caixa(1.14, 0.06, 0.94, VIVA, 0, 0.28, 0),
+      ...Array.from({ length: 5 }, (_, i) => caixa(1 + (i % 2) * 0.05, 0.075, 0.8 - (i % 2) * 0.04, i % 2 ? TABUA : '#96633a', 0, 0.34 + i * 0.075, 0)), caixa(1.2, 0.05, 1, VIVA, 0, 0.71, 0),
+      ...Array.from({ length: 3 }, (_, i) => caixa(1.12, 0.08, 0.92 - (i % 2) * 0.04, i % 2 ? '#96633a' : TABUA, 0, 0.76 + i * 0.08, 0)), ...telhas(1.4, 1.2, 0.56, 1, TELHADOS[2], 9, TABUA),
+      caixa(0.22, 0.3, 0.05, PORTA, 0, 0.34, 0.4), ...[0, 1, 2].map((i) => caixa(0.3, 0.09, 0.12, '#aab092', 0, i * 0.09, 0.82 - i * 0.12)),
+      ...barril(0.62, 0.66), ...barril(0.44, 0.74, 0.85), ...barraca(-0.62, 0.78, ['#e08f2f', '#f4d27a'])],
   }),
   oficina: () => ({
-    corpo: [caixa(1.2, 0.86, 0.9, PEDRA, 0, -0.42, 0), ...telhado(1.36, 1.06, 0.44, 0.08, TELHA, TORA2, 0.44), caixa(0.24, 0.95, 0.24, '#77736b', 0.42, 0.2, -0.12),
-      caixa(0.36, 0.34, 0.03, PORTA, -0.2, 0.04, 0.455), caixa(0.14, 0.12, 0.1, '#33363a', 0.36, 0, 0.72)],
-    luz: [peca(new THREE.BoxGeometry(0.2, 0.18, 0.02), '#ff8a3a', -0.2, 0.16, 0.475)], fumaca: [0.42, 1.2, -0.12],
+    corpo: [caixa(1.24, 1.08, 0.86, PEDRA, 0, -0.48, 0), ...Array.from({ length: 22 }, (_, i) => caixa(0.12, 0.07, 0.03, i % 3 ? '#a4ab8c' : PEDRA2, -0.52 + (i % 6) * 0.2 + ((i / 6) | 0) % 2 * 0.09, 0.04 + ((i / 6) | 0) * 0.13, 0.43)),
+      ...telhas(1.42, 1.14, 0.54, 0.6, ['#5b6b80', '#47556a', '#7c8da0'], 11, PEDRA), caixa(0.28, 1.2, 0.28, PEDRA2, 0.42, 0.1, -0.14), caixa(0.34, 0.06, 0.34, PEDRA, 0.42, 1.3, -0.14),
+      caixa(0.46, 0.42, 0.04, VIVA, -0.24, 0.04, 0.44), caixa(0.38, 0.36, 0.05, '#2b1a18', -0.24, 0.04, 0.45), ...toldo(0.7, 0.34, 0.6, 0.56, ['#d8433f', '#f0dcae'], 6).map((g) => g.translate(-0.24, 0, 0)),
+      caixa(0.12, 0.12, 0.12, VIGA2, 0.32, 0, 0.68), caixa(0.24, 0.07, 0.1, '#4a545e', 0.32, 0.12, 0.68), ...barril(0.62, 0.6)],
+    luz: [peca(new THREE.BoxGeometry(0.26, 0.2, 0.05), '#ff8a3a', -0.24, 0.17, 0.46)], fumaca: [0.42, 1.4, -0.14],
   }),
-  igreja: () => ({    // stavkirke: telhados em degraus
-    corpo: [caixa(1.8, 0.5, 1.3, PEDRA, 0, -0.42, 0), caixa(1.66, 0.34, 1.16, ALCATRAO, 0, 0.08, 0), ...telhado(1.86, 1.42, 0.42, 0.06, TELHA, ALCATRAO, 0.4),
-      caixa(1.24, 0.6, 0.7, ALCATRAO, 0, 0.5, 0), ...telhado(1.46, 0.94, 0.62, 0.06, TELHA, ALCATRAO, 1.08),
-      caixa(0.46, 0.5, 0.46, ALCATRAO, 0, 1.5, 0), peca(new THREE.ConeGeometry(0.44, 0.34, 4), TELHA, 0, 2.15, 0, Math.PI / 4),
-      caixa(0.24, 0.3, 0.24, ALCATRAO, 0, 2.2, 0), peca(new THREE.ConeGeometry(0.25, 0.85, 4), TELHA, 0, 2.9, 0, Math.PI / 4),
-      caixa(0.03, 0.26, 0.03, '#c9b27a', 0, 3.3, 0), caixa(0.13, 0.03, 0.03, '#c9b27a', 0, 3.43, 0),
-      caixa(0.36, 0.36, 0.3, ALCATRAO, 0, 0.08, 0.68), peca(new THREE.ConeGeometry(0.34, 0.32, 4), TELHA, 0, 0.6, 0.68, Math.PI / 4), caixa(0.17, 0.27, 0.03, PORTA, 0, 0.08, 0.84),
-      ...[-1, 1].map((d) => caixa(0.04, 0.3, 0.04, '#c9b27a', d * 0.72, 1.62, 0, 0, 0, -d * 0.6))],
-    luz: [-0.45, -0.15, 0.15, 0.45].map((x) => janela(x, 0.98, 0.36, 0.07, 0.12)),
+  igreja: () => ({    // inspirada nas stavkirke, telhados em degraus
+    corpo: [caixa(1.86, 0.6, 1.36, PEDRA, 0, -0.46, 0), caixa(1.6, 0.4, 1.1, VIGA, 0, 0.12, 0), ...Array.from({ length: 11 }, (_, i) => caixa(0.05, 0.4, 0.04, i % 2 ? VIVA : VIGA2, -0.78 + i * 0.156, 0.12, 0.55)), ...telhas(1.84, 1.5, 0.5, 0.52, TELHADOS[1], 13, VIGA),
+      caixa(1.16, 0.7, 0.64, '#a5603a', 0, 0.62, 0), ...Array.from({ length: 6 }, (_, i) => caixa(0.05, 0.4, 0.04, VIGA2, -0.55 + i * 0.22, 0.95, 0.325)), ...telhas(1.4, 0.96, 0.66, 1.34, TELHADOS[1], 17, '#a5603a'),
+      caixa(0.46, 0.54, 0.46, '#a5603a', 0, 1.86, 0), caixa(0.52, 0.05, 0.52, VIVA, 0, 2.36, 0), peca(new THREE.ConeGeometry(0.46, 0.42, 4), TELHADOS[1][0], 0, 2.6, 0, Math.PI / 4), caixa(0.24, 0.24, 0.24, VIGA, 0, 2.66, 0), peca(new THREE.ConeGeometry(0.27, 0.8, 4), TELHADOS[1][1], 0, 3.28, 0, Math.PI / 4),
+      caixa(0.045, 0.3, 0.045, '#f6cf58', 0, 3.6, 0), ...[-1, 1].map((d) => caixa(0.05, 0.34, 0.05, '#f6cf58', d * 0.72, 1.94, 0, 0, 0, -d * 0.6)),
+      caixa(0.42, 0.42, 0.3, VIGA, 0, 0.1, 0.66), ...telhas(0.44, 0.56, 0.3, 0.52, TELHADOS[1], 19, VIGA).map((g) => g.rotateY(Math.PI / 2).translate(0, 0, 0.7)), caixa(0.24, 0.35, 0.05, VIVA, 0, 0.1, 0.81), caixa(0.18, 0.3, 0.06, PORTA, 0, 0.1, 0.815),
+      ...[0, 1].map((i) => caixa(0.5, 0.07, 0.14, '#c3c79f', 0, i * 0.06 - 0.02, 1.02 - i * 0.12)), ...canteiro(0.62, 0.78, 9, 3), ...canteiro(-0.62, 0.78, 9, 8), ...poste(-0.36, 0.98)],
+    luz: [...[-0.44, -0.22, 0.22, 0.44].map((x) => vidro(x, 1.15, 0.33, 0.1, 0.18)), vidro(0, 2.12, 0.24, 0.13, 0.2), vidro(-0.23, 0.51, 0.98, 0.07, 0.08)],
   }),
   pier: () => ({
-    corpo: [caixa(0.62, 0.06, 2, TABUA, 0, 0.14, 0), ...[-0.9, -0.3, 0.3, 0.9].flatMap((z) => [-0.28, 0.28].map((x) => caixa(0.07, 0.75, 0.07, ALCATRAO, x, -0.45, z))),
-      ...barco(0.62, 0.35)],
+    corpo: [...Array.from({ length: 13 }, (_, i) => caixa(0.6 + sorte(i, 3) * 0.05, 0.05, 0.14, i % 3 ? TABUA : '#c98f4e', 0, 0.14, -0.94 + i * 0.156)), ...[-0.9, -0.3, 0.3, 0.9].flatMap((z) => [-0.3, 0.3].map((x) => caixa(0.08, 0.85, 0.08, VIGA, x, -0.45, z))),
+      ...barril(0.12, 0.7).map((g) => g.translate(0, 0.19, 0)), caixa(0.24, 0.1, 0.84, VIVA, 0.62, 0.01, 0.3), caixa(0.17, 0.02, 0.74, '#5a3524', 0.62, 0.11, 0.3), ...[0.1, 0.5].map((z) => caixa(0.24, 0.03, 0.08, '#e0b06a', 0.62, 0.11, z)), ...[0.74, -0.14].map((z) => caixa(0.07, 0.24, 0.08, VIGA, 0.62, 0.03, z))],
   }),
 };
-export function barco(x = 0, z = 0) {
-  return [caixa(0.2, 0.09, 0.8, TORA, x, 0.02, z), caixa(0.05, 0.12, 0.84, TABUA, x - 0.12, 0.05, z), caixa(0.05, 0.12, 0.84, TABUA, x + 0.12, 0.05, z),
-    caixa(0.06, 0.22, 0.08, ALCATRAO, x, 0.04, z + 0.44), caixa(0.06, 0.22, 0.08, ALCATRAO, x, 0.04, z - 0.44), caixa(0.24, 0.03, 0.08, TABUA, x, 0.11, z)];
-}
 
 export function criarConstrucoes(terreno) {
   const N = terreno.N, grupo = new THREE.Group(), modelos = {}, vivas = new Map();
-  const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#c4c6c0' });
-  const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, toneMapped: false });
-  const gObra = juntar([...[-0.7, 0, 0.7].flatMap((x) => [-0.42, 0.42].map((z) => caixa(0.05, 0.8, 0.05, '#b59a6c', x, 0, z))),
-    ...[-0.42, 0.42].map((z) => caixa(1.5, 0.05, 0.05, '#b59a6c', 0, 0.78, z)), caixa(0.5, 0.12, 0.2, '#a48b66', 0.3, 0, 0.75)]);
-  const modelo = (tipo) => {
-    if (!modelos[tipo]) {
-      const m = (MODELOS[tipo] || MODELOS.casa)();
-      modelos[tipo] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca };
-    }
-    return modelos[tipo];
+  const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
+  const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0 }); luz.color.setScalar(1.6);
+  const gObra = juntar([...[-0.7, 0, 0.7].flatMap((x) => [-0.42, 0.42].map((z) => caixa(0.06, 0.8, 0.06, VIVA, x, 0, z))),
+    ...[-0.42, 0.42].map((z) => caixa(1.5, 0.06, 0.06, VIVA, 0, 0.78, z)), ...[0, 1, 2].map((i) => caixa(0.5, 0.05, 0.08, i % 2 ? TABUA : '#e0b06a', 0.3, i * 0.05, 0.7)), ...barril(-0.4, 0.72)]);
+  const modelo = (b) => {
+    const v = b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0, k = b.tipo + v;
+    if (!modelos[k]) { const m = (MODELOS[b.tipo] || MODELOS.casa)(v); modelos[k] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca }; }
+    return modelos[k];
   };
 
-  // fumaca das lareiras
-  const MAX = 900, pf = new Float32Array(MAX * 3), geoF = new THREE.BufferGeometry();
-  geoF.setAttribute('position', new THREE.BufferAttribute(pf, 3));
-  const fases = new Float32Array(MAX); geoF.setAttribute('fase', new THREE.BufferAttribute(fases, 1));
+  // fumaca das lareiras, em bolinhas de pixel
+  const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
+  geoF.setAttribute('position', new THREE.BufferAttribute(pf, 3)); geoF.setAttribute('fase', new THREE.BufferAttribute(fases, 1));
   const matF = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...comum, uEscala: { value: 10 } },
     vertexShader: `attribute float fase; uniform float uTempo,uEscala; varying float vA;
-      void main(){ float f=fract(fase+uTempo*.11); vec3 p=position; p.y+=f*2.3; p.x+=f*f*1.1+sin(f*7.+fase*20.)*.08;
-      vA=(1.-f)*smoothstep(0.,.12,f); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_PointSize=uEscala*(.16+f*.5); }`,
-    fragmentShader: `uniform float uNoite; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.1,d)*vA*.6; gl_FragColor=vec4(mix(vec3(.82),vec3(.2,.24,.33),uNoite),a); }`,
+      void main(){ float f=fract(fase+uTempo*.09); vec3 p=position; p.y+=f*1.7; p.x+=f*f*.8+sin(f*7.+fase*20.)*.07;
+      vA=1.-f; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_PointSize=uEscala*(.1+f*.2); }`,
+    fragmentShader: `uniform float uNoite; varying float vA; void main(){ if(length(gl_PointCoord-.5)>.5) discard; gl_FragColor=vec4(mix(vec3(.75,.74,.68),vec3(.12,.15,.2),uNoite),vA*.6); }`,
   });
   const fumaca = new THREE.Points(geoF, matF); fumaca.frustumCulled = false; grupo.add(fumaca);
 
@@ -86,21 +143,20 @@ export function criarConstrucoes(terreno) {
     const vistos = new Set(), focos = [];
     for (const b of mundo.construcoes) {
       vistos.add(b.id);
-      const m = modelo(b.tipo), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
+      const m = modelo(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
       let v = vivas.get(b.id);
       if (!v) {
         v = new THREE.Group();
         let h = 0; for (const [i, j] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.4], [0, -0.4]]) h += terreno.altura(cx + i, cy + j) / 5;
-        v.position.set(cx - N / 2, Math.max(h, 0.02), cy - N / 2);
-        v.rotation.y = -(b.rotacao || 0) * Math.PI / 2 + (b.tipo === 'pier' ? 0 : (sorte(b.x, b.y) - 0.5) * 0.24);
-        v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true; v.add(v.corpo);
-        v.obra = new THREE.Mesh(gObra, mat); v.obra.castShadow = true; v.add(v.obra);
+        v.position.set(cx - N / 2, Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
+        v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
+        v.obra = new THREE.Mesh(gObra, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
         if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz); v.add(v.luz); }
         v.updateMatrixWorld(); vivas.set(b.id, v); grupo.add(v);
       }
       const obra = b.estado === 'obra';
-      v.obra.visible = obra; v.corpo.visible = !obra || b.progresso > 0.15;
-      v.corpo.scale.y = obra ? Math.max(0.15, b.progresso * 0.8) : 1;
+      v.obra.visible = obra; v.corpo.visible = !obra || b.progresso > 0.6;
+      v.corpo.scale.y = obra ? b.progresso : 1;
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
       if (v.luz) v.luz.visible = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));

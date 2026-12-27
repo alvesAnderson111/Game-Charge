@@ -6,15 +6,15 @@ import { criarTerreno } from './terreno.js';
 import { criarArvores } from './arvores.js';
 import { criarConstrucoes } from './construcoes.js';
 import { criarPessoas } from './pessoas.js';
+import { criarPixel } from './pixel.js';
 import { criarCamera } from './camera.js';
 
 const SEGUNDOS_POR_DIA = 90;   // duracao de um dia no desenho
 
 export function criarCena(tela, dadosTerreno, relevoFino) {
-  const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true });
-  r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap;
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
-  const cena = new THREE.Scene(); cena.background = new THREE.Color();
+  const r = new THREE.WebGLRenderer({ canvas: tela, antialias: false });
+  r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.BasicShadowMap;
+  const pixel = criarPixel(r), cena = new THREE.Scene(); cena.background = new THREE.Color();
   const terreno = criarTerreno(dadosTerreno, relevoFino);
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno);
   cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo);
@@ -35,20 +35,22 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
 
   let n = 0, visto = '';
   function quadro(dt) {
-    const l = tela.clientWidth, a = tela.clientHeight, pr = Math.min(devicePixelRatio, 1.5);
-    if (tela.width !== Math.floor(l * pr) || tela.height !== Math.floor(a * pr)) { r.setPixelRatio(pr); r.setSize(l, a, false); }
+    const l = tela.clientWidth, a = tela.clientHeight, px = Math.max(1, Math.round((a > 1000 ? 3 : 2)));   // tamanho do pixel de arte na tela
+    const pl = Math.ceil(l / px), pa = Math.ceil(a / px);
+    if (tela.width !== pl || tela.height !== pa) r.setSize(pl, pa, false);
+    pixel.tamanho(pl, pa);
     s.tempo += dt; if (!s.relogioParado) s.hora = (s.hora + dt * 24 / SEGUNDOS_POR_DIA) % 24;
     const ano = aparenciaDoAno(s.progresso), d = sol(s.progresso, s.hora);
     const dia = grampo((d.y + 0.08) / 0.2), quente = 1 - grampo(d.y / 0.42), noite = 1 - dia;
     comum.uTempo.value = s.tempo; comum.uNeve.value = ano.neve; comum.uFolha.value = Math.max(0.02, ano.folha);
-    comum.uGrama.value.copy(ano.grama); comum.uNoite.value = noite; arvores.estacao(ano);
+    comum.uGrama.value.copy(ano.grama); comum.uNoite.value = noite; comum.uFlor.value = s.progresso > 0.08 && s.progresso < 0.5 ? 1 : 0; arvores.estacao(ano);
 
-    camera.quadro(dt);
+    camera.quadro(dt, pa);
     // o sol baixo do norte e erguido um pouco para nao cobrir o vale todo de sombra
     const dir = dia > 0.02 ? new THREE.Vector3(d.x, Math.max(d.y, 0.3), d.z) : new THREE.Vector3(-0.4, 0.7, 0.5);
     dir.normalize();
-    luz.color.copy(cor(cor('#fff1dc', '#ffb070', quente), '#a9bbdf', noite)); luz.intensity = 3.1 * dia + 1.9 * noite;
-    ceu.color.copy(cor('#bcd4ea', '#5a6684', noite)); ceu.groundColor.copy(cor('#6d6a4e', '#161b28', noite)); ceu.intensity = 1.5 * dia + 2.1 * noite;
+    luz.color.copy(cor(cor('#fff1dc', '#ffb070', quente), '#a9bbdf', noite)); luz.intensity = 2.45 * dia + 1.9 * noite;
+    ceu.color.copy(cor('#bcd4ea', '#5a6684', noite)); ceu.groundColor.copy(cor('#4e6a5a', '#161b28', noite)); ceu.intensity = 1.3 * dia + 2.1 * noite;
     cena.background.copy(cor(cor('#cfdde2', '#e9cdb0', quente * 0.7), '#121a2b', noite));
     const raio = Math.min(150, camera.vao * 0.95 + 8);
     // anda em passos de um pixel de sombra, para a borda nao tremer
@@ -57,11 +59,21 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     if (Math.abs((sc.right || 0) - raio) > 0.5) { sc.left = sc.bottom = -raio; sc.right = sc.top = raio; sc.near = 1; sc.far = 480; sc.updateProjectionMatrix(); }
 
     pessoas.quadro(s.hora, s.tempo);
-    construcoes.quadro(Math.max(noite, grampo(quente - 0.75) * 2), a * pr / camera.vao);
+    construcoes.quadro(Math.max(noite, grampo(quente - 0.75) * 2), pa / camera.vao);
     // sombras sao a parte cara: refaz a cada 6 quadros, ou quando a vista muda
     const vista = [camera.centro.x, camera.centro.z, camera.vao].map((v) => v.toFixed(1)).join();
     r.shadowMap.needsUpdate = n++ % 6 === 0 || vista !== visto; visto = vista;
-    r.render(cena, camera.camera);
+    pixel.desenhar(cena, camera.camera, camera.vao);
   }
-  return { atualizar, quadro, camera, estado: s, info: r.info, arvores: arvores.quantidade };
+  /** Pessoa mais perto do ponto da tela (em pixels da pagina), ou null. */
+  function pessoaEm(px, py, raio = 26) {
+    let melhor = null, d0 = raio; const v = new THREE.Vector3();
+    for (const [id, p] of pessoas.onde) {
+      v.copy(p); v.y += 0.28; v.project(camera.camera);
+      const d = Math.hypot((v.x + 1) / 2 * tela.clientWidth - px, (1 - v.y) / 2 * tela.clientHeight - py);
+      if (d < d0) { d0 = d; melhor = id; }
+    }
+    return melhor;
+  }
+  return { atualizar, quadro, pessoaEm, pessoas, camera, estado: s, info: r.info, arvores: arvores.quantidade };
 }

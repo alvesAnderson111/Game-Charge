@@ -94,6 +94,9 @@ export function criarTerreno(t, fino) {
   const texUso = new THREE.CanvasTexture(telaUso);
   texUso.flipY = false; texUso.colorSpace = THREE.SRGBColorSpace; texUso.anisotropy = 4;
 
+  const telaPedra = document.createElement('canvas'); telaPedra.width = telaPedra.height = N * PX_USO;
+  const cp = telaPedra.getContext('2d'), texPedra = new THREE.CanvasTexture(telaPedra); texPedra.flipY = false;
+
   // --- malha
   const pos = new Float32Array(M * M * 3), uv = new Float32Array(M * M * 2), idx = new Uint32Array((M - 1) * (M - 1) * 6);
   const passo = N / (M - 1);  // estica meia celula para fechar a borda
@@ -111,14 +114,14 @@ export function criarTerreno(t, fino) {
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, comum, { tMasc: { value: mascara }, tSolo: { value: texSolo }, tUso: { value: texUso } });
+    Object.assign(s.uniforms, comum, { tMasc: { value: mascara }, tSolo: { value: texSolo }, tUso: { value: texUso }, tPedra: { value: texPedra } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vNor; varying vec2 vMapa;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vNor = normal; vMapa = uv;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vMundo; varying vec3 vNor; varying vec2 vMapa;
-        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo;
+        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo, uFlor; uniform sampler2D tPedra;
         ${RUIDO}\n${NEVE}
         float gAgua; vec2 gOnda; float gRocha;`)
       .replace('#include <color_fragment>', `
@@ -126,9 +129,18 @@ export function criarTerreno(t, fino) {
         vec3 nn = normalize(vNor); vec2 p = vMundo.xz; float hm = vMundo.y*10.;
         float g1 = fbm(p*.22), g2 = fbm(p*1.6), g3 = ruido(p*11.), g4 = ruido(vec2(p.x*26., p.y*17.));
         // grama: manchas grandes, tufos pequenos
-        vec3 grama = uGrama * (.72 + .42*g1 + .28*(g2-.45) + .16*(g3-.5) + .12*(g4-.5));
+        vec3 grama = uGrama * (.84 + .22*floor(g1*5.)/5. + .16*step(.5,g2));
         grama = mix(grama, uGrama*vec3(1.18,1.06,.72), smoothstep(.5,.72,fbm(p*.5+19.))*.45);
-        vec3 chaoMata = mix(vec3(.16,.17,.075), vec3(.25,.2,.1), g2+.25*g3);
+        // tufos e flores: um desenho pequeno por quadradinho do chao
+        float detalhe = 1.-smoothstep(.1,.24,fwidth(p.x)+fwidth(p.y));
+        vec2 qd = floor(p*3.2), qf = fract(p*3.2)-.5, qr = vec2(aleat(qd),aleat(qd+31.7))-.5;
+        vec2 qp = qf-qr*.45; float qs = aleat(qd+7.3), qg = qp.x+qp.y;
+        float tufo = step(.45,qs)*step(abs(abs(qp.x-qp.y)-.07-.25*max(0.,-qg)),.045)*step(abs(qg),.17);
+        grama = mix(grama, grama*(qs>.74 ? vec3(1.3,1.24,.95) : vec3(.62,.76,.74)), tufo*detalhe);
+        float flor = step(.93,qs)*step(.42,ruido(p*.35+5.))*step(length(qp),.12)*step(.75,uFlor)*detalhe;
+        float qc = aleat(qd+91.); vec3 petala = qc<.3 ? vec3(.9,.25,.4) : qc<.6 ? vec3(.95,.72,.1) : qc<.8 ? vec3(.9,.88,.75) : vec3(.45,.25,.8);
+        grama = mix(grama, petala, flor);
+        vec3 chaoMata = mix(vec3(.13,.24,.1), vec3(.24,.3,.1), step(.5,g2));
         vec3 cor = mix(grama, chaoMata, smoothstep(.18,.55,m.a)*.85);
         cor = mix(cor, vec3(.27,.25,.1)*(.7+.6*g3), so.g*.75);
         cor = mix(cor, mix(vec3(.33,.22,.2),vec3(.38,.34,.18),g2*1.6)*(.7+.5*g3), so.b*.8);
@@ -136,32 +148,38 @@ export function criarTerreno(t, fino) {
         float incl = 1. - nn.y;
         gRocha = smoothstep(.24,.36, incl + (g2-.45)*.22 + (g3-.5)*.06);
         float faixa = ruido(vec2(vMundo.y*2.6 + g1*3., (p.x+p.y)*.12));
-        vec3 rocha = mix(vec3(.27,.27,.26), vec3(.47,.46,.43), faixa*.6+g2*.6) * (.72+.4*g3);
+        vec3 rocha = mix(vec3(.24,.3,.28), vec3(.5,.52,.42), step(.5,faixa*.6+g2*.6)) * (.72+.4*g3);
         cor = mix(cor, rocha, gRocha*.9);
         // margem: cascalho claro e faixa umida
         float raso = 1.-smoothstep(.02,.16,incl);
         float margem = smoothstep(.06,.4,m.r + (g2-.45)*.2);
-        cor = mix(cor, vec3(.52,.47,.36)*(.75+.45*g3), margem*mix(.35,.9,raso));
+        cor = mix(cor, vec3(.66,.58,.34)*(.85+.25*step(.5,g3)), margem*mix(.35,.9,raso));
         // campos e caminhos
         vec4 uso = texture2D(tUso, vMapa);
         cor = mix(cor, uso.rgb*(.82+.3*g3), uso.a);
+        // calcamento: lajes claras e irregulares
+        float pd = texture2D(tPedra, vMapa).a;
+        vec2 lj = p*vec2(3.4,4.6); lj.x += step(1.,mod(lj.y,2.))*.5; vec2 li = floor(lj), lf = fract(lj);
+        float junta = detalhe*(1.-step(.09,min(lf.x,lf.y)*.9)); float lv = aleat(li);
+        vec3 laje = (lv<.12 ? vec3(.42,.5,.26) : lv<.24 ? vec3(.66,.58,.34) : vec3(.58,.66,.36))*(.92+.16*aleat(li+3.));
+        cor = mix(cor, mix(laje, vec3(.24,.34,.2), junta), step(.42, pd+(g3-.5)*.25));
         // neve
         float nv = neveEm(vMundo, nn.y + .12);
-        cor = mix(cor, vec3(.82,.87,.93)*(.93+.12*g2), nv*(1.-.3*uso.a)*(1.-.35*smoothstep(.3,.7,m.a)));
+        cor = mix(cor, vec3(1.02,1.08,1.16)*(.95+.07*step(.5,g2)), nv*(1.-.3*uso.a)*(1.-.35*smoothstep(.3,.7,m.a)));
         // agua
         float ag = smoothstep(.46,.56, m.r), ri = smoothstep(.25,.6,m.b)*(1.-ag);
         float fundo = smoothstep(.5,1.,m.g);
         float perto = 1.-smoothstep(.04,.16,fwidth(p.x)+fwidth(p.y));   // de longe, agua lisa
         float w1 = fbm(p*.9 + vec2(uTempo*.12, uTempo*.05)), w2 = fbm(p*2.7 - vec2(uTempo*.1, uTempo*.16));
-        vec3 mar = mix(vec3(.13,.31,.32), vec3(.022,.085,.125), fundo) * (.86+.32*w1);
+        vec3 mar = mix(vec3(.1,.42,.42), vec3(.02,.13,.24), floor(fundo*5.)/5.) * (.9+.2*step(.5,w1));
         float espuma = smoothstep(.44,.5,m.r)*(1.-smoothstep(.53,.62,m.r)) * smoothstep(.36,.6,w2+.16*sin(uTempo*.8+g1*20.));
         mar = mix(mar, vec3(.62,.72,.72), espuma*mix(.25,.5,perto));
-        mar += vec3(.05,.07,.075)*smoothstep(.6,.74,w2+w1*.25)*perto;
+        mar += vec3(.1,.17,.16)*step(.66,w2+w1*.25)*perto;
         cor = mix(cor, mar, ag);
         cor = mix(cor, mix(vec3(.16,.3,.32), vec3(.75,.82,.84), smoothstep(.12,.4,incl)*(.3+.55*ruido(vec2(p.x*7.,p.y*7.)+uTempo*1.5))), ri*.9);
         gAgua = max(ag, ri); gOnda = (vec2(w1,w2)-.47)*.2*perto;
         diffuseColor.rgb = cor;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .32, gAgua);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .55, gAgua);')
       .replace('#include <normal_fragment_maps>', `
         vec2 b = vec2(ruido(p*6.+3.1)-ruido(p*6.+vec2(3.6,3.1)), ruido(p*6.+9.)-ruido(p*6.+vec2(9.,9.5)));
         vec3 d = mix(vec3(b.x,0.,b.y)*mix(.35,1.1,gRocha), vec3(gOnda.x,0.,gOnda.y), gAgua);
@@ -196,7 +214,7 @@ export function criarTerreno(t, fino) {
   const grupo = new THREE.Group(); grupo.add(chao, laterais);
 
   // --- pintura de campos e caminhos
-  const TERRA = { preparo: ['#6b4a2f', '#58391f'], broto: ['#6f5a33', '#7f9a45'], verde: ['#5f7a33', '#86a548'],
+  const TERRA = { preparo: ['#6b4a2f', '#58391f'], broto: ['#6b4f30', '#8fae4a'], verde: ['#6b5a36', '#7fae3f'],
     maduro: ['#b98f38', '#e0bd5c'], colhido: ['#a48a55', '#8d7443'], pousio: ['#7d7c4a', '#8b8a55'] };
   let marca = '';
   function pintarUso(mundo) {
@@ -220,6 +238,10 @@ export function criarTerreno(t, fino) {
       }
       cu.stroke();
     }
+    // praca e estradas calcadas
+    cp.clearRect(0, 0, N * L, N * L); cp.fillStyle = '#fff';
+    for (const [k, u] of uso) if (u === 3) { cp.beginPath(); cp.arc((k % N + 0.5) * L, (((k / N) | 0) + 0.5) * L, L * 0.62, 0, 7); cp.fill(); }
+    texPedra.needsUpdate = true;
     for (const f of mundo.campos) {
       const [a, b] = TERRA[f.estagio] || TERRA.pousio, x = f.x * L + 2, y = f.y * L + 2, w = f.largura * L - 4, h = f.altura * L - 4;
       cu.save(); cu.beginPath(); cu.roundRect(x, y, w, h, 3); cu.clip();

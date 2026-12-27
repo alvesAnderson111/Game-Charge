@@ -3,7 +3,7 @@ import * as THREE from './lib/three.module.js';
 
 export const comum = {
   uTempo: { value: 0 }, uNeve: { value: 900 }, uFolha: { value: 1 },
-  uGrama: { value: new THREE.Color('#6f9443') }, uNoite: { value: 0 },
+  uGrama: { value: new THREE.Color('#6f9443') }, uNoite: { value: 0 }, uFlor: { value: 1 },
 };
 
 export const RUIDO = /* glsl */`
@@ -36,8 +36,8 @@ export function materialNeve(opcoes = {}, { folha = false, neve = 1 } = {}) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vCima;\n${RUIDO}\n${NEVE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= .88 + .24*ruido(vMundo.xz*9.+vMundo.y*13.);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.95), ${neve.toFixed(2)}*neveEm(vMundo, normalize(vCima).y));`);
+        diffuseColor.rgb *= .92 + .16*step(.5,ruido(vMundo.xz*4.+vMundo.y*6.));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.02,1.08,1.16), ${neve.toFixed(2)}*neveEm(vMundo, normalize(vCima).y));`);
   };
   m.customProgramCacheKey = () => `neve${folha}${neve}`;
   return m;

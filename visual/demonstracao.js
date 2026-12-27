@@ -52,19 +52,30 @@ export function vilaDemonstracao(t) {
   for (const f of campos) trilha(f.x + 1, f.y + 4, centro.x, centro.y + 3, 1);
 
   const casas = construcoes.filter((b) => b.tipo === 'casa' && b.estado === 'pronta');
+  const ELES = ['Leif', 'Orm', 'Sten', 'Ivar', 'Ketil', 'Arne', 'Bo', 'Egil', 'Finn', 'Tor', 'Ulf', 'Vidar', 'Halvar'];
+  const ELAS = ['Astrid', 'Runa', 'Liv', 'Sigrid', 'Inga', 'Tora', 'Gyda', 'Yrsa', 'Hilda', 'Frida', 'Alva', 'Ragna', 'Dagny'];
+  const JEITO = ['paciente', 'teimosa', 'curiosa', 'risonha', 'calada', 'corajosa', 'desconfiada', 'generosa'];
+  const SONHO = ['construir um barco que cruze o fiorde', 'aprender a ler as runas', 'ver a vila com cem casas', 'ter o maior campo de cevada do vale'];
   casas.forEach((c, i) => {
     for (let j = 0; j < 5; j++) {
-      const f = campos[(i + j) % campos.length], outro = construcoes[1 + ((i + j) % 3)], alvo = j % 2 ? outro : f;
-      pessoas.push({ id: pessoas.length + 1, nome: '', familia: i, sexo: j % 2 ? 'f' : 'm', idade: j < 2 ? 34 : 4 + j * 3, casaId: c.id, x: c.x, y: c.y,
-        trabalhoX: alvo.x + 1, trabalhoY: alvo.y + (alvo === f ? 1 : 2) });
+      const f = campos[(i + j) % campos.length], outro = construcoes[1 + ((i + j) % 3)], alvo = j % 2 ? outro : f, mulher = j % 2 === 1;
+      pessoas.push({ id: pessoas.length + 1, nome: (mulher ? ELAS : ELES)[(i + j * 4) % 13], familia: `da casa ${i + 1}`, sexo: mulher ? 'f' : 'm', idade: j < 2 ? 28 + (i * 7) % 30 : 4 + j * 3, casaId: c.id, x: c.x, y: c.y,
+        profissao: j < 2 ? (mulher ? 'tecelã' : 'lavrador') : 'criança', atividade: alvo === f ? 'cuidando do campo' : 'na praça', trabalhoX: alvo.x + 1, trabalhoY: alvo.y + (alvo === f ? 1 : 2) });
     }
   });
+  function fichaDemonstracao(id) {
+    const p = pessoas[id - 1]; if (!p) return null;
+    const c = Math.floor((id - 1) / 5) * 5, j = (id - 1) % 5, r = (k) => ({ id: pessoas[k].id, nome: pessoas[k].nome, viva: true });
+    return { ...p, viva: true, humor: 25 + Math.round(sorte(id, 30) * 70), personalidade: [JEITO[id % 8], JEITO[(id * 3 + 1) % 8]], sonho: SONHO[id % 4],
+      resumo: 'Morador de demonstração. A história verdadeira virá da simulação.', pai: j > 1 ? r(c) : null, mae: j > 1 ? r(c + 1) : null, conjuge: j < 2 ? r(c + 1 - j) : null,
+      filhos: j < 2 ? [2, 3, 4].map((k) => r(c + k)) : [], irmaos: j > 1 ? [2, 3, 4].filter((k) => k !== j).map((k) => r(c + k)) : [], memorias: [{ ano: 1, texto: 'Chegou ao vale com a família.' }] };
+  }
 
   const mundo = { ano: 1, dia: 0, estacao: 'verao', progressoAno: 0.27, construcoes, campos, pessoas, madeira: t.madeira, eventos: [],
     caminhos: [...caminhos].map(([k, uso]) => ({ x: k % N, y: (k / N) | 0, uso })) };
   const fase = (p) => (p < 0.05 ? 'preparo' : p < 0.14 ? 'broto' : p < 0.36 ? 'verde' : p < 0.5 ? 'maduro' : p < 0.66 ? 'colhido' : 'pousio');
   return {
-    mundo,
+    mundo, fichaDaPessoa: fichaDemonstracao,
     irPara(p) { mundo.progressoAno = ((p % 1) + 1) % 1; mundo.dia = Math.floor(mundo.progressoAno * 360); mundo.estacao = ESTACOES[Math.floor(mundo.progressoAno * 4)]; for (const f of campos) f.estagio = fase(mundo.progressoAno); },
   };
 }

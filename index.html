@@ -8,7 +8,7 @@
   :root { --papel: #f3eee1; --tinta: #2b2a24; --musgo: #56683a; }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; overflow: hidden; background: #cfdde2; color: var(--tinta); font: 15px/1.4 Georgia, 'Iowan Old Style', serif; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas { image-rendering: pixelated; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
   .placa { position: fixed; background: var(--papel); border-radius: 4px; padding: 10px 14px; box-shadow: 0 1px 6px #0003; }
   #info { top: 14px; left: 14px; max-width: 260px; }
@@ -16,6 +16,18 @@
   #barra { bottom: 14px; left: 14px; right: 14px; margin: auto; width: fit-content; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
   a { color: var(--musgo); }
   label { display: flex; gap: 8px; align-items: center; } input { accent-color: var(--musgo); width: 130px; }
+  #ficha { top: 14px; right: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 0 18px 18px; border: 3px solid #6b3820; border-radius: 0; box-shadow: 0 0 0 3px #c8692f, 0 6px 0 3px #0004; }
+  #ficha[hidden] { display: none; }
+  #ficha header { position: sticky; top: 0; background: var(--papel); display: grid; grid-template-columns: 76px 1fr 36px; gap: 12px; padding: 16px 0 10px; }
+  #ficha header canvas { position: static; width: 72px; height: 72px; border: 2px solid #6b3820; cursor: default; }
+  #ficha h2 { margin: 0; font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; } #ficha h3 { margin: 16px 0 3px; font-size: 15px; color: #8a4a26; }
+  #ficha p { margin: 2px 0; } #ficha .vida { color: #635c4c; font-size: 14px; } #ficha .resumo { margin-top: 4px; }
+  #ficha button { font: inherit; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; }
+  #ficha button:hover { background: #d6cda9; } #ficha button.morta { color: #6b6457; } #ficha .fechar { width: 36px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+  .grupo { margin: 6px 0; } .grupo > span { font-size: 14px; color: #635c4c; } .grupo > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+  .humor > div { height: 10px; background: #d8cfb3; margin-top: 4px; } .humor i { display: block; height: 100%; background: #c8692f; }
+  #ficha ol { list-style: none; margin: 4px 0 0; padding: 0; } #ficha li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; margin: 6px 0; } #ficha li span { color: #635c4c; font-size: 14px; padding-top: 2px; }
+  @media (max-width: 620px) { #ficha { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 62dvh; } }
 </style>
 </head>
 <body>
@@ -25,8 +37,10 @@
   <label>Ano <input id="ano" type="range" min="0" max="0.999" step="0.001"></label>
   <label>Hora <input id="hora" type="range" min="0" max="23.99" step="0.05"></label>
 </div>
+<aside class="placa" id="ficha" aria-label="Relatório da pessoa" hidden></aside>
 <script type="module">
 import { criarCena } from './visual/cena.js';
+import { criarFicha } from './visual/ficha.js';
 import { vilaDemonstracao } from './visual/demonstracao.js';
 const $ = (id) => document.getElementById(id);
 const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
@@ -37,11 +51,23 @@ try {
   const mostrar = () => {
     vila.irPara(+$('ano').value); cena.atualizar(vila.mundo);
     $('titulo').textContent = NOMES[vila.mundo.estacao];
-    $('detalhe').textContent = 'Vila de demonstração em Skjolden, Noruega. Relevo © Kartverket.';
+    $('detalhe').textContent = 'Vila de demonstração em Skjolden, Noruega. Clique em uma pessoa. Relevo © Kartverket.';
   };
   $('ano').value = vila.mundo.progressoAno; mostrar();
   $('ano').oninput = mostrar;
   $('hora').oninput = () => { cena.estado.hora = +$('hora').value; };
+  const ficha = criarFicha($('ficha'), {
+    buscar: (id) => vila.fichaDaPessoa(id), aparencia: cena.pessoas.aparencia,
+    aoAbrir: (id) => { cena.pessoas.escolhida = id; }, aoFechar: () => { cena.pessoas.escolhida = null; },
+  });
+  let toque = null;
+  $('tela').addEventListener('pointerdown', (e) => { toque = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  $('tela').addEventListener('pointerup', (e) => {
+    if (!toque || Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) > 6) return;
+    const id = cena.pessoaEm(e.clientX, e.clientY);
+    if (id == null) ficha.fechar(); else ficha.abrir(id);
+  });
+  $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.pessoaEm(e.clientX, e.clientY) == null ? '' : 'pointer'; });
   window.cidade = { cena, vila, mostrar, parado: false };
   let antes = performance.now();
   requestAnimationFrame(function laco(agora) {

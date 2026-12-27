@@ -17,10 +17,10 @@ function curva(pontos, t) {
 }
 const cor = (h) => new THREE.Color(h);
 
-const GRAMA = [[0, cor('#8d8a55')], [0.12, cor('#7f9a4c')], [0.3, cor('#6f9443')], [0.48, cor('#94954d')],
+const GRAMA = [[0, cor('#8d8a55')], [0.12, cor('#8aa650')], [0.3, cor('#7a9c4c')], [0.48, cor('#a9ac45')],
   [0.62, cor('#a08a50')], [0.8, cor('#8f8560')], [1, cor('#8d8a55')]];
-const BETULA = [[0, cor('#93a552')], [0.12, cor('#8fae4c')], [0.3, cor('#5f8a3c')], [0.46, cor('#7f913c')],
-  [0.55, cor('#dba531')], [0.66, cor('#c07a2b')], [1, cor('#93a552')]];
+const BETULA = [[0, cor('#93a552')], [0.12, cor('#b2c53a')], [0.3, cor('#8fb52e')], [0.46, cor('#b3ae30')],
+  [0.55, cor('#f0ac2c')], [0.66, cor('#dd6f2c')], [1, cor('#93a552')]];
 const FOLHA = [[0, 0.1], [0.1, 0.8], [0.18, 1], [0.6, 1], [0.7, 0.05], [0.95, 0], [1, 0.1]];
 // altitude (m) a partir da qual ha neve
 const NEVE = [[0, 130], [0.12, 480], [0.25, 900], [0.5, 900], [0.6, 560], [0.72, 160], [0.78, -80], [0.92, -80], [1, 130]];
