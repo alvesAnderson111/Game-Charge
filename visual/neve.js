@@ -1,0 +1,44 @@
+// Uniformes comuns e a neve, igual no chao, nas arvores e nos telhados.
+import * as THREE from './lib/three.module.js';
+
+export const comum = {
+  uTempo: { value: 0 }, uNeve: { value: 900 }, uFolha: { value: 1 },
+  uGrama: { value: new THREE.Color('#6f9443') }, uNoite: { value: 0 },
+};
+
+export const RUIDO = /* glsl */`
+float aleat(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+float ruido(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(aleat(i),aleat(i+vec2(1,0)),f.x),mix(aleat(i+vec2(0,1)),aleat(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ return ruido(p)*.5+ruido(p*2.03+7.1)*.25+ruido(p*4.1+3.7)*.125+ruido(p*8.2+1.3)*.0625; }
+`;
+export const NEVE = /* glsl */`
+uniform float uNeve;
+float neveEm(vec3 w, float cima){
+  float a = w.y*10. + (ruido(w.xz*.35)-.5)*90. + (ruido(w.xz*1.7)-.5)*30.;
+  return smoothstep(uNeve-25., uNeve+45., a) * smoothstep(.35,.7,cima);
+}`;
+
+/** Material fosco com neve; `folha` faz a copa encolher no inverno. */
+export function materialNeve(opcoes = {}, { folha = false, neve = 1 } = {}) {
+  const m = new THREE.MeshLambertMaterial(opcoes);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, comum);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vCima; uniform float uFolha;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${folha ? 'transformed = mix(vec3(0.,1.1,0.), transformed, uFolha);' : ''}
+        vec4 pm = vec4(transformed,1.); vec3 nm = normal;
+        #ifdef USE_INSTANCING
+          pm = instanceMatrix*pm; nm = mat3(instanceMatrix)*nm;
+        #endif
+        vMundo = (modelMatrix*pm).xyz; vCima = mat3(modelMatrix)*nm;`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vCima;\n${RUIDO}\n${NEVE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= .88 + .24*ruido(vMundo.xz*9.+vMundo.y*13.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.95), ${neve.toFixed(2)}*neveEm(vMundo, normalize(vCima).y));`);
+  };
+  m.customProgramCacheKey = () => `neve${folha}${neve}`;
+  return m;
+}

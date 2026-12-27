@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Charge</title>
+<style>
+  :root { --papel: #f3eee1; --tinta: #2b2a24; --musgo: #56683a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #cfdde2; color: var(--tinta); font: 15px/1.4 Georgia, 'Iowan Old Style', serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .placa { position: fixed; background: var(--papel); border-radius: 4px; padding: 10px 14px; box-shadow: 0 1px 6px #0003; }
+  #info { top: 14px; left: 14px; max-width: 260px; }
+  #info strong { display: block; font-size: 19px; font-weight: 600; }
+  #barra { bottom: 14px; left: 14px; right: 14px; margin: auto; width: fit-content; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  a { color: var(--musgo); }
+  label { display: flex; gap: 8px; align-items: center; } input { accent-color: var(--musgo); width: 130px; }
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
+<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span></div>
+<div class="placa" id="barra">
+  <label>Ano <input id="ano" type="range" min="0" max="0.999" step="0.001"></label>
+  <label>Hora <input id="hora" type="range" min="0" max="23.99" step="0.05"></label>
+</div>
+<script type="module">
+import { criarCena } from './visual/cena.js';
+import { vilaDemonstracao } from './visual/demonstracao.js';
+const $ = (id) => document.getElementById(id);
+const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+const NOMES = { primavera: 'Primavera', verao: 'Verão', outono: 'Outono', inverno: 'Inverno' };
+try {
+  const [terreno, fino] = await Promise.all([ler('./mundo/terreno.json'), ler('./mundo/relevo-fino.json')]);
+  const cena = criarCena($('tela'), terreno, fino), vila = vilaDemonstracao(terreno);
+  const mostrar = () => {
+    vila.irPara(+$('ano').value); cena.atualizar(vila.mundo);
+    $('titulo').textContent = NOMES[vila.mundo.estacao];
+    $('detalhe').textContent = 'Vila de demonstração em Skjolden, Noruega. Relevo © Kartverket.';
+  };
+  $('ano').value = vila.mundo.progressoAno; mostrar();
+  $('ano').oninput = mostrar;
+  $('hora').oninput = () => { cena.estado.hora = +$('hora').value; };
+  window.cidade = { cena, vila, mostrar, parado: false };
+  let antes = performance.now();
+  requestAnimationFrame(function laco(agora) {
+    requestAnimationFrame(laco);
+    if (agora - antes < 30) return;      // 30 quadros por segundo bastam e poupam a maquina
+    if (!window.cidade.parado) { cena.quadro(Math.min(0.1, (agora - antes) / 1000)); if (document.activeElement !== $('hora')) $('hora').value = cena.estado.hora; }
+    antes = agora;
+  });
+} catch (e) {
+  $('titulo').textContent = 'Não foi possível abrir o vale';
+  $('detalhe').textContent = location.protocol === 'file:' ? 'Abra por um servidor local: npx serve' : e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>

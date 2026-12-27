@@ -1,1 +1,16 @@
-# Game-Charge
+# Game Charge
+
+Uma pequena vila medieval que vive e cresce sozinha, em um fiorde real da Noruega.
+
+## Ver
+
+Os módulos precisam de um servidor local: `npx serve` nesta pasta e abra o endereço mostrado.
+Arrastar move, a roda ou a pinça aproxima, Q e E giram.
+
+## Pastas
+
+- `mundo/`: terreno real em dados (`terreno.json`, `relevo-fino.json`) e o [estudo do relevo](mundo/ESTUDO.md).
+- `visual/`: desenho em three.js. Só lê o estado da vila, nunca o altera.
+- `ferramentas/relevo/`: gera os dados do terreno.
+
+Norway terrain data © Kartverket.
