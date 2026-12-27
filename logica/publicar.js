@@ -15,9 +15,10 @@ function conferirVersao(versao) {
   fetch(`versao.txt?${Date.now()}`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.text() : versao))
     .then(async (atual) => {
-      // Uma tentativa por versão, para nunca ficar recarregando sem parar.
-      if (atual === versao || sessionStorage.getItem('versao') === atual) return;
-      sessionStorage.setItem('versao', atual);
+      // Uma tentativa por versão em cada página, para nunca ficar recarregando sem parar.
+      const chave = `versao ${location.pathname}`;
+      if (atual === versao || sessionStorage.getItem(chave) === atual) return;
+      sessionStorage.setItem(chave, atual);
       await fetch(location.href, { cache: 'reload' });
       location.reload();
     })
