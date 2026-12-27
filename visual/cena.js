@@ -30,7 +30,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), pranchas = criarPranchas(terreno, caminhos);
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), animais = criarAnimais(terreno, caminhos);
   const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), estoque = criarEstoque(terreno), rio = criarRio(terreno);
-  pessoas.aoTracar = pranchas.cruzar; pessoas.mata = arvores; pessoas.rebanho = animais; pessoas.estoque = estoque;
+  pessoas.aoTracar = pranchas.cruzar; pessoas.mata = arvores; pessoas.rebanho = animais; pessoas.estoque = estoque; pessoas.roca = plantas;
   // cada barulho nasce de algo que aconteceu na cena, e enfraquece longe do centro da vista
   const soar = (nome, p) => {
     if (!s.aoSoar) return; const v = new THREE.Vector3(p.x, p.y, p.z).project(camera.camera), d = Math.hypot(v.x, v.y);

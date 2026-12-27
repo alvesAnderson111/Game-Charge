@@ -65,7 +65,7 @@ export const LEVAR = {
 export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde' };
 
 /** Segundos de trabalho antes de levar o que se fez ao deposito. */
-export const DURA = { carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
+export const DURA = { recolher: 2.6, carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
 
 /** Qual gesto combina com a atividade; `x` traz o que ha em volta de quem trabalha. */
 export function gestoDe(atividade, x) {

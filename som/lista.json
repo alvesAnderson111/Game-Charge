@@ -36,5 +36,9 @@
     "verao": "musica-primavera-verao.mp3",
     "outono": "musica-outono-inverno.mp3",
     "inverno": "musica-outono-inverno.mp3"
+  },
+  "voltas": {
+    "musica-primavera-verao.mp3": { "volta": 25.59, "para": 0, "cauda": 3 },
+    "musica-outono-inverno.mp3": { "volta": 26.15, "para": 1.44, "funde": 0.35 }
   }
 }
