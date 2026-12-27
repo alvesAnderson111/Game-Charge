@@ -115,6 +115,12 @@ const MODELOS = {
   }),
 };
 
+const variante = (b) => (b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0);
+/** As tres cores de telha de uma construcao, para o retrato dela na janela. */
+export function telhadoDe(b) {
+  return { armazem: TELHADOS[2], igreja: TELHADOS[1], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+}
+
 export function criarConstrucoes(terreno) {
   const N = terreno.N, grupo = new THREE.Group(), modelos = {}, vivas = new Map();
   const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
@@ -122,10 +128,16 @@ export function criarConstrucoes(terreno) {
   const gObra = juntar([...[-0.7, 0, 0.7].flatMap((x) => [-0.42, 0.42].map((z) => caixa(0.06, 0.8, 0.06, VIVA, x, 0, z))),
     ...[-0.42, 0.42].map((z) => caixa(1.5, 0.06, 0.06, VIVA, 0, 0.78, z)), ...[0, 1, 2].map((i) => caixa(0.5, 0.05, 0.08, i % 2 ? TABUA : '#e0b06a', 0.3, i * 0.05, 0.7)), ...barril(-0.4, 0.72)]);
   const modelo = (b) => {
-    const v = b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0, k = b.tipo + v;
+    const v = variante(b), k = b.tipo + v;
     if (!modelos[k]) { const m = (MODELOS[b.tipo] || MODELOS.casa)(v); modelos[k] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca }; }
     return modelos[k];
   };
+
+  // seta sobre a construcao escolhida
+  const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
+  seta.visible = false; grupo.add(seta);
+  let escolhida = null;
+  const ALTURA = { igreja: 4.1, pier: 0.9, celeiro: 1.9, armazem: 1.95, oficina: 1.8 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
@@ -146,7 +158,7 @@ export function criarConstrucoes(terreno) {
       const m = modelo(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
       let v = vivas.get(b.id);
       if (!v) {
-        v = new THREE.Group();
+        v = new THREE.Group(); v.tipo = b.tipo;
         let h = 0; for (const [i, j] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.4], [0, -0.4]]) h += terreno.altura(cx + i, cy + j) / 5;
         v.position.set(cx - N / 2, Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
         v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
@@ -166,5 +178,22 @@ export function criarConstrucoes(terreno) {
     focos.forEach((f, i) => { for (let q = 0; q < 6 && n < MAX; q++, n++) { pf.set([f.x, f.y, f.z], n * 3); fases[n] = q / 6 + sorte(i, q) * 0.13; } });
     geoF.setDrawRange(0, n); geoF.attributes.position.needsUpdate = geoF.attributes.fase.needsUpdate = true;
   }
-  return { grupo, atualizar, quadro(noite, pxPorCelula) { luz.opacity = noite; matF.uniforms.uEscala.value = pxPorCelula; } };
+  return {
+    grupo, atualizar,
+    escolher(id) { escolhida = id; },
+    /** Construcao atingida pelo raio, ou null. */
+    em(raio) {
+      let melhor = null, d = Infinity;
+      for (const [id, v] of vivas) for (const m of [v.corpo, v.obra]) {
+        if (!m.visible) continue;
+        const h = raio.intersectObject(m, false)[0]; if (h && h.distance < d) { d = h.distance; melhor = id; }
+      }
+      return melhor;
+    },
+    quadro(noite, pxPorCelula) {
+      const v = vivas.get(escolhida); seta.visible = !!v;
+      if (v) { seta.position.copy(v.position); seta.position.y += (ALTURA[v.tipo] || 1.75) + Math.sin(comum.uTempo.value * 3) * 0.08; }
+      luz.opacity = noite; matF.uniforms.uEscala.value = pxPorCelula;
+    },
+  };
 }

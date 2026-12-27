@@ -27,6 +27,8 @@
   #ficha p { margin: 2px 0; } #ficha .vida { color: #635c4c; font-size: 14px; } #ficha .resumo { margin-top: 4px; }
   #ficha button { font: inherit; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; }
   #ficha button:hover { background: #d6cda9; } #ficha button.morta { color: #6b6457; } #ficha .fechar { width: 36px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+  .gente button { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; width: 100%; margin-top: 6px; text-align: left; } .gente canvas { position: static !important; width: 40px; height: 40px; }
+  .gente b, .gente small { display: block; } .gente small { font-size: 14px; color: #635c4c; }
   .grupo { margin: 6px 0; } .grupo > span { font-size: 14px; color: #635c4c; } .grupo > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
   .humor > div { height: 10px; background: #d8cfb3; margin-top: 4px; } .humor i { display: block; height: 100%; background: #c8692f; }
   #ficha ol { list-style: none; margin: 4px 0 0; padding: 0; } #ficha li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; margin: 6px 0; } #ficha li span { color: #635c4c; font-size: 14px; padding-top: 2px; }
@@ -37,9 +39,11 @@
 <canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
 <div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><a id="cronica" href="cronica.html" hidden>Ler a crônica do escriba</a></div>
 <small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
-<aside class="placa" id="ficha" aria-label="Relatório da pessoa" hidden></aside>
+<aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>
 <script type="module">
 import { criarCena } from './visual/cena.js';
+import { telhadoDe } from './visual/construcoes.js';
+import { dadosDaCasa } from './visual/dados-casa.js';
 import { criarFicha } from './visual/ficha.js';
 import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe } from './logica/index.js';
 const $ = (id) => document.getElementById(id);
@@ -58,8 +62,8 @@ try {
   fetch('./cronica.html', { method: 'HEAD' }).then((r) => { $('cronica').hidden = !r.ok; }).catch(() => {});
 
   const ficha = criarFicha($('ficha'), {
-    buscar: (id) => fichaDe(mundo, id), aparencia: cena.pessoas.aparencia,
-    aoAbrir: (id) => { cena.pessoas.escolhida = id; }, aoFechar: () => { cena.pessoas.escolhida = null; },
+    buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia,
+    aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
   });
   const mostrar = () => {
     cena.atualizar(mundo);
@@ -78,10 +82,10 @@ try {
   $('tela').addEventListener('pointerdown', (e) => { toque = e.isPrimary ? [e.clientX, e.clientY] : null; });
   $('tela').addEventListener('pointerup', (e) => {
     if (!toque || Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) > 6) return;
-    const id = cena.pessoaEm(e.clientX, e.clientY);
-    if (id == null) ficha.fechar(); else ficha.abrir(id);
+    const o = cena.alvoEm(e.clientX, e.clientY);
+    if (!o) ficha.fechar(); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
   });
-  $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.pessoaEm(e.clientX, e.clientY) == null ? '' : 'pointer'; });
+  $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
   window.cidade = { cena, mundo, mostrar, parado: false };
   let antes = performance.now();
   requestAnimationFrame(function laco(agora) {

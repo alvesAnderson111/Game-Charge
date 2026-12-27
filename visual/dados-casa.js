@@ -1,0 +1,43 @@
+// Resume uma construcao para a janela: quem mora ou trabalha ali e como ela esta.
+import { racao, consumoDiario } from '../logica/despensa.js';
+
+const LUGARES = {
+  armazem: { nome: 'Armazém', texto: 'Guarda a comida que as famílias entregam para a vila.', oficio: null },
+  celeiro: { nome: 'Celeiro', texto: 'Guarda a colheita dos campos e aumenta o estoque da vila.', oficio: 'lavrador' },
+  oficina: { nome: 'Oficina', texto: 'Onde os artesãos fazem ferramentas e utensílios.', oficio: 'artesao' },
+  igreja: { nome: 'Templo', texto: 'Lugar de oração e das festas da vila.', oficio: 'sacerdote' },
+  pier: { nome: 'Píer', texto: 'De onde saem os barcos de pesca.', oficio: 'pescador' },
+};
+const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
+const nivel = (v, baixo, bom) => (v < baixo ? 'pouca' : v < bom ? 'razoável' : 'bastante');
+
+export function dadosDaCasa(mundo, id) {
+  const b = mundo.construcoes.find((c) => c.id === id); if (!b) return null;
+  const casa = b.tipo === 'casa', lugar = LUGARES[b.tipo] || { nome: 'Construção' };
+  const gente = casa ? mundo.pessoas.filter((p) => p.casaId === id).sort((p, q) => q.idade - p.idade) : [];
+  const idades = Math.max(0, mundo.ano - (b.anoConstrucao ?? mundo.ano));
+  const estado = b.estado === 'obra' ? `Em construção, ${Math.floor(b.progresso * 100)}%` : b.estado === 'abandonada' ? 'Abandonada'
+    : `De pé desde o ano ${b.anoConstrucao}${idades ? `, há ${idades} ${idades === 1 ? 'ano' : 'anos'}` : ''}`;
+  const d = { tipo: b.tipo, id, estado, gente: gente.map((p) => p.id), despensa: [], abandonada: b.estado === 'abandonada' };
+  if (casa) {
+    d.nome = b.familia ? `Casa da família ${b.familia}` : 'Casa vazia';
+    d.tituloGente = gente.length ? `Moradores (${gente.length})` : null;
+    if (b.estado === 'pronta') {
+      if (!gente.length) d.texto = 'Ninguém mora aqui agora.';
+      const come = gente.reduce((s, p) => s + racao(p.idade), 0);
+      if (come && b.despensa != null) d.despensa.push(`Comida para ${dias(b.despensa / come)}`);
+      if (b.lenha != null) d.despensa.push(`Lenha: ${nivel(b.lenha, 2, 7)}`);
+    } else if (b.estado === 'abandonada') d.texto = b.familia ? `Foi da família ${b.familia}. Outra família ainda pode ocupá-la.` : 'Está vazia. Outra família ainda pode ocupá-la.';
+  } else {
+    d.nome = lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
+    if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
+    d.tituloGente = d.gente.length ? { armazem: '', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila' }[b.tipo] : null;
+    const consumo = consumoDiario(mundo);
+    if ((b.tipo === 'armazem' || b.tipo === 'celeiro') && b.estado === 'pronta' && consumo) d.despensa.push(`Estoque comum da vila: comida para ${dias(mundo.recursos.comida / consumo)}`);
+  }
+  // o que aconteceu neste lugar
+  const vistos = new Set();
+  d.historia = [...mundo.marcos, ...mundo.eventos].filter((e) => e.lugar && e.lugar.x === b.x && e.lugar.y === b.y && !vistos.has(e.id) && vistos.add(e.id))
+    .sort((p, q) => q.ano - p.ano || q.dia - p.dia).slice(0, 8);
+  return d;
+}

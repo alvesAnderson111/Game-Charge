@@ -76,5 +76,18 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     }
     return melhor;
   }
-  return { atualizar, quadro, pessoaEm, pessoas, camera, estado: s, info: r.info, arvores: arvores.quantidade };
+  /** Construcao no ponto da tela, ou null. */
+  const raio = new THREE.Raycaster();
+  function casaEm(px, py) {
+    raio.setFromCamera(new THREE.Vector2(px / tela.clientWidth * 2 - 1, 1 - py / tela.clientHeight * 2), camera.camera);
+    return construcoes.em(raio);
+  }
+  /** O que ha no ponto: a pessoa ganha da casa so quando o toque e bem em cima dela. */
+  function alvoEm(px, py) {
+    const perto = pessoaEm(px, py, 13); if (perto != null) return { pessoa: perto };
+    const casa = casaEm(px, py); if (casa != null) return { casa };
+    const longe = pessoaEm(px, py); return longe != null ? { pessoa: longe } : null;
+  }
+  function escolher({ pessoa = null, casa = null } = {}) { pessoas.escolhida = pessoa; construcoes.escolher(casa); }
+  return { atualizar, quadro, pessoaEm, casaEm, alvoEm, escolher, pessoas, camera, estado: s, info: r.info, arvores: arvores.quantidade };
 }
