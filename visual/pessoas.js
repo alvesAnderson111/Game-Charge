@@ -24,7 +24,7 @@ export function criarPessoas(terreno) {
   const anel = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2a8', depthTest: false }));
   anel.visible = false; grupo.add(anel);
   const o = new THREE.Object3D(), c = new THREE.Color(), aparencia = new Map(), onde = new Map();
-  let lista = [], casas = new Map(), amanhecer = null, destinos = new Map();
+  let lista = [], casas = new Map(), amanhecer = null, destinos = new Map(), praca = null;
   const veste = (p) => {
     let a = aparencia.get(p.id);
     if (!a) {
@@ -37,7 +37,7 @@ export function criarPessoas(terreno) {
   };
   return {
     grupo, onde, escolhida: null, aparencia: veste,
-    atualizar(mundo) { lista = mundo.pessoas.slice(0, MAX); casas = new Map(mundo.construcoes.map((k) => [k.id, k])); },
+    atualizar(mundo) { praca = mundo.festa ? mundo.centro : null; lista = mundo.pessoas.slice(0, MAX); casas = new Map(mundo.construcoes.map((k) => [k.id, k])); },
     quadro(hora, tempo) {
       // O dia do desenho cobre varios dias da simulacao. De madrugada, cada um
       // recebe o lugar em que a simulacao o ve agora, e cumpre esse dia inteiro.
@@ -49,7 +49,9 @@ export function criarPessoas(terreno) {
       for (const p of lista) {
         if (p.idade < 2) continue;                                   // bebes ficam em casa
         if (!destinos.has(p.id)) destinos.set(p.id, [p.trabalhoX ?? p.x, p.trabalhoY ?? p.y]);
-        const [dx, dy] = destinos.get(p.id);
+        // em dia de festa todos vao para a praca, em roda
+        const roda = sorte(p.id, 13) * 6.283, raio = 1 + sorte(p.id, 14) * 1.8;
+        const [dx, dy] = praca ? [praca.x + Math.cos(roda) * raio, praca.y + Math.sin(roda) * raio] : destinos.get(p.id);
         const s = sorte(p.id, 1), sai = 6 + s * 1.6, volta = 17 + sorte(p.id, 2) * 2.5, casa = casas.get(p.casaId);
         const hx = p.x + (casa ? casa.largura / 2 : 0) + (s - 0.5) * 0.9, hy = p.y + (casa ? casa.altura / 2 + 0.4 : 0.6);
         const tx = dx + 0.5 + (sorte(p.id, 11) - 0.5) * 2.4, ty = dy + 0.5 + sorte(p.id, 12) * 1.1;
