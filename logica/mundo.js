@@ -12,7 +12,7 @@ import {
   abandonarIlhados, cuidarDaMadeira, distribuirTrabalho, planejarCampos, posicionar,
   rebrotar, sortearInverno,
 } from './economia.js';
-import {
+import { completarLivro,
   cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fundarLinhagem,
 } from './escriba.js';
 import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
@@ -25,7 +25,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 2;
+const VERSAO = 3;
 const MAXIMO_HISTORICO = 1000;
 
 export const PORTES = [
@@ -234,5 +234,9 @@ export function carregar(texto, terreno) {
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
   if (mundo.versao < 2) atualizarParaVersao2(mundo);
+  if (mundo.versao < 3) {
+    completarLivro(mundo);
+    mundo.versao = 3;
+  }
   return mundo;
 }

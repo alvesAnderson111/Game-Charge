@@ -79,7 +79,7 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   const texto = readFileSync(new URL('mundo-versao-1.json', import.meta.url), 'utf8');
   const antes = JSON.parse(texto);
   const mundo = carregar(texto, terreno);
-  assert.equal(mundo.versao, 2);
+  assert.equal(mundo.versao, 3);
   assert.equal(mundo.diaTotal, antes.diaTotal);
   assert.equal(mundo.inicioReal, antes.inicioReal);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), antes.pessoas.map((p) => p.id));
@@ -88,4 +88,12 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   conferir(mundo);
   avancarAnos(mundo, 40);
   conferir(mundo);
+});
+
+test('a festa da colheita só vem depois de uma colheita', () => {
+  const mundo = novo(1);
+  const festas = () => mundo.eventos.filter((e) => e.tipo === 'festa').length;
+  avancarDias(mundo, 100);
+  assert.equal(festas(), 0);
+  assert.equal(mundo.festa, null);
 });

@@ -29,7 +29,8 @@ function festaDeHoje(mundo) {
   if (mundo.dia === DIA_SOLSTICIO) return FESTAS.verao;
   if (mundo.dia === DIA_JOL) return FESTAS.jol;
   // A festa da colheita não tem dia certo: é quando o último campo fica pronto.
-  return mundo.diaTotal === mundo.fimDaColheita + 1 ? FESTAS.colheita : null;
+  const colheu = mundo.fimDaColheita !== null && mundo.diaTotal === mundo.fimDaColheita + 1;
+  return colheu ? FESTAS.colheita : null;
 }
 
 export function festejar(mundo) {

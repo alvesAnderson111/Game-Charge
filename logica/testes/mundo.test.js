@@ -147,3 +147,28 @@ test('quem foge do fogo não se abriga em outra casa queimada', () => {
   const existentes = new Set(mundo.construcoes.map((c) => c.id));
   assert.ok(mundo.pessoas.every((p) => existentes.has(p.casaId)));
 });
+
+test('tudo o que aparece na vila também está no livro do escriba', () => {
+  const mundo = novo(4);
+  let festas = 0;
+  for (let ano = 0; ano < 40; ano++) {
+    avancarAnos(mundo, 1);
+    const escritos = new Set([...mundo.estante, mundo.livro]
+      .flatMap((l) => l.registros).map((r) => `${r.ano}/${r.dia}/${r.tipo}`));
+    for (const e of mundo.eventos) assert.ok(escritos.has(`${e.ano}/${e.dia}/${e.tipo}`), e.texto);
+    festas += mundo.eventos.filter((e) => e.tipo === 'festa').length;
+  }
+  assert.ok(festas > 0);
+});
+
+test('a festa que o escriba deixou de fora entra no livro, na data certa e uma vez só', () => {
+  const mundo = avancarDias(novo(1), 200);
+  const inteiro = structuredClone(mundo.livro);
+  const festa = inteiro.registros.find((r) => r.tipo === 'festa');
+  assert.ok(festa);
+  mundo.livro.registros = mundo.livro.registros.filter((r) => r.tipo !== 'festa');
+  mundo.versao = 2;
+  const reaberto = carregar(salvar(mundo), terreno);
+  assert.deepEqual(reaberto.livro, inteiro);
+  assert.deepEqual(carregar(salvar(reaberto), terreno).livro, inteiro);
+});
