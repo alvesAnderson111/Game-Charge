@@ -19,15 +19,23 @@ export function criarMercador(terreno, caminhos) {
   let dados = null, v = null, ultimo = undefined;
   const ir = (fim, depois) => { v.rota = caminhos.tracar(v, fim); v.i = 0; v.depois = depois; };
   const rastro = [];
+  /** O ponto mais perto da praca onde a banca cabe inteira, sem encostar em parede. */
+  function vaga(m) {
+    const cabe = (x, y) => { for (let j = -0.7; j <= 1.1; j += 0.3) for (let i = -1; i <= 1.4; i += 0.3) if (caminhos.bloqueado(x + i, y + j)) return false; return true; };
+    for (let r = 0; r <= 4; r += 0.5) for (let k = 0; k < (r ? 16 : 1); k++) {
+      const x = m.x + 0.5 + Math.cos(k * 0.3927) * r, y = m.y + 0.5 + Math.sin(k * 0.3927) * r; if (cabe(x, y)) return { x, y };
+    }
+    return { x: m.x + 0.5, y: m.y + 0.5 };
+  }
   return {
     grupo, get dados() { return v && dados; }, get lugar() { return v && homem.position; },
     atualizar(mundo) {
       const m = mundo.mercador ?? null;
       if (m) {
         if (!v) {
-          const onde = ultimo === null && !m.partida ? m.chegada : { x: m.x + 0.5, y: m.y + 0.5 };   // so vem andando se chegou agora
+          const onde = ultimo === null && !m.partida ? m.chegada : vaga(m);   // so vem andando se chegou agora
           const l = caminhos.livre(onde.x, onde.y); v = { ...l, giro: 0, fase: 'parado' }; rastro.length = 0;
-          if (ultimo === null && !m.partida) { v.fase = 'vindo'; ir({ x: m.x + 0.5, y: m.y + 0.5 }, 'parado'); }
+          if (ultimo === null && !m.partida) { v.fase = 'vindo'; ir(vaga(m), 'parado'); }
         }
         if (m.partida && v.fase !== 'indo') { v.fase = 'indo'; ir(m.chegada, 'fim'); }
         dados = m;
