@@ -12,13 +12,15 @@ import {
   CAMINHO, CAMPO, CONSTRUCAO, LIVRE, buscarPessoa, casasProntas, celulasDe, idade, indice,
   moradores, nomeCompleto, novoId, primeiraVez, refazerOcupacao, registrar,
 } from './estado.js';
+import { trabalhandoNaObra } from './turno.js';
 
 const RAIO_NUCLEO = 13; // perto do centro o chão é reservado para casas
 const RAIO_BUSCA = 60;
 const LADO_CAMPO = 4;
 const VAO_MAXIMO = 8; // células de água que uma ponte vence
 const TERRA_QUE_VALE_PONTE = 300; // células boas do outro lado
-const DIAS_MINIMOS_DE_OBRA = 60;
+const DIAS_MINIMOS_DE_OBRA = 24; // com gente no canteiro; são três turnos, uns 60 dias do calendário
+const RENDE_NO_TURNO = 4.5; // o turno útil é um quarto do dia de luz: o que se faz nele vale pelo resto
 
 export const PROJETOS = {
   casa: { madeira: 30, trabalho: 120, nome: 'uma casa' },
@@ -331,8 +333,8 @@ export function trabalharNasObras(mundo) {
   if (!obras.length) return;
   const esforco = new Map(obras.map((obra) => [obra.id, 0]));
   for (const p of mundo.pessoas) {
-    if (p.atividade === 'construir' && esforco.has(p.obraId)) {
-      esforco.set(p.obraId, esforco.get(p.obraId) + produtividade(p));
+    if (trabalhandoNaObra(p) && esforco.has(p.obraId)) {
+      esforco.set(p.obraId, esforco.get(p.obraId) + produtividade(p) * RENDE_NO_TURNO);
     }
   }
   for (const obra of obras) {

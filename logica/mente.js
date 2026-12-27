@@ -9,6 +9,7 @@ import { contato } from './doencas.js';
 import { efeitoDaFerramenta } from './ferramentas.js';
 import { diaUtil, passoDoTempo } from './tempo.js';
 import { buscarPessoa, nomeCompleto, prontas, registrar } from './estado.js';
+import { turnoDeObra } from './turno.js';
 
 export const TRACOS = ['coragem', 'sociavel', 'diligente', 'curioso', 'devoto', 'genioso'];
 const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor'];
@@ -63,7 +64,8 @@ export function criarMente(mundo, { pai, mae } = {}) {
     lembrancas: [], // { ano, texto }
     rotina: null,
     campoId: null, // onde o lavrador trabalha hoje
-    obraId: null, // a obra do construtor
+    obraId: null, // a obra em que trabalha
+    naObra: 0, // dias seguidos construindo, sem sair do canteiro
     ferramenta: 100, // vida que resta: 0 = quebrada
     ritmo: 1, // quanto o tempo e a ferramenta deixam render hoje
     cacaId: null, // o bando que está caçando
@@ -157,6 +159,9 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
   }
   if (p.doenca) return { ...casa, atividade: 'de_cama' };
   if (p.recado) return p.recado;
+  // Quem pegou no serviço da obra fica até o fim do turno.
+  const daObra = ['construir', 'carregar'];
+  if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return p.rotina;
   if (bancaAberta(mundo) && p.idade >= 8 && chance(mundo, 0.12 + p.tracos.curioso / 600)) {
     return { atividade: 'comerciar', x: mundo.mercador.x, y: mundo.mercador.y };
   }
@@ -226,6 +231,7 @@ export function pensarODia(mundo) {
     p.rotina ??= { atividade: 'em_casa', x: p.x, y: p.y };
     const dia = decidirDia(mundo, p, lugares);
     p.atividade = dia.atividade;
+    p.naObra = dia.atividade === 'construir' ? p.naObra + 1 : 0;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
     p.carga = dia.carga ?? null;

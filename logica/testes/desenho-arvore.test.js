@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { arvoreGenealogica, avancarAnos } from '../index.js';
-import { arvoreDaPessoa, arvoreDosFundadores } from '../../paginas/desenho-arvore.js';
+import { arvoreDaPessoa, arvoresDaVila } from '../../paginas/desenho-arvore.js';
 import { novo } from './apoio.js';
 
 function conferirDesenho(gente, arvore) {
@@ -24,9 +24,16 @@ function conferirDesenho(gente, arvore) {
 
 test('o desenho da árvore não sobrepõe ninguém e liga cada filho aos pais', () => {
   for (const [semente, anos] of [[1, 1], [2, 30], [5, 60], [3, 110]]) {
-    const gente = arvoreGenealogica(avancarAnos(novo(semente), anos), []);
-    const inicio = arvoreDosFundadores(gente);
-    conferirDesenho(gente, inicio);
+    const mundo = avancarAnos(novo(semente), anos);
+    const gente = arvoreGenealogica(mundo, []);
+    const { fundadores: inicio, chegadas, restantes } = arvoresDaVila(gente);
+    const naPagina = [...restantes];
+    for (const arvore of [inicio, ...chegadas.map((c) => c.arvore)]) {
+      conferirDesenho(gente, arvore);
+      naPagina.push(...arvore.pessoas.map((p) => p.id));
+    }
+    assert.equal(new Set(naPagina).size, naPagina.length, 'alguém em duas árvores');
+    for (const p of mundo.pessoas) assert.ok(naPagina.includes(p.id), `${p.nome} mora na vila e não está na página`);
     assert.equal(inicio.pessoas.filter((p) => p.faixa === 0 && gente.get(p.id).fundador).length, 4);
     for (const id of gente.keys()) {
       const arvore = arvoreDaPessoa(gente, id);

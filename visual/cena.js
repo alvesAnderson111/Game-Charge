@@ -1,5 +1,6 @@
 // Junta tudo. So le o mundo; nunca o altera.
 import * as THREE from './lib/three.module.js';
+import { SEGUNDOS_POR_DIA_DE_LUZ } from '../logica/turno.js';
 import { comum } from './neve.js';
 import { aparenciaDoAno, sol, luzDoDia, lampiao } from './estacoes.js';
 import { criarTerreno } from './terreno.js';
@@ -18,7 +19,6 @@ import { criarPranchas } from './pranchas.js';
 import { criarPixel } from './pixel.js';
 import { criarCamera } from './camera.js';
 
-const SEGUNDOS_POR_DIA = 240;   // duracao de um dia no desenho: 12 por ano da vila
 const LINHAS = 620;             // altura da imagem em pixels de arte, antes de ampliar
 const LUA = new THREE.Color('#a9bbdf'), NUBLADO = new THREE.Color('#c9d6df'), FUNDO_CINZA = new THREE.Color('#8b9aa3');
 
@@ -68,7 +68,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const l = tela.clientWidth, a = tela.clientHeight, nitidez = Math.min(2, devicePixelRatio || 1), tl = Math.round(l * nitidez), ta = Math.round(a * nitidez);
     if (tela.width !== tl || tela.height !== ta) r.setSize(tl, ta, false);
     const pa = Math.round(Math.min(a, LINHAS)), pl = Math.round(pa * l / a); pixel.tamanho(pl, pa);
-    s.tempo += dt; s.hora = s.horaFixa ?? (Date.now() / 1000 / SEGUNDOS_POR_DIA % 1) * 24;   // hora real: igual para todos que olham
+    s.tempo += dt; s.hora = s.horaFixa ?? (Date.now() / 1000 / SEGUNDOS_POR_DIA_DE_LUZ % 1) * 24;   // hora real: igual para todos que olham
     const ano = aparenciaDoAno(s.progresso), d = sol(s.progresso, s.hora);
     const lz = luzDoDia(d.y, s.hora), noite = lz.noite, dia = 1 - noite;
     comum.uTempo.value = s.tempo; comum.uNeve.value = ano.neve + (Math.min(ano.neve, -80) - ano.neve) * clima.estado.chao; comum.uFolha.value = Math.max(0.02, ano.folha);

@@ -73,21 +73,16 @@ function mover(ramos, quanto, colocados) {
   }
 }
 
-const GERACOES = ['Fundadores da vila', 'Filhos dos fundadores', 'Netos dos fundadores', 'Bisnetos dos fundadores'];
-
-/** Do alto: os casais que começaram a vila e quantas gerações couberem. */
-export function arvoreDosFundadores(gente) {
+/** Os casais do alto e quantas gerações couberem abaixo deles. Põe em `vistos` quem entrou. */
+function arvoreDeRaizes(gente, inicio, vistos, rotulo) {
   const ordem = porNascimento(gente);
-  const vistos = new Set();
   const unir = (id) => {
     const pares = gente.get(id).pares.filter((p) => !vistos.has(p));
     for (const p of [id, ...pares]) vistos.add(p);
     return { ids: comPares(id, pares), ramos: [] };
   };
   const raizes = [];
-  for (const p of [...gente.values()].filter((x) => x.fundador).sort((a, b) => a.id - b.id)) {
-    if (!vistos.has(p.id)) raizes.push(unir(p.id));
-  }
+  for (const id of inicio) if (!vistos.has(id)) raizes.push(unir(id));
   let camada = raizes;
   let faixas = 1;
   while (camada.length) {
@@ -111,11 +106,36 @@ export function arvoreDosFundadores(gente) {
     faixas++;
   }
   const colocados = new Map();
-  const laco = (id) => (gente.get(id).fundador || gente.get(id).maeId != null ? null : 'veio de fora');
+  const donos = new Set(raizes.flatMap((r) => r.ids));
+  const laco = (id) => (donos.has(id) || gente.get(id).maeId != null ? null : 'veio de fora');
   let x = 0;
   for (const raiz of raizes) x += colocar(raiz, 0, x, colocados, laco) + VAO * 2;
-  const rotulos = Array.from({ length: faixas }, (_, i) => `${i + 1}ª geração${GERACOES[i] ? `: ${GERACOES[i].toLowerCase()}` : ''}`);
-  return ligar(gente, rotulos, colocados);
+  return ligar(gente, Array.from({ length: faixas }, (_, i) => rotulo(i)), colocados);
+}
+
+const GERACOES = ['Fundadores da vila', 'Filhos dos fundadores', 'Netos dos fundadores', 'Bisnetos dos fundadores'];
+const DE_FORA = ['1ª geração na vila', 'Filhos', 'Netos', 'Bisnetos'];
+
+/**
+ * A vila inteira: a árvore dos fundadores, uma para cada família que chegou
+ * depois e tem alguém vivo fora das anteriores, e os ids dos moradores que
+ * nasceram abaixo do que cabe nos desenhos.
+ */
+export function arvoresDaVila(gente) {
+  const todos = [...gente.values()].sort((a, b) => a.id - b.id);
+  const vistos = new Set();
+  const fundadores = arvoreDeRaizes(gente, todos.filter((p) => p.fundador).map((p) => p.id), vistos,
+    (i) => `${i + 1}ª geração${GERACOES[i] ? `: ${GERACOES[i].toLowerCase()}` : ''}`);
+  const chegadas = [];
+  for (const p of todos) {
+    if (vistos.has(p.id) || p.fundador || gente.has(p.paiId) || gente.has(p.maeId)) continue;
+    const tentativa = new Set(vistos);
+    const arvore = arvoreDeRaizes(gente, [p.id], tentativa, (i) => DE_FORA[i] ?? `${i + 1}ª geração`);
+    if (!arvore.pessoas.some((q) => gente.get(q.id).vivo)) continue;
+    for (const id of tentativa) vistos.add(id);
+    chegadas.push({ familia: p.familia, arvore });
+  }
+  return { fundadores, chegadas, restantes: todos.filter((p) => p.vivo && !vistos.has(p.id)).map((p) => p.id) };
 }
 
 /** Uma pessoa no meio: avós e pais em cima, irmãos e par ao lado, filhos e netos embaixo. */

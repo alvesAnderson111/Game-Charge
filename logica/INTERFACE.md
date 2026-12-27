@@ -71,6 +71,7 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 - `faltasDaVila(mundo)`: o que a vila precisa construir, do mais urgente ao menos, `{tipo, quantas, motivo}`.
 - `ponte` cobre a travessia inteira, de uma célula de terra à outra; `entrada` `{x, y}` é a margem do lado da vila.
 - `fase` da construção: 1 tábuas no chão (até 1/3), 2 vigas e portas (até 2/3), 3 em pé. Leva ao menos 60 dias, e a madeira de cada fase chega antes de ela começar.
+- A obra só avança no turno, das 7h às 16h30 da hora do desenho (`horaDaVila(mundo)`, `turnoDeObra(mundo)`), sem festa, e com alguém que já teve tempo de chegar ao canteiro (`trabalhandoNaObra(pessoa)`). Quem começa o turno numa obra (`obraId`) fica nela até a tarde. Um dia de luz dura `SEGUNDOS_POR_DIA_DE_LUZ` segundos reais, uns 30 dias do calendário.
 - `estado`: `obra`, `pronta`, `abandonada`. `rotacao`: porta para 0 sul, 1 oeste, 2 norte, 3 leste.
 - `estagio`: `preparo`, `broto`, `verde`, `maduro`, `colhido`, `pousio`.
 - `fase` do campo: 0 terra nua, 1 broto, 2 verde, 3 maduro; `crescimento` 0..1. Cada campo tem o seu ritmo.
