@@ -15,6 +15,9 @@ Os passos de pessoas e animais soam a cada pé no chão, conforme o piso (`passo
 `passo_pedra`, `passo_madeira`, `passo_neve`, `passo_agua`) e o peso de quem pisa.
 
 `musica` diz qual canção toca em cada estação. Para trocar as duas de lugar, troque os nomes na lista.
+A música repete sem parar. `voltas` diz, em segundos, onde cada uma volta (`volta`), de que ponto segue (`para`)
+e como emenda: `funde` troca uma pela outra aos poucos, `cauda` deixa as últimas notas soarem por cima do começo.
+Uma música sem `voltas` funde o último segundo e meio com o começo.
 
 Sem arquivo, `ovelha` e `vaca` ficam mudos; os outros tocam uma versão simples feita em
 `visual/som.js`. Para trocar um som, ponha o arquivo aqui e cite-o na
