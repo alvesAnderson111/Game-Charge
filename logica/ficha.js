@@ -1,0 +1,141 @@
+// O relatório de uma pessoa, viva ou morta: é o que o pop-up mostra.
+import { DIAS_POR_ANO } from './configuracao.js';
+import { vinculo } from './escriba.js';
+import { buscarConstrucao, buscarPessoa, idade, nomeCompleto } from './estado.js';
+import { textoDoSonho } from './mente.js';
+
+const JEITOS = {
+  coragem: [['cautelosa', 'cauteloso'], ['corajosa', 'corajoso']],
+  sociavel: [['reservada', 'reservado'], ['sociável', 'sociável']],
+  diligente: [['sossegada', 'sossegado'], ['trabalhadora', 'trabalhador']],
+  curioso: [['pé no chão', 'pé no chão'], ['curiosa', 'curioso']],
+  devoto: [['cética', 'cético'], ['devota', 'devoto']],
+  genioso: [['paciente', 'paciente'], ['de pavio curto', 'de pavio curto']],
+};
+
+export const NOMES_OFICIO = {
+  lavrador: ['lavradora', 'lavrador'], lenhador: ['lenhadora', 'lenhador'],
+  construtor: ['construtora', 'construtor'], pescador: ['pescadora', 'pescador'], pastor: ['pastora', 'pastor'],
+  artesao: ['artesã', 'artesão'], coletor: ['caçadora e coletora', 'caçador e coletor'],
+  escriba: ['escriba', 'escriba'], sacerdote: ['gydja (sacerdotisa)', 'gode (sacerdote)'],
+};
+
+export const ATIVIDADES = {
+  em_casa: 'em casa', de_cama: 'de cama', descansar: 'descansando', visitar: 'visitando alguém', rezar: 'em oração',
+  passear: 'passeando', brincar: 'brincando', aprender: 'aprendendo', festejar: 'na festa',
+  lavrar: 'na lavoura', cuidar_animais: 'cuidando dos animais', cortar_lenha: 'cortando lenha',
+  pastorear: 'pastoreando', construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
+  cacar: 'caçando', escrever: 'escrevendo a crônica',
+};
+
+const g = (p, [feminino, masculino]) => (p.sexo === 'F' ? feminino : masculino);
+const juntar = (lista) => (lista.length < 2 ? lista.join('') : `${lista.slice(0, -1).join(', ')} e ${lista.at(-1)}`);
+
+const resumido = (mundo, p) => p && {
+  id: p.id, nome: nomeCompleto(p), sexo: p.sexo, vivo: p.vivo, partiu: Boolean(p.partiu),
+  idade: p.vivo ? idade(mundo, p) : p.idade,
+  anoNascimento: Math.floor(p.nascimento / DIAS_POR_ANO) + 1,
+  anoMorte: p.vivo ? null : Math.floor(p.morte / DIAS_POR_ANO) + 1,
+};
+
+const filhosDe = (mundo, id) => [...mundo.mortos, ...mundo.pessoas]
+  .filter((p) => p.paiId === id || p.maeId === id)
+  .toSorted((a, b) => a.nascimento - b.nascimento);
+
+function ancestrais(mundo, p, geracoes) {
+  const no = resumido(mundo, p);
+  if (!no || geracoes === 0) return no;
+  return {
+    ...no,
+    pai: ancestrais(mundo, buscarPessoa(mundo, p.paiId), geracoes - 1) ?? null,
+    mae: ancestrais(mundo, buscarPessoa(mundo, p.maeId), geracoes - 1) ?? null,
+  };
+}
+
+const descendentes = (mundo, p, geracoes) => ({
+  ...resumido(mundo, p),
+  filhos: geracoes === 0 ? [] : filhosDe(mundo, p.id).map((f) => descendentes(mundo, f, geracoes - 1)),
+});
+
+function jeito(p) {
+  return Object.entries(p.tracos)
+    .filter(([, valor]) => Math.abs(valor - 50) >= 12)
+    .toSorted((a, b) => Math.abs(b[1] - 50) - Math.abs(a[1] - 50))
+    .slice(0, 3)
+    .map(([traco, valor]) => g(p, JEITOS[traco][valor > 50 ? 1 : 0]));
+}
+
+function resumo(mundo, p, filhos) {
+  const frases = [];
+  const { anoNascimento, anoMorte } = resumido(mundo, p);
+  const qualidades = p.idade >= 3 ? jeito(p) : [];
+  const daqui = p.maeId != null;
+  const origem = p.fundador ? `É ${g(p, ['uma das fundadoras', 'um dos fundadores'])} do lugar.`
+    : daqui ? `Nasceu no ano ${anoNascimento}, da ${p.geracao}ª geração.` : 'Veio de longe para viver aqui.';
+  frases.push(p.vivo ? origem : origem.replace(/^É/, 'Foi'));
+  if (qualidades.length) frases.push(`${p.vivo ? 'É' : 'Era'} ${juntar(qualidades)}.`);
+  if (p.profissao && p.idade >= 15) {
+    frases.push(`${p.vivo ? 'Trabalha' : 'Trabalhava'} como ${g(p, NOMES_OFICIO[p.profissao])}${p.anosNoOficio > 1 ? ` há ${p.anosNoOficio} anos` : ''}.`
+      .replace('Trabalhava como', 'Foi').replace(/^(Foi .*) há (\d+) anos/, '$1 por $2 anos'));
+  }
+  if (filhos.length) frases.push(`Teve ${filhos.length} filho${filhos.length > 1 ? 's' : ''}.`);
+  if (p.idade >= 12) {
+    const { sonho } = p;
+    frases.push(sonho.realizadoNoAno != null
+      ? `Realizou o sonho de ${textoDoSonho(sonho)} no ano ${sonho.realizadoNoAno}.`
+      : `${p.vivo ? 'Sonha em' : 'Sonhava em'} ${textoDoSonho(sonho)}.`);
+  }
+  if (!p.vivo) {
+    frases.push(p.partiu ? `Partiu do vale no ano ${anoMorte}, aos ${p.idade} anos.`
+      : p.idade < 1 ? `Morreu ainda bebê, no ano ${anoMorte}.` : `Morreu no ano ${anoMorte}, aos ${p.idade} ano${p.idade > 1 ? 's' : ''}, ${p.causa === 'acidente' ? 'em um acidente' : `de ${p.causa}`}.`);
+  }
+  return frases.join(' ');
+}
+
+/** Tudo o que o pop-up de uma pessoa precisa. Devolve null se o id não existir mais. */
+export function ficha(mundo, id) {
+  const p = buscarPessoa(mundo, id);
+  if (!p) return null;
+  const filhos = filhosDe(mundo, id);
+  const casa = buscarConstrucao(mundo, p.casaId);
+  const escriba = buscarPessoa(mundo, mundo.escriba.titularId);
+  const lacos = p.lacos
+    .map((l) => ({ ...resumido(mundo, buscarPessoa(mundo, l.id)), valor: l.valor }))
+    .filter((l) => l.id != null);
+  return {
+    ...resumido(mundo, p),
+    patronimico: p.patronimico,
+    familia: p.familia,
+    jeito: jeito(p),
+    geracao: p.geracao,
+    fundador: p.fundador,
+    chefe: mundo.chefe?.id === id,
+    aprendizDeEscriba: p.vivo && p.aprendiz,
+    resumo: resumo(mundo, p, filhos),
+    profissao: p.profissao && g(p, NOMES_OFICIO[p.profissao]),
+    atividade: p.vivo ? ATIVIDADES[p.atividade] : null,
+    doenca: p.doenca?.nome ?? null,
+    necessidades: p.vivo ? { // 0 bem, 100 urgente
+      fome: Math.round(p.fome * 100), sono: Math.round(p.cansaco), frio: Math.round(p.frio * 100), companhia: Math.round(p.solidao),
+    } : null,
+    habilidades: Object.entries(p.habilidades).filter(([, nivel]) => nivel >= 10)
+      .toSorted((a, b) => b[1] - a[1])
+      .map(([oficio, nivel]) => ({ oficio: g(p, NOMES_OFICIO[oficio]), nivel: Math.round(nivel) })),
+    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha) } : null,
+    humor: p.vivo ? Math.round(p.humor) : null,
+    tracos: { ...p.tracos },
+    talento: p.idade >= 12 ? g(p, NOMES_OFICIO[p.talento]) : null,
+    sonho: { texto: textoDoSonho(p.sonho), realizadoNoAno: p.sonho.realizadoNoAno },
+    morte: p.vivo ? null : { ano: Math.floor(p.morte / DIAS_POR_ANO) + 1, dia: p.morte % DIAS_POR_ANO, causa: p.partiu ? null : p.causa },
+    casa: p.vivo && casa ? { id: casa.id, x: casa.x, y: casa.y, familia: casa.familia } : null,
+    conjuge: resumido(mundo, buscarPessoa(mundo, p.conjugeId)) ?? null,
+    pais: [p.paiId, p.maeId].map((x) => buscarPessoa(mundo, x)).filter(Boolean).map((x) => resumido(mundo, x)),
+    irmaos: p.maeId == null ? [] : filhosDe(mundo, p.maeId).filter((x) => x.id !== id).map((x) => resumido(mundo, x)),
+    filhos: filhos.map((x) => resumido(mundo, x)),
+    amigos: lacos.filter((l) => l.valor >= 30).toSorted((a, b) => b.valor - a.valor),
+    desafetos: lacos.filter((l) => l.valor <= -20).toSorted((a, b) => a.valor - b.valor),
+    vinculoComEscriba: escriba ? vinculo(mundo, escriba, p) : null,
+    lembrancas: p.lembrancas.toReversed(), // mais recentes primeiro
+    arvore: { ancestrais: ancestrais(mundo, p, 3), descendentes: descendentes(mundo, p, 2) },
+  };
+}

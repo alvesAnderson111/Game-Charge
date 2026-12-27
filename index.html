@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Charge</title>
+<style>
+  :root { --papel: #f3eee1; --tinta: #2b2a24; --musgo: #56683a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #cfdde2; color: var(--tinta); font: 15px/1.4 Georgia, 'Iowan Old Style', serif; }
+  canvas { image-rendering: pixelated; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .placa { position: fixed; background: var(--papel); border-radius: 4px; padding: 10px 14px; box-shadow: 0 1px 6px #0003; }
+  #info { top: 14px; left: 14px; max-width: 260px; }
+  #info strong { display: block; font-size: 19px; font-weight: 600; }
+  a { color: var(--musgo); }
+  #info { max-width: 290px; } #info a { display: inline-block; margin-top: 8px; }
+  #info a[hidden] { display: none; }
+  #eventos > * { display: block; width: 100%; margin: 6px 0 0; padding: 6px 0 0; border: 0; border-top: 1px solid #d3c9ab; background: none; font: inherit; font-size: 14px; color: inherit; text-align: left; }
+  #eventos button { cursor: pointer; } #eventos button:hover { color: #8a4a26; }
+  #credito { position: fixed; left: 14px; bottom: 10px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
+  #ficha { top: 14px; right: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 0 18px 18px; border: 3px solid #6b3820; border-radius: 0; box-shadow: 0 0 0 3px #c8692f, 0 6px 0 3px #0004; }
+  #ficha[hidden] { display: none; }
+  #ficha header { position: sticky; top: 0; background: var(--papel); display: grid; grid-template-columns: 76px 1fr 36px; gap: 12px; padding: 16px 0 10px; }
+  #ficha header canvas { position: static; width: 72px; height: 72px; border: 2px solid #6b3820; cursor: default; }
+  #ficha h2 { margin: 0; font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; } #ficha h3 { margin: 16px 0 3px; font-size: 15px; color: #8a4a26; }
+  #ficha p { margin: 2px 0; } #ficha .vida { color: #635c4c; font-size: 14px; } #ficha .resumo { margin-top: 4px; }
+  #ficha button { font: inherit; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; }
+  #ficha button:hover { background: #d6cda9; } #ficha button.morta { color: #6b6457; } #ficha .fechar { width: 36px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+  .gente button { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; width: 100%; margin-top: 6px; text-align: left; } .gente canvas { position: static !important; width: 40px; height: 40px; }
+  .gente b, .gente small { display: block; } .gente small { font-size: 14px; color: #635c4c; }
+  .grupo { margin: 6px 0; } .grupo > span { font-size: 14px; color: #635c4c; } .grupo > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+  .humor > div { height: 10px; background: #d8cfb3; margin-top: 4px; } .humor i { display: block; height: 100%; background: #c8692f; }
+  #ficha ol { list-style: none; margin: 4px 0 0; padding: 0; } #ficha li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; margin: 6px 0; } #ficha li span { color: #635c4c; font-size: 14px; padding-top: 2px; }
+  @media (max-width: 620px) { #info { max-width: 230px; } #eventos > :nth-child(n+2) { display: none; } #ficha { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 62dvh; } }
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
+<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><a id="cronica" href="cronica.html" hidden>Ler a crônica do escriba</a></div>
+<small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
+<aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>
+<script type="module">
+import { criarCena } from './visual/cena.js';
+import { telhadoDe } from './visual/construcoes.js';
+import { dadosDaCasa } from './visual/dados-casa.js';
+import { criarFicha } from './visual/ficha.js';
+import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe } from './logica/index.js';
+const $ = (id) => document.getElementById(id);
+const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+const ESTACAO = { primavera: 'Primavera', verao: 'Verão', outono: 'Outono', inverno: 'Inverno' };
+try {
+  const [terreno, fino, estado] = await Promise.all([ler('./mundo/terreno.json'), ler('./mundo/relevo-fino.json'),
+    fetch('./estado/mundo.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null)).catch(() => null)]);
+  const mundo = abrirMundo({ terreno, estado }), relogio = criarRelogio(mundo);
+  while (diasAtrasados(mundo) > 1) {       // vive o que passou desde o ultimo retrato
+    relogio.atualizar(); $('detalhe').textContent = `Vivendo o ano ${mundo.ano}`;
+    await new Promise((f) => setTimeout(f));
+  }
+  const cena = criarCena($('tela'), terreno, fino);
+  cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
+  fetch('./cronica.html', { method: 'HEAD' }).then((r) => { $('cronica').hidden = !r.ok; }).catch(() => {});
+
+  const ficha = criarFicha($('ficha'), {
+    buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia,
+    aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
+  });
+  const mostrar = () => {
+    cena.atualizar(mundo);
+    const n = mundo.pessoas.length, porte = mundo.porte.charAt(0).toUpperCase() + mundo.porte.slice(1);
+    $('titulo').textContent = `Ano ${mundo.ano}, ${ESTACAO[mundo.estacao].toLowerCase()}`;
+    $('detalhe').textContent = [`${porte} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`, mundo.chefe && `chefe: ${mundo.chefe.nome}`, mundo.festa?.nome].filter(Boolean).join(', ');
+    $('eventos').replaceChildren(...mundo.eventos.slice(-3).reverse().map((e) => {
+      const quem = (e.pessoas || []).find((id) => fichaDe(mundo, id)), b = document.createElement(quem == null ? 'p' : 'button');
+      b.textContent = e.texto; if (quem != null) { b.type = 'button'; b.onclick = () => ficha.abrir(quem); }
+      return b;
+    }));
+  };
+  mostrar();
+
+  let toque = null;
+  $('tela').addEventListener('pointerdown', (e) => { toque = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  $('tela').addEventListener('pointerup', (e) => {
+    if (!toque || Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) > 6) return;
+    const o = cena.alvoEm(e.clientX, e.clientY);
+    if (!o) ficha.fechar(); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
+  });
+  $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
+  window.cidade = { cena, mundo, mostrar, parado: false };
+  let antes = performance.now();
+  requestAnimationFrame(function laco(agora) {
+    requestAnimationFrame(laco);
+    if (agora - antes < 30 || window.cidade.parado) return;      // 30 quadros por segundo bastam e poupam a maquina
+    if (relogio.atualizar() > 0) mostrar();
+    cena.quadro(Math.min(0.1, (agora - antes) / 1000)); antes = agora;
+  });
+} catch (e) {
+  $('titulo').textContent = 'Não foi possível abrir o vale';
+  $('detalhe').textContent = location.protocol === 'file:' ? 'Abra por um servidor local: npx serve' : e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>
