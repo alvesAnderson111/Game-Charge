@@ -1,4 +1,4 @@
-// Janela com o relatorio de uma pessoa. Recebe o objeto de fichaDaPessoa() e
+// Janela com o relatorio de uma pessoa. Recebe o objeto de ficha(), da simulacao, e
 // esconde o que vier vazio.
 import { sorte } from './geometria.js';
 
@@ -23,7 +23,7 @@ function retrato(tela, a, f) {
 
 export function criarFicha(caixa, { buscar, aparencia, aoAbrir, aoFechar }) {
   const parente = (p) => {
-    const b = el('button', p.viva === false ? 'morta' : '', p.viva === false ? `${p.nome} (†)` : p.nome); b.type = 'button';
+    const b = el('button', !p.vivo ? 'morta' : '', !p.vivo ? `${p.nome} (†)` : p.nome); b.type = 'button';
     b.onclick = () => abrir(p.id); return b;
   };
   const grupo = (pai, titulo, lista) => {
@@ -39,29 +39,28 @@ export function criarFicha(caixa, { buscar, aparencia, aoAbrir, aoFechar }) {
     const topo = el('header'), tela = el('canvas'), t = el('div'), x = el('button', 'fechar', '×');
     tela.width = tela.height = 24; tela.setAttribute('aria-hidden', 'true'); retrato(tela, aparencia(f), f);
     x.type = 'button'; x.setAttribute('aria-label', 'Fechar'); x.onclick = fechar;
-    const sobrenome = f.familia && !String(f.nome).includes(f.familia) ? ` ${f.familia}` : '';
-    t.append(el('h2', '', f.nome + sobrenome), el('p', '', [f.profissao && maiuscula(f.profissao), f.idade != null && `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
-    const vida = [f.nascimento && `Nasceu no ano ${f.nascimento.ano}`, f.morte && `morreu no ano ${f.morte.ano}${f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
+    t.append(el('h2', '', f.nome), el('p', '', [f.chefe && 'Chefe da vila', f.profissao && maiuscula(f.profissao), f.idade != null && `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
+    const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu no ano ${f.morte.ano}${f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
     if (vida) t.append(el('p', 'vida', vida));
     topo.append(tela, t, x); caixa.append(topo);
     if (f.resumo) caixa.append(el('p', 'resumo', f.resumo));
-    if (f.viva !== false && (f.humor != null || f.atividade)) {
+    if (f.vivo && (f.humor != null || f.atividade)) {
       const s = secao('Agora', f.atividade && maiuscula(f.atividade));
       if (f.humor != null) {
         const h = Math.round(f.humor), m = el('div', 'humor'), b = el('i'); b.style.width = `${h}%`;
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);
       }
     }
-    if (f.personalidade?.length) secao('Jeito de ser', maiuscula(f.personalidade.join(', ')));
-    if (f.sonho) secao('Sonho', maiuscula(f.sonho));
-    if ([f.pai, f.mae, f.conjuge, ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
+    if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
+    if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
+    if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
       const s = secao('Família');
-      grupo(s, 'Pais', [f.pai, f.mae]); grupo(s, 'Casamento', [f.conjuge]); grupo(s, 'Filhos', f.filhos); grupo(s, 'Irmãos', f.irmaos);
+      grupo(s, 'Pais', f.pais); grupo(s, 'Casamento', [f.conjuge]); grupo(s, 'Filhos', f.filhos); grupo(s, 'Irmãos', f.irmaos);
     }
-    if (f.amigos?.length || f.rivais?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Rivais', f.rivais); }
-    if (f.memorias?.length) {
+    if (f.amigos?.length || f.desafetos?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos); }
+    if (f.lembrancas?.length) {
       const s = secao('Memórias'), l = el('ol');
-      for (const m of f.memorias.slice(0, 12)) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); l.append(i); }
+      for (const m of f.lembrancas.slice(0, 12)) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); l.append(i); }
       s.append(l);
     }
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.(id); return true;

@@ -23,13 +23,12 @@ export function criarPessoas(terreno) {
   }
   const anel = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2a8', depthTest: false }));
   anel.visible = false; grupo.add(anel);
-  const o = new THREE.Object3D(), c = new THREE.Color(), familias = new Map(), aparencia = new Map(), onde = new Map();
-  let lista = [], casas = new Map();
+  const o = new THREE.Object3D(), c = new THREE.Color(), aparencia = new Map(), onde = new Map();
+  let lista = [], casas = new Map(), amanhecer = null, destinos = new Map();
   const veste = (p) => {
     let a = aparencia.get(p.id);
     if (!a) {
-      if (!familias.has(p.familia)) familias.set(p.familia, familias.size);
-      const f = familias.get(p.familia);
+      let f = 0; for (const l of String(p.familia)) f = (f * 31 + l.charCodeAt(0)) >>> 0;   // a mesma cor em toda visita
       a = { mulher: /^(f|mulher)/i.test(p.sexo || ''), roupa: new THREE.Color(ROUPAS[(f + (sorte(p.id, 5) < 0.3 ? 3 : 0)) % 8]).offsetHSL((sorte(p.id, 6) - 0.5) * 0.04, 0, (sorte(p.id, 7) - 0.5) * 0.12),
         cabelo: new THREE.Color(CABELOS[Math.floor(sorte(p.id, 8) * 6)]), pele: new THREE.Color(PELES[Math.floor(sorte(p.id, 9) * 3)]) };
       aparencia.set(p.id, a);
@@ -40,13 +39,20 @@ export function criarPessoas(terreno) {
     grupo, onde, escolhida: null, aparencia: veste,
     atualizar(mundo) { lista = mundo.pessoas.slice(0, MAX); casas = new Map(mundo.construcoes.map((k) => [k.id, k])); },
     quadro(hora, tempo) {
+      // O dia do desenho cobre varios dias da simulacao. De madrugada, cada um
+      // recebe o lugar em que a simulacao o ve agora, e cumpre esse dia inteiro.
+      if (amanhecer === null || (hora < 5 && amanhecer > 5)) destinos = new Map();
+      amanhecer = hora;
       for (const m of Object.values(malhas)) m.count = 0;
       onde.clear(); anel.visible = false;
       const por = (n, cor) => { const m = malhas[n]; m.setMatrixAt(m.count, o.matrix); m.setColorAt(m.count++, cor); };
       for (const p of lista) {
+        if (p.idade < 2) continue;                                   // bebes ficam em casa
+        if (!destinos.has(p.id)) destinos.set(p.id, [p.trabalhoX ?? p.x, p.trabalhoY ?? p.y]);
+        const [dx, dy] = destinos.get(p.id);
         const s = sorte(p.id, 1), sai = 6 + s * 1.6, volta = 17 + sorte(p.id, 2) * 2.5, casa = casas.get(p.casaId);
         const hx = p.x + (casa ? casa.largura / 2 : 0) + (s - 0.5) * 0.9, hy = p.y + (casa ? casa.altura / 2 + 0.4 : 0.6);
-        const tx = (p.trabalhoX ?? p.x) + 0.5 + (sorte(p.id, 11) - 0.5) * 2.4, ty = (p.trabalhoY ?? p.y) + 0.5 + sorte(p.id, 12) * 1.1;
+        const tx = dx + 0.5 + (sorte(p.id, 11) - 0.5) * 2.4, ty = dy + 0.5 + sorte(p.id, 12) * 1.1;
         const ida = suave(sai, sai + 2, hora) - suave(volta, volta + 2, hora), lado = Math.sin(ida * Math.PI) * (s - 0.5) * 1.4;
         const d = Math.hypot(tx - hx, ty - hy) || 1;
         let x = hx + (tx - hx) * ida + (ty - hy) / d * lado, y = hy + (ty - hy) * ida - (tx - hx) / d * lado;

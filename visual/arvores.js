@@ -65,7 +65,7 @@ export function criarArvores(t, terreno) {
   function tamanho(a, madeira) {
     if (bloqueio.has(a.k)) return 0;
     const f = (madeira[a.k] - a.limiar) / 14 + 0.45;     // muda nova nasce pequena
-    return f <= 0.45 ? 0 : a.e * Math.min(1, f);
+    return f <= 0.45 ? 0 : a.e * Math.round(Math.min(1, f) * 20) / 20;
   }
   function escrever(l, malhas, madeira) {
     let mudou = false;

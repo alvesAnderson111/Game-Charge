@@ -5,7 +5,7 @@ Uma pequena vila medieval que vive e cresce sozinha, em um fiorde real da Norueg
 ## Ver
 
 Os módulos precisam de um servidor local: `npx serve` nesta pasta e abra o endereço mostrado.
-Arrastar move, a roda ou a pinça aproxima, Q e E giram.
+Precisa das pastas `logica/` (simulação) e `mundo/`. Arrastar move, a roda ou a pinça aproxima, Q e E giram. Clicar em uma pessoa abre a ficha dela.
 
 ## Pastas
 

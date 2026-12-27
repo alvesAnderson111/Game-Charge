@@ -24,7 +24,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const camera = criarCamera(tela, terreno);
   camera.ir({ x: dadosTerreno.inicio.x - 96, z: dadosTerreno.inicio.y - 96 }, true);
 
-  const s = { hora: 9, tempo: 0, progresso: 0.25, relogioParado: false };
+  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null };
   const cor = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
   const grampo = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -39,7 +39,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const pl = Math.ceil(l / px), pa = Math.ceil(a / px);
     if (tela.width !== pl || tela.height !== pa) r.setSize(pl, pa, false);
     pixel.tamanho(pl, pa);
-    s.tempo += dt; if (!s.relogioParado) s.hora = (s.hora + dt * 24 / SEGUNDOS_POR_DIA) % 24;
+    s.tempo += dt; s.hora = s.horaFixa ?? (Date.now() / 1000 / SEGUNDOS_POR_DIA % 1) * 24;   // hora real: igual para todos que olham
     const ano = aparenciaDoAno(s.progresso), d = sol(s.progresso, s.hora);
     const dia = grampo((d.y + 0.08) / 0.2), quente = 1 - grampo(d.y / 0.42), noite = 1 - dia;
     comum.uTempo.value = s.tempo; comum.uNeve.value = ano.neve; comum.uFolha.value = Math.max(0.02, ano.folha);

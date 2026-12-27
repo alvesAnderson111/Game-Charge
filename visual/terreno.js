@@ -30,11 +30,12 @@ export function criarTerreno(t, fino) {
   const agua = bytes(fino.agua);
   const alt = Float32Array.from(h16, (v) => v / 100);  // decimetros -> celulas
 
-  /** Altura do chao em unidades de cena; x, y em celulas. */
+  /** Altura do chao em unidades de cena; x, y em celulas. Usa os mesmos triangulos da malha. */
   function altura(x, y) {
-    const a = Math.min(M - 1.001, Math.max(0, x * M / N - 0.5)), b = Math.min(M - 1.001, Math.max(0, y * M / N - 0.5));
+    const a = Math.min(M - 1.001, Math.max(0, x * (M - 1) / N)), b = Math.min(M - 1.001, Math.max(0, y * (M - 1) / N));
     const i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * M + i;
-    return (alt[k] * (1 - u) + alt[k + 1] * u) * (1 - v) + (alt[k + M] * (1 - u) + alt[k + M + 1] * u) * v;
+    if (u + v <= 1) return alt[k] + (alt[k + 1] - alt[k]) * u + (alt[k + M] - alt[k]) * v;
+    return alt[k + M + 1] + (alt[k + M] - alt[k + M + 1]) * (1 - u) + (alt[k + 1] - alt[k + M + 1]) * (1 - v);
   }
 
   // --- mascara: R agua, G agua larga (profundidade), B riacho, A mata
