@@ -67,8 +67,9 @@ export function caminhoDeOrigem(gente, id) {
       origem = atual;
       break;
     }
-    const pais = [p.maeId, p.paiId].filter((x) => gente.has(x) && !veioDe.has(x));
+    const pais = [p.maeId, p.paiId].filter((x) => gente.has(x));
     for (const x of pais) {
+      if (veioDe.has(x)) continue;
       veioDe.set(x, atual);
       fila.push(x);
     }

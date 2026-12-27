@@ -28,6 +28,8 @@ test('a árvore liga todos aos pais, mesmo depois que o mundo os esquece', () =>
     const caminho = caminhoDeOrigem(gente, p.id);
     assert.equal(caminho.at(-1), p.id);
     assert.equal(fundadores.includes(caminho[0]), linha.has(p.id) || p.fundador);
+    const origem = gente.get(caminho[0]);
+    assert.ok(origem.fundador || (!gente.has(origem.paiId) && !gente.has(origem.maeId)), 'o caminho parou em quem tem pais na árvore');
     caminho.slice(1).forEach((id, i) => assert.ok(gente.get(caminho[i]).filhos.includes(id)));
   }
 });
