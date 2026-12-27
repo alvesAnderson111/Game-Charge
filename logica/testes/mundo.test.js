@@ -4,6 +4,7 @@ import {
   ATIVIDADES, avancarAnos, avancarDias, carregar, criarMundo, criarRelogio, diasAtrasados, ficha,
   msPorDia, salvar, sincronizar,
 } from '../index.js';
+import { cuidarDasCasas, mudarFamilia } from '../construcao.js';
 import { parentesco } from '../parentesco.js';
 import { afinidade, parentesProximos } from '../populacao.js';
 import { terreno } from './apoio.js';
@@ -162,4 +163,24 @@ test('a ficha funciona para vivos e mortos', () => {
     assert.doesNotMatch(JSON.stringify(f), /undefined|NaN/);
   }
   assert.equal(ficha(mundo, -1), null);
+});
+
+test('filho solteiro adulto que mora junto se muda com os pais', () => {
+  const mundo = avancarAnos(novo(1), 40);
+  const casas = mundo.construcoes.filter((c) => c.tipo === 'casa' && c.estado === 'pronta');
+  const filho = mundo.pessoas.find((p) => p.conjugeId == null && p.idade >= 15 &&
+    mundo.pessoas.some((q) => q.id === p.paiId && q.casaId === p.casaId));
+  assert.ok(filho, 'a semente precisa ter um caso assim');
+  const pai = mundo.pessoas.find((p) => p.id === filho.paiId);
+  const destino = casas.find((c) => c.id !== pai.casaId);
+  mudarFamilia(mundo, pai, destino);
+  assert.equal(filho.casaId, destino.id);
+});
+
+test('quem foge do fogo não se abriga em outra casa queimada', () => {
+  const mundo = avancarAnos(novo(1), 60);
+  mundo.configuracao.desastres.incendioPorCasaAno = 6; // metade das casas no mesmo mês
+  cuidarDasCasas(mundo);
+  const existentes = new Set(mundo.construcoes.map((c) => c.id));
+  assert.ok(mundo.pessoas.every((p) => existentes.has(p.casaId)));
 });

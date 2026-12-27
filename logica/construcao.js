@@ -350,9 +350,10 @@ function concluir(mundo, obra) {
 /** Leva a pessoa, o cônjuge e os filhos solteiros deles para a casa. */
 export function mudarFamilia(mundo, pessoa, casa) {
   const pais = new Set([pessoa.id, pessoa.conjugeId].filter((id) => id != null));
+  const casaAntiga = pessoa.casaId;
   for (const p of mundo.pessoas) {
     const filho = p.conjugeId == null && (pais.has(p.paiId) || pais.has(p.maeId));
-    if (pais.has(p.id) || (filho && (idade(mundo, p) < 15 || p.casaId === pessoa.casaId))) {
+    if (pais.has(p.id) || (filho && (idade(mundo, p) < 15 || p.casaId === casaAntiga))) {
       p.casaId = casa.id;
     }
   }
@@ -395,7 +396,7 @@ export function cuidarDasCasas(mundo) {
       casa.donos = [herdeiro.id, herdeiro.conjugeId].filter((id) => id != null);
       casa.familia = herdeiro.familia;
     } else {
-      const acolhida = casaComEspaco(mundo, casa);
+      const acolhida = casaComEspaco(mundo, [casa]);
       if (acolhida) for (const orfao of gente) orfao.casaId = acolhida.id;
     }
   }
@@ -403,7 +404,7 @@ export function cuidarDasCasas(mundo) {
   if (ativos && casasProntas(mundo).length > 4) {
     for (const casa of casasProntas(mundo)) {
       if (!chance(mundo, incendioPorCasaAno / 12)) continue;
-      const refugio = casaComEspaco(mundo, casa);
+      const refugio = casaComEspaco(mundo, [...ruinas, casa]);
       if (!refugio) continue;
       for (const p of moradores(mundo, casa)) p.casaId = refugio.id;
       ruinas.push(casa);
@@ -417,10 +418,10 @@ export function cuidarDasCasas(mundo) {
   }
 }
 
-export function casaComEspaco(mundo, exceto = null) {
+export function casaComEspaco(mundo, exceto = []) {
   const ocupantes = new Map();
   for (const p of mundo.pessoas) ocupantes.set(p.casaId, (ocupantes.get(p.casaId) ?? 0) + 1);
   return casasProntas(mundo)
-    .filter((c) => c !== exceto)
+    .filter((c) => !exceto.includes(c))
     .toSorted((a, b) => (ocupantes.get(a.id) ?? 0) - (ocupantes.get(b.id) ?? 0) || a.id - b.id)[0] ?? null;
 }
