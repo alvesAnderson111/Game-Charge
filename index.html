@@ -8,20 +8,22 @@
   :root { --papel: #f3eee1; --tinta: #2b2a24; --musgo: #56683a; }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; overflow: hidden; background: #cfdde2; color: var(--tinta); font: 15px/1.4 Georgia, 'Iowan Old Style', serif; }
-  canvas { image-rendering: pixelated; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
   .placa { position: fixed; background: var(--papel); border-radius: 4px; padding: 10px 14px; box-shadow: 0 1px 6px #0003; }
   #info { top: 14px; left: 14px; max-width: 260px; }
   #info strong { display: block; font-size: 19px; font-weight: 600; }
   a { color: var(--musgo); }
-  #info { max-width: 290px; } #info a { display: inline-block; margin-top: 8px; }
+  #info { max-width: 290px; } #info nav { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; }
   #info a[hidden] { display: none; }
+  #som { font: inherit; font-size: 14px; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; } #som:hover { background: #d6cda9; }
   #eventos > * { display: block; width: 100%; margin: 6px 0 0; padding: 6px 0 0; border: 0; border-top: 1px solid #d3c9ab; background: none; font: inherit; font-size: 14px; color: inherit; text-align: left; }
   #eventos button { cursor: pointer; } #eventos button:hover { color: #8a4a26; }
   #credito { position: fixed; left: 14px; bottom: 10px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
   #ficha { top: 14px; right: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 0 18px 18px; border: 3px solid #6b3820; border-radius: 0; box-shadow: 0 0 0 3px #c8692f, 0 6px 0 3px #0004; }
   #ficha[hidden] { display: none; }
   #ficha header { position: sticky; top: 0; background: var(--papel); display: grid; grid-template-columns: 76px 1fr 36px; gap: 12px; padding: 16px 0 10px; }
+  #ficha header canvas, .gente canvas { image-rendering: pixelated; }
   #ficha header canvas { position: static; width: 72px; height: 72px; border: 2px solid #6b3820; cursor: default; }
   #ficha h2 { margin: 0; font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; } #ficha h3 { margin: 16px 0 3px; font-size: 15px; color: #8a4a26; }
   #ficha p { margin: 2px 0; } #ficha .vida { color: #635c4c; font-size: 14px; } #ficha .resumo { margin-top: 4px; }
@@ -37,7 +39,7 @@
 </head>
 <body>
 <canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
-<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><a id="cronica" href="cronica.html" hidden>Ler a crônica do escriba</a></div>
+<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><nav><a href="cronica.html" hidden>Ler a crônica do escriba</a><a href="arvore.html" hidden>Árvore das famílias</a><a href="graficos.html" hidden>Gráficos</a><button id="som" type="button" aria-pressed="false">Ligar o som</button></nav></div>
 <small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
 <aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>
 <script type="module">
@@ -45,6 +47,7 @@ import { criarCena } from './visual/cena.js';
 import { telhadoDe } from './visual/construcoes.js';
 import { dadosDaCasa } from './visual/dados-casa.js';
 import { criarFicha } from './visual/ficha.js';
+import { criarSom } from './visual/som.js';
 import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe } from './logica/index.js';
 const $ = (id) => document.getElementById(id);
 const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
@@ -58,12 +61,19 @@ try {
     relogio.atualizar(); $('detalhe').textContent = `Vivendo o ano ${mundo.ano}`;
     await new Promise((f) => setTimeout(f));
   }
+  let temArvore = false;
   const cena = criarCena($('tela'), terreno, fino);
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
-  fetch('./cronica.html', { method: 'HEAD' }).then((r) => { $('cronica').hidden = !r.ok; }).catch(() => {});
+  // so mostra o link da pagina que existe nesta publicacao
+  for (const a of document.querySelectorAll('#info nav a')) fetch(a.href, { method: 'HEAD' }).then((r) => { a.hidden = !r.ok; if (r.ok && a.href.includes('arvore')) temArvore = true; }).catch(() => {});
+  const som = criarSom(cena.ouvir), lembrar = (v) => { try { localStorage.setItem('som', v); } catch { /* sem memoria no navegador */ } };
+  const alternar = (sim) => { som.ligar(sim); $('som').textContent = sim ? 'Desligar o som' : 'Ligar o som'; $('som').setAttribute('aria-pressed', sim); };
+  $('som').onclick = () => { const sim = !som.ligado; alternar(sim); lembrar(sim ? '1' : ''); };
+  // quem deixou ligado ouve de novo no primeiro toque
+  try { if (localStorage.getItem('som')) addEventListener('pointerup', (e) => { if (e.target !== $('som') && !som.ligado) alternar(true); }, { once: true }); } catch { /* idem */ }
 
   const ficha = criarFicha($('ficha'), {
-    buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia,
+    buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia, arvore: () => temArvore,
     aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
   });
   const mostrar = () => {
@@ -87,11 +97,21 @@ try {
     if (!o) ficha.fechar(); else if (o.mercador) ficha.abrirMercador(o.mercador); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
   });
   $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
-  window.cidade = { cena, mundo, mostrar, parado: false };
-  let antes = performance.now();
+  window.cidade = { cena, som, mundo, mostrar, parado: false };
+  // 60 quadros por segundo quando a maquina aguenta; se ela sofre, primeiro as
+  // sombras pulam quadros e depois tudo passa a 30
+  let antes = performance.now(), espera = 13, media = 16, lento = 0;
+  const ritmo = (ms) => {
+    if (ms > 200) return;                                       // aba que estava escondida
+    media += (ms - media) * 0.03;
+    if (media < (espera > 20 ? 40 : 22)) { lento = 0; return; }
+    if (++lento < 120) return;
+    lento = 0; media = 16; if (cena.estado.sombraACada < 2) cena.estado.sombraACada = 2; else espera = 30;
+  };
   requestAnimationFrame(function laco(agora) {
     requestAnimationFrame(laco);
-    if (agora - antes < 30 || window.cidade.parado) return;      // 30 quadros por segundo bastam e poupam a maquina
+    if (agora - antes < espera || window.cidade.parado) return;
+    ritmo(agora - antes);
     if (relogio.atualizar() > 0) mostrar();
     cena.quadro(Math.min(0.1, (agora - antes) / 1000)); antes = agora;
   });

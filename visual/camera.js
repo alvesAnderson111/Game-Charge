@@ -6,7 +6,7 @@ const TOMBO = 0.6;   // inclinacao, em radianos
 export function criarCamera(tela, terreno) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1200), meio = terreno.N / 2;
   const e = { x: 0, z: 0, vao: 13, giro: Math.PI / 4 }, alvo = { ...e };
-  const c = { camera, centro: new THREE.Vector3(), vao: e.vao };
+  const c = { camera, centro: new THREE.Vector3(), vao: e.vao, sobra: new THREE.Vector2(), olhar: new THREE.Vector2() };
   const limitar = () => {
     alvo.vao = Math.min(240, Math.max(4, alvo.vao));
     for (const k of ['x', 'z']) alvo[k] = Math.min(meio, Math.max(-meio, alvo[k]));
@@ -24,7 +24,8 @@ export function criarCamera(tela, terreno) {
     c.centro.set(e.x, Math.max(0, terreno.altura(e.x + meio, e.z + meio)), e.z);
     const passo = e.vao / linhas, dir = new THREE.Vector3(Math.cos(e.giro), 0, -Math.sin(e.giro));
     const cima = new THREE.Vector3(-Math.sin(e.giro) * Math.sin(TOMBO), Math.cos(TOMBO), -Math.cos(e.giro) * Math.sin(TOMBO));
-    for (const v of [dir, cima]) { const q = c.centro.dot(v); c.centro.addScaledVector(v, Math.round(q / passo) * passo - q); }
+    const resto = [dir, cima].map((v) => { const q = c.centro.dot(v), d = Math.round(q / passo) * passo - q; c.centro.addScaledVector(v, d); return -d / passo; });
+    c.sobra.set(...resto); c.olhar.set(-Math.sin(e.giro), -Math.cos(e.giro));
     camera.top = e.vao / 2; camera.bottom = -camera.top; camera.right = camera.top * prop; camera.left = -camera.right;
     camera.position.copy(c.centro).add(new THREE.Vector3(Math.sin(e.giro) * Math.cos(TOMBO), Math.sin(TOMBO), Math.cos(e.giro) * Math.cos(TOMBO)).multiplyScalar(400));
     camera.lookAt(c.centro); camera.updateProjectionMatrix(); c.vao = e.vao;

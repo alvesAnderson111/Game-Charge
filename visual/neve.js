@@ -5,6 +5,7 @@ export const comum = {
   uTempo: { value: 0 }, uNeve: { value: 900 }, uFolha: { value: 1 },
   uGrama: { value: new THREE.Color('#6f9443') }, uNoite: { value: 0 }, uFlor: { value: 1 },
   uNuvem: { value: 1 }, uMolhado: { value: 0 }, uChuva: { value: 0 }, uVento: { value: 0.7 },
+  uCorre: { value: 0 }, uCheia: { value: 0 }, uGelo: { value: 0 }, uOlhar: { value: new THREE.Vector2(-0.7, -0.7) }, uCeu: { value: new THREE.Color() }, uSolVisivel: { value: 1 },
 };
 
 export const RUIDO = /* glsl */`
