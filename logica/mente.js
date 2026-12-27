@@ -3,10 +3,11 @@
 // que fazer, faz amigos e desafetos, e guarda as próprias lembranças.
 import { influenciaDoChefe } from './tradicoes.js';
 import { chance, escolher, normal, sortear } from './aleatorio.js';
+import { contato } from './doencas.js';
 import { buscarPessoa, registrar, nomeCompleto } from './estado.js';
 
 export const TRACOS = ['coragem', 'sociavel', 'diligente', 'curioso', 'devoto', 'genioso'];
-const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'artesao', 'coletor'];
+const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor'];
 const MAXIMO_LEMBRANCAS = 14;
 const MAXIMO_LACOS = 10;
 
@@ -46,6 +47,12 @@ export function criarMente(mundo, { pai, mae } = {}) {
     cansaco: 20,
     solidao: 20,
     tedio: 20,
+    fome: 0, // 0..1, conforme a despensa da casa
+    frio: 0, // 0..1, conforme a lenha da casa
+    doenca: null, // { nome, ate }
+    imune: {}, // doença -> dia até quando está imune
+    habilidades: {}, // ofício -> 0 a 100
+    lavoura: 0, // trabalho posto nos campos desde a primavera
     lacos: [], // { id, valor } de -100 (rixa) a 100 (amizade de vida)
     lembrancas: [], // { ano, texto }
     rotina: null,
@@ -81,6 +88,7 @@ function mudarLaco(de, por, quanto) {
 }
 
 function encontrar(mundo, a, b) {
+  contato(mundo, a, b);
   const diferenca = TRACOS.reduce((soma, t) => soma + Math.abs(a.tracos[t] - b.tracos[t]), 0) / TRACOS.length;
   const pavio = (a.tracos.genioso + b.tracos.genioso) / 200;
   const briga = chance(mundo, (0.008 + pavio * pavio * 0.1 * (diferenca / 25)) * (1 - influenciaDoChefe(mundo, 'sociavel') * 0.4));
@@ -121,7 +129,7 @@ function companhia(mundo, pessoa) {
 function decidirDia(mundo, p, igreja) {
   const casa = { atividade: 'em_casa', x: p.x, y: p.y };
   if (p.idade < 5) return casa;
-  if (mundo.festa && chance(mundo, 0.75 + p.tracos.sociavel / 500)) {
+  if (mundo.festa && !p.doenca && chance(mundo, 0.75 + p.tracos.sociavel / 500)) {
     if (chance(mundo, 0.25)) {
       const outro = companhia(mundo, p);
       if (outro) encontrar(mundo, p, outro);
@@ -133,15 +141,16 @@ function decidirDia(mundo, p, igreja) {
       x: mundo.centro.x + 0.5 + Math.cos(angulo) * raio, y: mundo.centro.y + 0.5 + Math.sin(angulo) * raio,
     };
   }
+  if (p.doenca) return { ...casa, atividade: 'de_cama' };
   const { tracos } = p;
   const acaso = () => sortear(mundo) * 30;
   const temOficio = p.rotina.atividade !== 'em_casa' && p.rotina.atividade !== 'descansar';
   const opcoes = [
-    ['oficio', temOficio ? 62 + tracos.diligente * 0.35 - p.cansaco * 0.45 + acaso() : -1],
+    ['oficio', temOficio ? 62 + tracos.diligente * 0.35 - p.cansaco * 0.45 + p.fome * 40 + p.frio * 20 + acaso() : -1],
     ['visitar', p.solidao * 0.7 + tracos.sociavel * 0.35 + acaso()],
     ['rezar', tracos.devoto * 0.5 + (60 - p.humor) * 0.4 + acaso()],
-    ['passear', p.tedio * 0.6 + tracos.curioso * 0.35 - (mundo.estacao === 'inverno' ? 25 : 0) + acaso()],
-    ['descansar', p.cansaco * 0.9 + (p.idade > 60 ? 25 : 0) + acaso()],
+    ['passear', p.tedio * 0.6 + tracos.curioso * 0.35 - (mundo.estacao === 'inverno' ? 25 : 0) - p.frio * 40 - p.fome * 30 + acaso()],
+    ['descansar', p.cansaco * 0.9 + (p.idade > 60 ? 25 : 0) + p.frio * 30 + acaso()],
   ];
   const [escolha] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
   switch (escolha) {
@@ -174,6 +183,7 @@ const EFEITOS = {
   // cansaço, solidão, tédio
   descansar: [-30, 4, 5],
   em_casa: [-20, 3, 5],
+  de_cama: [-15, 4, 6],
   visitar: [-8, -45, -8],
   rezar: [-12, -5, 2],
   passear: [-6, 1, -45],
@@ -190,23 +200,47 @@ export function pensarODia(mundo) {
     p.atividade = dia.atividade;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
+    if (p.profissao) praticar(p);
     const [cansaco, solidao, tedio] = EFEITOS[dia.atividade] ?? [7, 3, 4];
     p.cansaco = entre(p.cansaco + cansaco, 0, 100);
     p.solidao = entre(p.solidao + solidao, 0, 100);
     p.tedio = entre(p.tedio + tedio, 0, 100);
     // O humor volta devagar ao normal da pessoa; fome e frio puxam para baixo.
-    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.15 - mundo.fome * 45 - (mundo.frio ? 15 : 0);
+    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.15 - p.fome * 45 - p.frio * 20 - (p.doenca ? 15 : 0);
     if (dia.atividade === 'festejar') p.humor += 1.5;
     p.humor = Math.round(entre(p.humor + (natural - p.humor) * 0.03, 0, 100) * 10) / 10;
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever']);
+
+export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
+
+/** Um dia de prática: aprende-se depressa no começo e devagar depois. */
+function praticar(p) {
+  if (!TRABALHO.has(p.atividade)) return;
+  const atual = habilidade(p, p.profissao);
+  const jeito = p.talento === p.profissao ? 1.6 : 1;
+  p.habilidades[p.profissao] = atual + (100 - atual) * 0.00025 * jeito;
+}
+
+/** Uma vez por mês: os filhos em idade de aprender puxam a habilidade dos pais. */
+export function ensinarFilhos(mundo) {
+  for (const p of mundo.pessoas) {
+    if (p.idade < 8 || p.idade > 17) continue;
+    for (const mestre of [buscarPessoa(mundo, p.paiId), buscarPessoa(mundo, p.maeId)]) {
+      if (!mestre?.vivo || !mestre.profissao) continue;
+      const sabe = habilidade(mestre, mestre.profissao);
+      const atual = habilidade(p, mestre.profissao);
+      if (sabe > atual) p.habilidades[mestre.profissao] = atual + (sabe - atual) * (0.005 + p.tracos.curioso / 10000);
+    }
+  }
+}
 
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return (0.75 + p.tracos.diligente / 200) * (p.talento === p.profissao ? 1.15 : 1) * (0.7 + p.humor / 200);
+  return (0.7 + p.tracos.diligente / 200) * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) * (0.7 + p.humor / 200);
 }
 
 /** Uma vez por ano: experiência no ofício e sonhos que se realizam. */
@@ -232,7 +266,7 @@ const FRASES_SONHO = {
 };
 
 export const OFICIOS = {
-  lavrador: 'lavrar', lenhador: 'cortar lenha', construtor: 'construir', pescador: 'pescar',
+  lavrador: 'lavrar', lenhador: 'cortar lenha', construtor: 'construir', pescador: 'pescar', pastor: 'criar animais',
   artesao: 'fabricar ferramentas', coletor: 'caçar e coletar', escriba: 'escrever', sacerdote: 'cuidar do templo',
 };
 
@@ -241,7 +275,7 @@ function realizou(mundo, p) {
     case 'casa_propria':
       return mundo.construcoes.some((c) => c.tipo === 'casa' && c.donos.includes(p.id));
     case 'familia_grande': return p.filhos >= 5;
-    case 'mestre': return p.anosNoOficio >= 15;
+    case 'mestre': return p.profissao != null && habilidade(p, p.profissao) >= 75;
     case 'ver_o_mundo': return p.idade >= 18 && p.idade < 50 && chance(mundo, 0.03 + p.tracos.coragem / 2000);
     case 'viver_em_paz': return p.idade >= 62 && p.humor > 55;
     case 'ser_corajoso': return p.idade >= 18 && p.idade < 50 && chance(mundo, p.tracos.coragem / 2500);

@@ -77,7 +77,7 @@ export const casasProntas = (mundo) =>
   mundo.construcoes.filter((c) => c.tipo === 'casa' && c.estado === 'pronta');
 export const prontas = (mundo, tipo) =>
   mundo.construcoes.filter((c) => c.tipo === tipo && c.estado === 'pronta');
-export const nomeCompleto = (p) => `${p.nome} ${p.familia}`;
+export const nomeCompleto = (p) => `${p.nome} ${p.patronimico}`;
 export const novoId = (mundo) => mundo.proximoId++;
 
 /** Quanto a vila está cheia: 0 vazia, 1 no tamanho-alvo. */

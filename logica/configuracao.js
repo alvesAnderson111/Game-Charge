@@ -10,7 +10,7 @@ export const CONFIGURACAO_PADRAO = {
   },
   populacao: {
     casaisIniciais: 2,
-    alvo: 180, // o mundo é pequeno: perto disso nascem menos e alguns partem
+    alvo: 300, // o mundo é pequeno: perto disso nascem menos e alguns partem
     fertilidade: 1, // multiplicador
     mortalidade: 1, // multiplicador
     anosProtegidos: 15, // nestes primeiros anos os fundadores quase não morrem
@@ -21,9 +21,9 @@ export const CONFIGURACAO_PADRAO = {
     ultimoFilho: 38,
     filhoTardio: 42, // entre 38 e 42 é raro
     chanceTardia: 0.03, // por ano
-    // Coeficiente de parentesco a partir do qual o casamento é recusado.
-    // 1/16 = primos de primeiro grau. Primos de segundo grau (1/64) podem casar.
-    parentescoProibido: 1 / 16,
+    // Parentes podem casar, mas a partir deste parentesco o casal não tem filhos.
+    // 1/16 = primos de primeiro grau; primos de segundo grau (1/64) têm filhos.
+    parentescoSemFilhos: 1 / 16,
   },
   chegadas: {
     ativas: true,
@@ -32,11 +32,21 @@ export const CONFIGURACAO_PADRAO = {
   },
   comida: {
     producaoPorCampo: 1400, // rações por colheita, com fertilidade 100 e tempo normal
-    camposPorLavrador: 2,
+    camposPorLavrador: 1.4,
     margemDePlantio: 1, // quanto planta além do que precisa num ano normal
     racoesPorPescador: 4, // por dia
     racoesPorColetor: 1.4, // por dia
     estragoPorDia: 0.0008,
+  },
+  rebanho: {
+    leitePorVaca: 0.45, // rações por dia no verão
+    leitePorOvelha: 0.05,
+    carneVaca: 120, // rações no abate
+    carneOvelha: 25,
+    vacasPorCasa: 0.6, // quantas cabem abrigadas no inverno
+    vacasPorCeleiro: 6,
+    ovelhasPorVaca: 2.5,
+    cabecasPorPastor: 14, // uma vaca vale 1, uma ovelha 0,25
   },
   madeira: {
     porPonto: 0.2, // m³ em cada ponto (0-100) de mata numa célula
@@ -50,7 +60,7 @@ export const CONFIGURACAO_PADRAO = {
   },
   desastres: {
     ativos: true,
-    epidemiaPorAno: 0.02,
+    surtoPorAno: 0.18, // doença trazida de fora; se vai se espalhar depende dos contatos
     invernoRigorosoPorAno: 0.12,
     incendioPorCasaAno: 0.0015,
   },

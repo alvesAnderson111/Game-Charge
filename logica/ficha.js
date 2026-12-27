@@ -15,16 +15,16 @@ const JEITOS = {
 
 export const NOMES_OFICIO = {
   lavrador: ['lavradora', 'lavrador'], lenhador: ['lenhadora', 'lenhador'],
-  construtor: ['construtora', 'construtor'], pescador: ['pescadora', 'pescador'],
+  construtor: ['construtora', 'construtor'], pescador: ['pescadora', 'pescador'], pastor: ['pastora', 'pastor'],
   artesao: ['artesã', 'artesão'], coletor: ['caçadora e coletora', 'caçador e coletor'],
   escriba: ['escriba', 'escriba'], sacerdote: ['gydja (sacerdotisa)', 'gode (sacerdote)'],
 };
 
 export const ATIVIDADES = {
-  em_casa: 'em casa', descansar: 'descansando', visitar: 'visitando alguém', rezar: 'em oração',
+  em_casa: 'em casa', de_cama: 'de cama', descansar: 'descansando', visitar: 'visitando alguém', rezar: 'em oração',
   passear: 'passeando', brincar: 'brincando', aprender: 'aprendendo', festejar: 'na festa',
   lavrar: 'na lavoura', cuidar_animais: 'cuidando dos animais', cortar_lenha: 'cortando lenha',
-  construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
+  pastorear: 'pastoreando', construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
   cacar: 'caçando', escrever: 'escrevendo a crônica',
 };
 
@@ -114,6 +114,14 @@ export function ficha(mundo, id) {
     resumo: resumo(mundo, p, filhos),
     profissao: p.profissao && g(p, NOMES_OFICIO[p.profissao]),
     atividade: p.vivo ? ATIVIDADES[p.atividade] : null,
+    doenca: p.doenca?.nome ?? null,
+    necessidades: p.vivo ? { // 0 bem, 100 urgente
+      fome: Math.round(p.fome * 100), sono: Math.round(p.cansaco), frio: Math.round(p.frio * 100), companhia: Math.round(p.solidao),
+    } : null,
+    habilidades: Object.entries(p.habilidades).filter(([, nivel]) => nivel >= 10)
+      .toSorted((a, b) => b[1] - a[1])
+      .map(([oficio, nivel]) => ({ oficio: g(p, NOMES_OFICIO[oficio]), nivel: Math.round(nivel) })),
+    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha) } : null,
     humor: p.vivo ? Math.round(p.humor) : null,
     tracos: { ...p.tracos },
     talento: p.idade >= 12 ? g(p, NOMES_OFICIO[p.talento]) : null,

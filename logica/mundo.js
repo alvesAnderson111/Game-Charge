@@ -1,22 +1,25 @@
 // O mundo e a passagem dos dias.
 import { CONFIGURACAO_PADRAO, DIAS_POR_ANO, ESTACOES, combinar } from './configuracao.js';
 import {
-  casasProntas, indice, primeiraVez, registrar,
+  casasProntas, indice, nomeCompleto, primeiraVez, registrar,
 } from './estado.js';
 import {
   cuidarDasCasas, iniciarObra, planejarObras, trabalharNasObras,
 } from './construcao.js';
 import {
-  comer, cuidarDaMadeira, cuidarDosCampos, distribuirTrabalho, planejarCampos, posicionar,
+  cuidarDaMadeira, cuidarDosCampos, distribuirTrabalho, planejarCampos, posicionar,
   rebrotar, sortearInverno,
 } from './economia.js';
 import {
   cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fundarLinhagem,
 } from './escriba.js';
-import { envelhecerMentes, pensarODia } from './mente.js';
+import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
 import { cuidarDaLideranca, festejar } from './tradicoes.js';
+import { comer, comidaTotal } from './despensa.js';
+import { passarDoencas, talvezComeceSurto } from './doencas.js';
+import { cuidarDoRebanho } from './rebanho.js';
 import {
-  criarCasal, epidemia, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
+  criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
 const VERSAO = 1;
@@ -48,13 +51,16 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     caminhos: [],
     madeira: Uint8Array.from(terreno.madeira),
     recursos: { comida: 1800, madeira: 60 },
+    rebanho: { vacas: 2, ovelhas: 6 },
+    pasto: null,
+    ultimoAbateDeFome: null,
     ultimaColheita: 0,
     climaAnterior: 1,
-    lavoura: 0, // trabalho posto nos campos desde a primavera
     fome: 0,
     frio: false,
     invernoRigoroso: false,
     ultimoAvisoFome: -100 * DIAS_POR_ANO,
+    surto: null, // { nome, desde, casos, mortes } enquanto uma doença circula
     festa: null, // { nome, ate } enquanto a vila festeja
     chefe: null, // { id, nome, desde, votos }
     chefes: [],
@@ -76,7 +82,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     const casa = iniciarObra(mundo, 'casa', { donos: [marido.id, esposa.id], pronta: true });
     if (!casa) throw new Error('Não há lugar para as primeiras casas perto do início');
     marido.casaId = esposa.casaId = casa.id;
-    familias.push(`${esposa.nome} e ${marido.nome} ${marido.familia}`);
+    familias.push(`${nomeCompleto(esposa)} e ${nomeCompleto(marido)}`);
   }
   fundarLinhagem(mundo);
   registrar(mundo, 'fundacao', `Tudo começou com ${familias.join(', e ')}.`, { marco: true });
@@ -108,12 +114,13 @@ function viverUmDia(mundo) {
     planejarCampos(mundo);
   }
   if (dia === 60) receberChegadas(mundo);
-  if (dia === 120) epidemia(mundo);
+  if (dia === 290) talvezComeceSurto(mundo);
   if (dia === 230) partirDaVila(mundo);
   if (dia === 270) sortearInverno(mundo);
 
   festejar(mundo);
   pensarODia(mundo);
+  passarDoencas(mundo);
   viverODia(mundo);
   cuidarDaSucessao(mundo);
   if (dia % 30 === 15) formarCasais(mundo);
@@ -121,6 +128,7 @@ function viverUmDia(mundo) {
     cuidarDasCasas(mundo);
     planejarObras(mundo);
     distribuirTrabalho(mundo);
+    ensinarFilhos(mundo);
     cuidarDaLideranca(mundo);
   } else if (dia % 10 === 0) {
     posicionar(mundo);
@@ -128,7 +136,7 @@ function viverUmDia(mundo) {
   cuidarDosCampos(mundo);
   trabalharNasObras(mundo);
   cuidarDaMadeira(mundo);
-  comer(mundo);
+  comer(mundo, cuidarDoRebanho(mundo));
   conferirPorte(mundo);
   escreverODia(mundo);
   if (dia === DIAS_POR_ANO - 1) fecharLivroDoAno(mundo, mundo.inicioDoAno);
@@ -152,8 +160,10 @@ function fecharAno(mundo) {
     populacao: mundo.pessoas.length,
     casas: casasProntas(mundo).length,
     campos: mundo.campos.length,
-    comida: Math.round(mundo.recursos.comida),
+    comida: Math.round(comidaTotal(mundo)),
     madeira: Math.round(mundo.recursos.madeira),
+    vacas: mundo.rebanho.vacas,
+    ovelhas: mundo.rebanho.ovelhas,
   });
   if (mundo.historico.length > MAXIMO_HISTORICO) mundo.historico.shift();
 }

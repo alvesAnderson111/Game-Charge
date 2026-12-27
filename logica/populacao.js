@@ -5,7 +5,8 @@ import { casaComEspaco, ocuparCasa } from './construcao.js';
 import {
   buscarPessoa, idade, idadeEmDias, indice, lotacao, nomeCompleto, novoId, primeiraVez, registrar,
 } from './estado.js';
-import { criarMente, lembrar, sentimento, sentirPerda } from './mente.js';
+import { riscoDaDoenca } from './doencas.js';
+import { TRACOS, criarMente, lembrar, sentimento, sentirPerda } from './mente.js';
 import { patronimico, sortearFamilia, sortearNome } from './nomes.js';
 import { parentesco } from './parentesco.js';
 
@@ -28,6 +29,7 @@ export function criarPessoa(mundo, dados) {
     paiId: dados.paiId ?? null,
     maeId: dados.maeId ?? null,
     conjugeId: null,
+    casalSemFilhos: false, // casou com parente próximo
     viuvezDia: null,
     ultimoParto: null,
     filhos: 0,
@@ -46,6 +48,7 @@ export function criarPessoa(mundo, dados) {
     x: mundo.centro.x, y: mundo.centro.y,
     trabalhoX: mundo.centro.x, trabalhoY: mundo.centro.y,
   };
+  if (pessoa.idade >= 15) pessoa.habilidades[pessoa.talento] = inteiro(mundo, 30, 65);
   mundo.pessoas.push(pessoa);
   indice(mundo).porId.set(pessoa.id, pessoa);
   return pessoa;
@@ -88,25 +91,25 @@ function nascer(mundo, mae) {
   const meu = sexo === 'M' ? 'meu filho' : 'minha filha';
   lembrar(mundo, mae, `Nasceu ${bebe.nome}, ${meu}.`, 20);
   lembrar(mundo, pai, `Nasceu ${bebe.nome}, ${meu}.`, 18);
-  registrar(mundo, 'nascimento', `Nasceu ${bebe.nome}, ${filho} de ${mae.nome} e ${pai.nome} ${pai.familia}.`, { pessoas });
+  registrar(mundo, 'nascimento', `Nasceu ${bebe.nome}, ${filho} de ${mae.nome} e ${nomeCompleto(pai)}.`, { pessoas });
   primeiraVez(mundo, 'primeiro_nascimento', `${bebe.nome} é a primeira criança nascida aqui.`, { pessoas });
   if (bebe.geracao > mundo.estatisticas.maiorGeracao) {
     mundo.estatisticas.maiorGeracao = bebe.geracao;
     if (bebe.geracao > 2) {
-      registrar(mundo, 'geracao', `Com ${bebe.nome} ${bebe.familia}, começa a ${bebe.geracao}ª geração.`, { pessoas, marco: true });
+      registrar(mundo, 'geracao', `Com ${nomeCompleto(bebe)}, começa a ${bebe.geracao}ª geração.`, { pessoas, marco: true });
     }
   }
 }
 
 function chanceDeParto(mundo, mulher) {
-  if (mulher.sexo !== 'F' || mulher.conjugeId == null) return 0;
+  if (mulher.sexo !== 'F' || mulher.conjugeId == null || mulher.casalSemFilhos) return 0;
   const anos = mulher.idade;
   const { primeiroFilho, ultimoFilho, filhoTardio, chanceTardia, fertilidade } = mundo.configuracao.populacao;
   if (anos < primeiroFilho || anos > filhoTardio) return 0;
   if (mulher.ultimoParto != null && mundo.diaTotal - mulher.ultimoParto < DIAS_ENTRE_PARTOS) return 0;
   const porIdade = anos > ultimoFilho ? chanceTardia : anos < 30 ? 0.45 : 0.45 - (anos - 30) * 0.035;
   const aperto = Math.max(0.15, 1 - lotacao(mundo) ** 3 * 0.75);
-  return (porIdade * mulher.vigor * aperto * (1 - mundo.fome * 0.8) * fertilidade) / DIAS_POR_ANO;
+  return (porIdade * mulher.vigor * aperto * (1 - mulher.fome * 0.8) * fertilidade) / DIAS_POR_ANO;
 }
 
 function riscoAnual(anos) {
@@ -119,13 +122,12 @@ function riscoAnual(anos) {
 
 function chanceDeMorrer(mundo, pessoa) {
   const { mortalidade, anosProtegidos } = mundo.configuracao.populacao;
-  let risco = (riscoAnual(pessoa.idade) / pessoa.vigor) * mortalidade * (1 + mundo.fome * 5);
+  let risco = (riscoAnual(pessoa.idade) / pessoa.vigor) * mortalidade * (1 + pessoa.fome * 5 + pessoa.frio * 3);
   const fragil = pessoa.idade < 5 || pessoa.idade > 60;
   if (mundo.estacao === 'inverno' && fragil) risco *= 1.4;
-  if (mundo.frio) risco *= fragil ? 3 : 1.5;
   if (pessoa.humor < 30) risco *= 1.3; // a tristeza também adoece
   if (pessoa.fundador && mundo.ano <= anosProtegidos) risco *= 0.05;
-  return risco / DIAS_POR_ANO;
+  return risco / DIAS_POR_ANO + riscoDaDoenca(pessoa);
 }
 
 export function viverODia(mundo) {
@@ -144,8 +146,9 @@ export function viverODia(mundo) {
 }
 
 function causaDaMorte(mundo, pessoa) {
-  if (mundo.fome > 0.25) return 'fome';
-  if (mundo.frio) return 'frio';
+  if (pessoa.doenca) return pessoa.doenca.nome;
+  if (pessoa.fome > 0.25) return 'fome';
+  if (pessoa.frio > 0.3) return 'frio';
   if (pessoa.idade >= 65) return 'velhice';
   const { ultimoParto } = pessoa;
   if (ultimoParto != null && mundo.diaTotal - ultimoParto < 30) return 'complicações do parto';
@@ -154,12 +157,12 @@ function causaDaMorte(mundo, pessoa) {
   return 'doença';
 }
 
-export function morrer(mundo, pessoa, { silencioso = false, causa } = {}) {
-  pessoa.causa = causa ?? causaDaMorte(mundo, pessoa);
+export function morrer(mundo, pessoa) {
+  pessoa.causa = causaDaMorte(mundo, pessoa);
+  if (mundo.surto && pessoa.doenca?.nome === mundo.surto.nome) mundo.surto.mortes++;
   sair(mundo, pessoa);
   mundo.estatisticas.mortes++;
   sentirPerda(mundo, pessoa);
-  if (silencioso) return;
   const { idade: anos } = pessoa;
   const texto = anos < 1
     ? `${pessoa.nome}, bebê da família ${pessoa.familia}, não resistiu.`
@@ -180,6 +183,8 @@ function sair(mundo, pessoa) {
     conjuge.viuvezDia = mundo.diaTotal;
   }
   // Dos mortos ficam o nome, a família, o temperamento e as lembranças.
+  pessoa.doenca = null;
+  pessoa.imune = {};
   pessoa.lacos = [];
   pessoa.rotina = null;
   mundo.pessoas = mundo.pessoas.filter((p) => p !== pessoa);
@@ -192,6 +197,23 @@ const solteiro = (mundo, p) =>
   p.idade <= (p.sexo === 'F' ? 50 : 60) &&
   (p.viuvezDia == null || mundo.diaTotal - p.viuvezDia > DIAS_POR_ANO);
 
+export const parentesProximos = (mundo, a, b) =>
+  parentesco(a, b, (id) => buscarPessoa(mundo, id)) >= mundo.configuracao.populacao.parentescoSemFilhos;
+
+/**
+ * Pontos de afinidade: convivência, idade e temperamento parecidos.
+ * Nada proíbe parentes, mas quem cresceu na mesma casa quase nunca se vê como par.
+ */
+export function afinidade(mundo, a, b) {
+  const convivencia = (sentimento(a, b) + sentimento(b, a)) / 2;
+  const idadeProxima = 20 - Math.abs(a.idade - b.idade) * 2;
+  const temperamento = 25 - TRACOS.reduce((s, t) => s + Math.abs(a.tracos[t] - b.tracos[t]), 0) / TRACOS.length;
+  const criadosJuntos = a.maeId != null && a.maeId === b.maeId ? 150 : 0;
+  return convivencia * 0.6 + idadeProxima + temperamento - criadosJuntos;
+}
+
+const AFINIDADE_PARA_CASAR = 5;
+
 export function podemCasar(mundo, mulher, homem) {
   if (mulher.sexo === homem.sexo) return false;
   if (!solteiro(mundo, mulher) || !solteiro(mundo, homem)) return false;
@@ -199,13 +221,14 @@ export function podemCasar(mundo, mulher, homem) {
   const limite = Math.min(mulher.idade, homem.idade) < 18 ? diferencaMaximaJovem : diferencaMaxima;
   if (Math.abs(mulher.idade - homem.idade) > limite) return false;
   if (sentimento(mulher, homem) < -20 || sentimento(homem, mulher) < -20) return false;
-  const grau = parentesco(mulher, homem, (id) => buscarPessoa(mundo, id));
-  return grau < mundo.configuracao.populacao.parentescoProibido;
+  // Antes dos 18, só entre famílias diferentes.
+  return limite !== diferencaMaximaJovem || !parentesProximos(mundo, mulher, homem);
 }
 
 function casar(mundo, mulher, homem) {
   mulher.conjugeId = homem.id;
   homem.conjugeId = mulher.id;
+  mulher.casalSemFilhos = homem.casalSemFilhos = parentesProximos(mundo, mulher, homem);
   mundo.estatisticas.casamentos++;
   const pessoas = [mulher.id, homem.id];
   lembrar(mundo, mulher, `Casei com ${homem.nome}.`, 25);
@@ -243,12 +266,14 @@ export function formarCasais(mundo) {
   const mulheres = embaralhar(mundo, mundo.pessoas.filter((p) => p.sexo === 'F' && solteiro(mundo, p)));
   for (const mulher of mulheres) {
     if (!chance(mundo, 0.12)) continue;
-    const pretendentes = mundo.pessoas.filter((p) => podemCasar(mundo, mulher, p));
-    if (!pretendentes.length) continue;
-    // Pesa o que um sente pelo outro, com uma pitada de acaso.
-    const afeto = new Map(pretendentes.map((p) =>
-      [p, sentimento(mulher, p) + sentimento(p, mulher) + sortear(mundo) * 60]));
-    casar(mundo, mulher, pretendentes.reduce((a, b) => (afeto.get(b) > afeto.get(a) ? b : a)));
+    let escolhido = null;
+    let maior = AFINIDADE_PARA_CASAR;
+    for (const homem of mundo.pessoas) {
+      if (!podemCasar(mundo, mulher, homem)) continue;
+      const pontos = afinidade(mundo, mulher, homem) + sortear(mundo) * 15;
+      if (pontos > maior) [maior, escolhido] = [pontos, homem];
+    }
+    if (escolhido) casar(mundo, mulher, escolhido);
   }
 }
 
@@ -264,7 +289,7 @@ export function receberChegadas(mundo) {
   if (!forasteiros) return;
   const semPar = mundo.pessoas.filter((p) =>
     solteiro(mundo, p) && p.idade >= 20 && p.idade <= 40 &&
-    !mundo.pessoas.some((q) => podemCasar(mundo, p, q)));
+    !mundo.pessoas.some((q) => podemCasar(mundo, p, q) && !parentesProximos(mundo, p, q)));
   for (const pessoa of semPar) if (chance(mundo, 0.25)) chegarPar(mundo, pessoa);
 }
 
@@ -315,20 +340,6 @@ export function partirDaVila(mundo) {
     sentirPerda(mundo, jovem, true);
     mundo.estatisticas.partidas++;
     registrar(mundo, 'partida', `${nomeCompleto(jovem)} partiu para tentar a vida em outro lugar.`, { pessoas: [jovem.id] });
-  }
-}
-
-export function epidemia(mundo) {
-  const { ativos, epidemiaPorAno } = mundo.configuracao.desastres;
-  if (!ativos || mundo.pessoas.length < 40 || !chance(mundo, epidemiaPorAno)) return;
-  const forca = 0.06 + sortear(mundo) * 0.12;
-  const vitimas = mundo.pessoas.filter((p) => {
-    const fragilidade = p.idade < 5 || p.idade > 55 ? 1.8 : 0.8;
-    return chance(mundo, forca * fragilidade);
-  });
-  for (const pessoa of vitimas) morrer(mundo, pessoa, { silencioso: true, causa: 'febre' });
-  if (vitimas.length) {
-    registrar(mundo, 'epidemia', `Uma febre passou pela vila e levou ${vitimas.length} pessoa${vitimas.length > 1 ? 's' : ''}.`, { marco: true });
   }
 }
 

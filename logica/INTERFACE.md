@@ -1,6 +1,6 @@
 # Interface da simulação
 
-JavaScript puro em módulos ES, sem dependências, no navegador e no Node (20+).
+JavaScript puro em módulos ES, sem dependências, no navegador e no Node (22+).
 O visual **só lê** o mundo; quem muda o mundo é a simulação.
 
 ## Abrir e fazer o tempo passar
@@ -45,6 +45,7 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
 | `recursos` | `{comida, madeira}` |
+| `rebanho` | `{vacas, ovelhas}` (cabeças; pastam em volta de `pasto`, `{x, y}`) |
 | `fome` | 0..1 |
 | `festa` | `null` ou `{nome, ate}` |
 | `chefe`, `chefes` | `null` ou `{id, nome, desde, votos}`; lista de todos |
@@ -63,8 +64,9 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 `id, nome, patronimico, familia, sexo ('F'|'M'), idade, paiId, maeId, conjugeId, casaId, profissao,
 atividade, x, y, trabalhoX, trabalhoY, humor, tracos, talento, sonho, lacos, lembrancas, aprendiz`
 
+O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da fazenda da linhagem.
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
-`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
+`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
 As atividades e seus textos estão em `ATIVIDADES`.
 
 ## Pop-up de uma pessoa

@@ -1,8 +1,10 @@
 // Trabalho, comida e madeira.
 import { chance, normal, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
-import { abrirCampo, capacidadeDeComida } from './construcao.js';
-import { produtividade } from './mente.js';
+import { abrirCampo } from './construcao.js';
+import { aquecer, comidaTotal, consumoDiario, guardarLenha, repartirColheita } from './despensa.js';
+import { habilidade, produtividade } from './mente.js';
+import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
 import {
   LIVRE, buscarConstrucao, casasProntas, idade, indice, prontas, refazerOcupacao, registrar,
@@ -13,15 +15,10 @@ const MATA_MINIMA = 40; // só corta onde há árvores de verdade
 const MATA_RESTANTE = 8;
 const RENDIMENTO_MEDIO = 0.75; // ninguém trabalha todos os dias
 
-export const racao = (anos) => (anos < 3 ? 0.3 : anos < 14 ? 0.6 : anos > 65 ? 0.8 : 1);
-
 const adultoAtivo = (mundo, pessoa) => {
   const anos = idade(mundo, pessoa);
   return anos >= 15 && anos <= 65;
 };
-
-const consumoDiario = (mundo) =>
-  mundo.pessoas.reduce((soma, p) => soma + racao(idade(mundo, p)), 0);
 
 const bonusOficina = (mundo) => (prontas(mundo, 'oficina').length ? 1.12 : 1);
 
@@ -31,9 +28,9 @@ export function planejarCampos(mundo) {
   const adultos = mundo.pessoas.filter((p) => adultoAtivo(mundo, p)).length;
   const pesca = Math.min(prontas(mundo, 'pier').length * PESCADORES_POR_PIER, adultos * 0.2) *
     comida.racoesPorPescador * 0.8 * DIAS_POR_ANO;
-  const reservaExtra = Math.max(0, mundo.recursos.comida - consumoDiario(mundo) * 180);
+  const reservaExtra = Math.max(0, comidaTotal(mundo) - consumoDiario(mundo) * 180);
   const margem = comida.margemDePlantio + influenciaDoChefe(mundo, 'diligente') * 0.08;
-  const necessario = consumoDiario(mundo) * DIAS_POR_ANO * margem - pesca - reservaExtra * 0.7;
+  const necessario = consumoDiario(mundo) * DIAS_POR_ANO * margem - pesca - leiteDoAno(mundo) - reservaExtra * 0.7;
   const mediaFertil = mundo.campos.length
     ? mundo.campos.reduce((s, c) => s + c.fertilidade, 0) / mundo.campos.length
     : 65;
@@ -77,21 +74,22 @@ export function distribuirTrabalho(mundo) {
     ['escriba', mundo.escriba.titularId == null ? 0 : 1],
     ['lavrador', Math.ceil(cultivados(mundo).length / comida.camposPorLavrador)],
     ['lenhador', Math.ceil(cortarNoAno / (madeira.cortePorLenhador * DIAS_POR_ANO * RENDIMENTO_MEDIO))],
+    ['pastor', pastoresNecessarios(mundo)],
     ['construtor', obras.length ? Math.min(6, 1 + Math.floor(adultos.length / 8)) : 0],
     ['pescador', prontas(mundo, 'pier').length * PESCADORES_POR_PIER],
     ['sacerdote', prontas(mundo, 'igreja').length],
-    ['artesao', prontas(mundo, 'oficina').length * 3],
+    ['artesao', prontas(mundo, 'oficina').length * 6],
     ['coletor', Infinity],
   ];
   // Numa vila minúscula ninguém pode fazer só uma coisa: a lavoura não toma todo mundo.
-  vagas[1][1] = Math.min(vagas[1][1], Math.max(1, Math.floor(adultos.length * 0.6)));
+  vagas[1][1] = Math.min(vagas[1][1], Math.max(1, Math.floor(adultos.length * 0.5)));
 
   const livres = new Set(adultos);
   for (const pessoa of mundo.pessoas) if (!livres.has(pessoa)) pessoa.profissao = null;
   const novos = new Map();
   for (const [oficio, quantas] of vagas) {
     let restam = quantas;
-    const preferencia = (p) => (p.profissao === oficio ? 2 : 0) + (p.talento === oficio ? 1 : 0);
+    const preferencia = (p) => (p.profissao === oficio ? 2 : 0) + (p.talento === oficio ? 0.5 : 0) + habilidade(p, oficio) / 100;
     const candidatos = oficio === 'escriba'
       ? [...livres].filter((p) => p.id === mundo.escriba.titularId)
       : [...livres].toSorted((a, b) => preferencia(b) - preferencia(a) || a.id - b.id);
@@ -148,6 +146,10 @@ export function posicionar(mundo) {
         atividade = 'pescar';
         local = meio(proximo('pescar', prontas(mundo, 'pier')));
         break;
+      case 'pastor':
+        atividade = inverno ? 'cuidar_animais' : 'pastorear';
+        local = inverno ? meio(proximo('animais', celeiros)) : pasto(mundo);
+        break;
       case 'escriba':
         atividade = 'escrever';
         break;
@@ -197,9 +199,9 @@ const DIA_COLHEITA = 195;
 
 /** Estágios do plantio e a colheita, que é o grande dia do ano. */
 export function cuidarDosCampos(mundo) {
-  if (mundo.dia === 0) mundo.lavoura = 0;
+  if (mundo.dia === 0) for (const p of mundo.pessoas) p.lavoura = 0;
   if (mundo.dia < DIA_COLHEITA) {
-    for (const p of mundo.pessoas) if (p.profissao === 'lavrador') mundo.lavoura += produtividade(p);
+    for (const p of mundo.pessoas) if (p.profissao === 'lavrador') p.lavoura += produtividade(p);
   }
   const estagio = { 30: 'broto', 65: 'verde', 150: 'maduro' }[mundo.dia];
   if (estagio) for (const campo of cultivados(mundo)) campo.estagio = estagio;
@@ -208,7 +210,8 @@ export function cuidarDosCampos(mundo) {
   const { producaoPorCampo, camposPorLavrador } = mundo.configuracao.comida;
   const campos = cultivados(mundo);
   const esperado = (campos.length / camposPorLavrador) * DIA_COLHEITA * RENDIMENTO_MEDIO;
-  const cuidado = campos.length ? Math.min(1.1, mundo.lavoura / esperado) : 0;
+  const lavoura = mundo.pessoas.reduce((soma, p) => soma + p.lavoura, 0);
+  const cuidado = campos.length ? Math.min(1.15, lavoura / esperado) : 0;
   const clima = Math.max(0.4, Math.min(1.35, normal(mundo, mundo.climaAnterior < 0.75 ? 0.85 : 1, 0.19)));
   mundo.climaAnterior = clima; // anos ruins costumam vir em sequência
   let colhido = 0;
@@ -216,45 +219,17 @@ export function cuidarDosCampos(mundo) {
     colhido += producaoPorCampo * (campo.fertilidade / 100) * cuidado * clima * bonusOficina(mundo);
     campo.estagio = 'colhido';
   }
-  mundo.recursos.comida = Math.min(
-    Math.max(mundo.recursos.comida, capacidadeDeComida(mundo)), mundo.recursos.comida + colhido);
+  // Cada um leva para casa conforme o que trabalhou na terra.
+  if (lavoura > 0) {
+    repartirColheita(mundo, new Map(mundo.pessoas.map((p) => [p, (colhido * p.lavoura) / lavoura])));
+  }
   mundo.ultimaColheita = Math.round(colhido);
   if (clima < 0.72) registrar(mundo, 'colheita', 'O verão foi frio e a colheita foi fraca. O inverno preocupa.');
   else if (clima > 1.25) registrar(mundo, 'colheita', 'Colheita farta! Os depósitos estão cheios.');
 }
 
-const PESCA = { primavera: 1, verao: 1.1, outono: 0.9, inverno: 0.5 };
-const COLETA = { primavera: 0.7, verao: 1.2, outono: 1.3, inverno: 0.4 };
-
-export function comer(mundo) {
-  const { recursos, configuracao: { comida } } = mundo;
-  let pescadores = 0;
-  let coletores = 0;
-  let necessario = 0;
-  for (const p of mundo.pessoas) {
-    if (p.profissao === 'pescador') pescadores += produtividade(p) / RENDIMENTO_MEDIO;
-    else if (p.profissao === 'coletor') coletores += produtividade(p) / RENDIMENTO_MEDIO;
-    necessario += racao(p.idade);
-  }
-  recursos.comida += pescadores * comida.racoesPorPescador * PESCA[mundo.estacao];
-  // A mata alimenta pouca gente: cada coletor a mais rende menos.
-  recursos.comida += (coletores / (1 + coletores / 20)) * comida.racoesPorColetor * COLETA[mundo.estacao];
-  recursos.comida *= 1 - comida.estragoPorDia;
-  if (!necessario) return;
-  const servido = Math.min(necessario, recursos.comida);
-  recursos.comida -= servido;
-  const falta = 1 - servido / necessario;
-  mundo.fome = falta > 0
-    ? Math.min(1, mundo.fome + falta * 0.02)
-    : Math.max(0, mundo.fome - 0.015);
-  if (mundo.fome > 0.3 && mundo.diaTotal - mundo.ultimoAvisoFome > 2 * DIAS_POR_ANO) {
-    mundo.ultimoAvisoFome = mundo.diaTotal;
-    registrar(mundo, 'fome', 'A comida acabou e a vila passa fome.');
-  }
-}
-
 export function cuidarDaMadeira(mundo) {
-  const { recursos, configuracao: { madeira } } = mundo;
+  const { madeira } = mundo.configuracao;
   for (const p of mundo.pessoas) {
     if (p.profissao !== 'lenhador') {
       p.alvoCorte = null;
@@ -269,17 +244,13 @@ export function cuidarDaMadeira(mundo) {
     }
     const volume = madeira.cortePorLenhador * bonusOficina(mundo) * produtividade(p);
     if (!volume) continue;
-    recursos.madeira += volume;
+    guardarLenha(mundo, buscarConstrucao(mundo, p.casaId), volume);
     // A mata é contada em pontos inteiros; a fração que sobra vira sorteio.
     const pontos = volume / madeira.porPonto;
     const cortados = Math.floor(pontos) + (sortear(mundo) < pontos % 1 ? 1 : 0);
     mundo.madeira[p.alvoCorte] = Math.max(0, mundo.madeira[p.alvoCorte] - cortados);
   }
-  const casas = casasProntas(mundo).length;
-  const rigor = mundo.invernoRigoroso ? 1.5 : 1;
-  const lenha = casas * (mundo.estacao === 'inverno' ? madeira.lenhaInverno * rigor : madeira.lenhaResto);
-  mundo.frio = mundo.estacao === 'inverno' && recursos.madeira < lenha;
-  recursos.madeira = Math.max(0, recursos.madeira - lenha);
+  aquecer(mundo);
 }
 
 function procurarArvores(mundo) {

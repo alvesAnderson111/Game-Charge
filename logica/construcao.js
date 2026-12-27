@@ -1,13 +1,13 @@
 // Onde e como a vila cresce: escolha de lugar, obras, caminhos e ruínas.
 import { sortear, chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
+import { reservaDeLenha } from './despensa.js';
 import { lembrar, produtividade } from './mente.js';
 import {
   CAMINHO, CAMPO, CONSTRUCAO, LIVRE, buscarPessoa, casasProntas, celulasDe, idade, indice,
-  lotacao, moradores, nomeCompleto, novoId, primeiraVez, prontas, refazerOcupacao, registrar,
+  moradores, nomeCompleto, novoId, primeiraVez, refazerOcupacao, registrar,
 } from './estado.js';
 
-export const LUGARES_POR_CASA = 7;
 const RAIO_NUCLEO = 13; // perto do centro o chão é reservado para casas
 const RAIO_BUSCA = 60;
 const LADO_CAMPO = 4;
@@ -227,6 +227,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
     donos: [...donos],
+    ...(tipo === 'casa' ? { despensa: 0, lenha: 0 } : {}),
     rota: [],
   };
   limparMata(mundo, area);
@@ -256,23 +257,11 @@ export function abrirCampo(mundo) {
   return campo;
 }
 
-/**
- * Casais que precisam de casa própria. O primeiro filho a casar fica com os pais
- * e herda a casa; os outros, os hóspedes e quem vive apertado vão construir.
- */
+/** Todo casal quer a própria casa; até ela ficar pronta, mora de favor. */
 export function casaisSemCasa(mundo) {
-  const casas = mundo.construcoes.filter((c) => c.tipo === 'casa');
-  const donos = new Set(casas.flatMap((c) => c.donos));
-  return mundo.pessoas.filter((p) => {
-    if (p.sexo !== 'F' || p.conjugeId == null || donos.has(p.id) || donos.has(p.conjugeId)) return false;
-    const casa = casas.find((c) => c.id === p.casaId);
-    if (!casa) return true;
-    const marido = buscarPessoa(mundo, p.conjugeId);
-    const filhoDaCasa = [p, marido].some((q) => casa.donos.includes(q.paiId) || casa.donos.includes(q.maeId));
-    const gente = moradores(mundo, casa);
-    const casais = gente.filter((q) => q.sexo === 'F' && q.conjugeId != null).length;
-    return !filhoDaCasa || casais > 2 || gente.length > LUGARES_POR_CASA;
-  });
+  const donos = new Set(mundo.construcoes.flatMap((c) => (c.tipo === 'casa' ? c.donos : [])));
+  return mundo.pessoas.filter((p) =>
+    p.sexo === 'F' && p.conjugeId != null && !donos.has(p.id) && !donos.has(p.conjugeId));
 }
 
 /** Uma vez por mês: decide o que construir. */
@@ -292,7 +281,7 @@ export function planejarObras(mundo) {
     ['pier', populacao >= 8 ? Math.min(3, 1 + Math.floor(populacao / 60)) : 0],
     ['armazem', populacao >= 20 ? 1 + Math.floor(populacao / 100) : 0],
     ['celeiro', Math.floor(mundo.campos.length / 15)],
-    ['oficina', populacao >= 35 ? 1 + Math.floor(populacao / 120) : 0],
+    ['oficina', populacao >= 35 ? 1 + Math.floor(populacao / 100) : 0],
     ['igreja', populacao >= 60 ? 1 : 0],
   ];
   for (const [tipo, desejadas] of publicas) {
@@ -314,7 +303,8 @@ export function trabalharNasObras(mundo) {
   const projeto = PROJETOS[obra.tipo];
   const avanco = Math.min(construtores / projeto.trabalho, 1 - obra.progresso);
   const madeira = avanco * projeto.madeira;
-  if (mundo.recursos.madeira < madeira) return;
+  // No frio a lenha das casas vem antes da obra.
+  if (mundo.recursos.madeira - madeira < reservaDeLenha(mundo)) return;
   mundo.recursos.madeira -= madeira;
   obra.progresso += avanco;
   if (obra.progresso < 0.9999) return;
@@ -370,6 +360,9 @@ export function ocuparCasa(mundo, casa, pessoa) {
 function esvaziar(mundo, casa) {
   casa.estado = 'abandonada';
   casa.donos = [];
+  mundo.recursos.comida += casa.despensa;
+  mundo.recursos.madeira += casa.lenha;
+  casa.despensa = casa.lenha = 0;
   casa.diaVazia = mundo.diaTotal;
 }
 
@@ -419,10 +412,3 @@ export function casaComEspaco(mundo, exceto = null) {
     .filter((c) => c !== exceto)
     .toSorted((a, b) => (ocupantes.get(a.id) ?? 0) - (ocupantes.get(b.id) ?? 0) || a.id - b.id)[0] ?? null;
 }
-
-export function capacidadeDeComida(mundo) {
-  return 1800 + casasProntas(mundo).length * 700 + prontas(mundo, 'armazem').length * 9000 +
-    prontas(mundo, 'celeiro').length * 6000;
-}
-
-export const vilaCheia = (mundo) => lotacao(mundo) >= 1;

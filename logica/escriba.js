@@ -191,7 +191,7 @@ function contar(mundo, escriba, evento) {
     }
     const laco = vinculo(mundo, escriba, bebe);
     const quem = laco && !laco.startsWith('com') ? `${bebe.nome}, ${laco}, ` : `${bebe.nome}, `;
-    return `Nasceu ${quem}${g(bebe, 'filho', 'filha')} de ${mae.nome} e ${pai.nome} ${pai.familia}.${comentario()}`;
+    return `Nasceu ${quem}${g(bebe, 'filho', 'filha')} de ${mae.nome} e ${nomeCompleto(pai)}.${comentario()}`;
   }
   if (evento.tipo === 'morte' && p) {
     const anos = p.idade === 1 ? '1 ano' : `${p.idade} anos`;
