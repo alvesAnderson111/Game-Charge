@@ -88,13 +88,20 @@ export function criarPessoas(terreno, caminhos) {
     const sai = 6 + sorte(p.id, 1) * 1.6, volta = 17 + sorte(p.id, 2) * 2.5;
     return hora < sai || hora > volta || p.atividade === 'de_cama' || p.atividade === 'banho' && !perto(meio(p.trabalhoX ?? p.x), meio(p.trabalhoY ?? p.y), ['sauna']) ? 'casa' : 'dia';
   }
+  /** A simulacao recolhe a colheita em poucos dias; quem lavra termina de carregar os feixes que ainda estao a vista. */
+  function ajuda(p, eu) {
+    if (p.idade < 13 || p.atividade === 'de_cama' || p.atividade === 'recolher' && campos.get(p.campoId)?.feixes > 0) return null;
+    return p.profissao === 'lavrador' || !lista.some((o) => o.profissao === 'lavrador' && o.idade >= 13 && o.atividade !== 'de_cama') ? eu.roca?.sobra(meio(p.x), meio(p.y)) : null;
+  }
   /** Le da simulacao a tarefa de agora; o corpo so troca de tarefa em horas boas. */
-  function tarefa(v, p) {
+  function tarefa(v, p, eu) {
+    const q = ajuda(p, eu), b = q && (perto(q.x, q.y, ['celeiro', 'armazem'], 60) || casas.get(p.casaId));
+    if (b) { v.t = { atividade: 'recolher', x: q.x, y: q.y, carga: 'comida', ex: b.x + b.largura / 2, ey: b.y + b.altura / 2, campo: q.campo }; v.desde = 0; v.vez = 0; v.feito = 0; return; }
     v.t = { atividade: p.atividade, x: meio(p.trabalhoX ?? p.x), y: meio(p.trabalhoY ?? p.y), carga: p.entregaX != null && LEVAR[p.carga] ? p.carga : null, ex: meio(p.entregaX ?? 0), ey: meio(p.entregaY ?? 0), obra: p.obraId, campo: p.campoId };
     v.desde = 0; v.vez = 0; v.feito = 0;
   }
   // quem esta recolhendo so para quando nao resta feixe a vista
-  const trocou = (v, p, eu) => !(v.t?.atividade === 'recolher' && v.t.carga && eu.roca?.feixe(v.t.campo, 0)) && (!v.t || v.t.atividade !== p.atividade || Math.hypot(v.t.x - meio(p.trabalhoX ?? p.x), v.t.y - meio(p.trabalhoY ?? p.y)) > 1.5);
+  const trocou = (v, p, eu) => !(v.t?.atividade === 'recolher' && v.t.carga && eu.roca?.feixe(v.t.campo, 0)) && (!v.t || ajuda(p, eu) || v.t.atividade !== p.atividade || Math.hypot(v.t.x - meio(p.trabalhoX ?? p.x), v.t.y - meio(p.trabalhoY ?? p.y)) > 1.5);
 
   /** Onde ficar para fazer a tarefa e para onde olhar. */
   function posto(v, p, eu) {
@@ -112,8 +119,8 @@ export function criarPessoas(terreno, caminhos) {
       case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
       case 'visitar': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
       case 'recolher': {
-        const c = [...campos.values()].find((f) => f.id === t.campo) || [...campos.values()].find((f) => t.x >= f.x - 0.5 && t.x <= f.x + f.largura + 0.5 && t.y >= f.y - 0.5 && t.y <= f.y + f.altura + 0.5); v.feixe = c && eu.roca?.feixe(c.id, s);
-        if (v.feixe) return { x: v.feixe.x + (s - 0.5) * 0.3, y: v.feixe.y + 0.24, olha: v.feixe };
+        v.feixe = eu.roca?.feixe(t.campo, s); if (v.feixe) return { x: v.feixe.x + (s - 0.5) * 0.3, y: v.feixe.y + 0.24, olha: v.feixe };
+        const c = campos.get(t.campo) || [...campos.values()].find((f) => t.x >= f.x - 0.5 && t.x <= f.x + f.largura + 0.5 && t.y >= f.y - 0.5 && t.y <= f.y + f.altura + 0.5);
         if (c) return { x: c.x + 0.3 + s * (c.largura - 0.6), y: c.y + 0.3 + sorte(p.id, 12 + v.vez) * (c.altura - 0.6) }; break;
       }
       case 'lavrar': { const f = campos.get(t.campo); if (f) return { x: f.x + 0.3 + sorte(p.id, 31 + v.vez * 2) * (f.largura - 0.6), y: f.y + 0.3 + sorte(p.id, 32 + v.vez * 2) * (f.altura - 0.6) }; break; }
@@ -191,7 +198,7 @@ export function criarPessoas(terreno, caminhos) {
         let v = vidas.get(p.id); const s = sorte(p.id, 1), crianca = p.idade < 13;
         if (!v) {                                                       // primeira vez na tela: ja esta no lugar
           const casa = caminhos.livre(casaDe(p).x, casaDe(p).y); v = { x: casa?.x ?? 0, y: casa?.y ?? 0, giro: s * 2 - 0.4, tempo: 0, vez: 0, desde: 0 };
-          tarefa(v, p); const e = periodo(p, hora); v.etapa = e === 'dia' ? 'faz' : e;
+          tarefa(v, p, this); const e = periodo(p, hora); v.etapa = e === 'dia' ? 'faz' : e;
           const q = destino(v, p, this), l = caminhos.livre(q.x, q.y, casa ? caminhos.mancha(casa) : 0) || casa; if (!l) continue;
           v.x = l.x; v.y = l.y; v.vai = q; chegar(v); v.tempo = s * 8; vidas.set(p.id, v);
         }
@@ -200,7 +207,7 @@ export function criarPessoas(terreno, caminhos) {
         const ocupada = v.etapa === 'leva' || v.etapa === 'larga', e = periodo(p, hora);
         if (!ocupada && !v.espera) {
           if (e !== 'dia') { if (v.etapa !== e) { v.etapa = e; pedir(v, p); } }
-          else if (v.etapa !== 'faz' || (v.desde > 22 && trocou(v, p, this))) { tarefa(v, p); v.etapa = 'faz'; pedir(v, p); }
+          else if (v.etapa !== 'faz' || (v.desde > 22 && trocou(v, p, this))) { tarefa(v, p, this); v.etapa = 'faz'; pedir(v, p); }
         }
         if (v.refazer && !v.espera) { v.refazer = false; if (v.rota || caminhos.bloqueado(v.x, v.y)) pedir(v, p); }
 
@@ -226,7 +233,7 @@ export function criarPessoas(terreno, caminhos) {
           if (v.etapa === 'larga') {                                    // abaixa, poe na pilha e so entao solta
             const k = v.tempo / LARGAR; Object.assign(pose, agachar(Math.sin(Math.min(1, k) * Math.PI))); if (v.carga === 'agua') { pose.ad = levando.ad; pose.ae = levando.ae; }
             if (k >= 0.5 && !v.largou) { v.largou = true; this.estoque?.mexer(v.carga, v.x, v.y, 1); if (v.carga === 'madeira') this.aoBater?.('tora', lugar); v.carga = null; }
-            if (k >= 1) { v.etapa = 'faz'; v.vez++; if (e === 'dia' && trocou(v, p, this)) tarefa(v, p); if (e === 'dia') pedir(v, p); }
+            if (k >= 1) { v.etapa = 'faz'; v.vez++; if (e === 'dia' && trocou(v, p, this)) tarefa(v, p, this); if (e === 'dia') pedir(v, p); }
             v.gesto = 'larga';
           } else if (v.etapa === 'festa') { gesto = v.gesto = gestoDe('festejar', { vez: Math.floor(tempo / 12 + s * 9) }); Object.assign(pose, GESTOS[gesto](v.tempo, s)); }
           else {

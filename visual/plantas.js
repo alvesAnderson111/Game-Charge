@@ -77,36 +77,36 @@ export function criarPlantas(terreno) {
       if (s < 0.8) poe(malhas.capim, x, y, s, 0.65 + s * 0.55); else poe(malhas.flor, x, y, s, 0.9, PETALA[(s * 97 | 0) % 4]);
     }
   }
-  /** Depois da colheita: restolho no campo todo e os feixes que ainda nao foram levados. */
+  /** Depois da colheita: restolho no campo todo. Cada feixe fica no chao ate alguem o pegar. */
   function colhido(f) {
     fileiras(f, 0.27, (x, y, s) => poe(malhas.restolho, x, y, s, 0.85 + s * 0.3));
-    let monte = montes.get(f.id); if (!monte && !(f.feixes > 0)) return;
+    const monte = montes.get(f.id); if (!(f.feixes > 0) || monte && !monte.antigo) return;
     const l = [];
     for (let y = 0.45; y < f.altura - 0.15; y += 1.05) for (let x = 0.45; x < f.largura - 0.15; x += 1.05) l.push({ campo: f.id, i: l.length, x: f.x + x, y: f.y + y, s: sorte(l.length + 3, f.id * 7) });
-    if (!monte) { monte = { ficam: new Set(l.toSorted((a, b) => a.s - b.s).slice(0, Math.ceil(l.length * Math.min(1, f.feixes / (f.colheita || f.feixes)))).map((q) => q.i)), fim: 0 }; montes.set(f.id, monte); }
-    if (!(f.feixes > 0) && !monte.fim) monte.fim = performance.now() + 150000;
-    const ficam = l.filter((q) => monte.ficam.has(q.i));
-    for (const q of ficam) poe(malhas.colhido, q.x, q.y, q.s, 0.9 + q.s * 0.25);
-    noChao.set(f.id, ficam);
+    const novos = l.toSorted((a, b) => a.s - b.s).slice(0, Math.ceil(l.length * Math.min(1, f.feixes / (f.colheita || f.feixes))));
+    montes.set(f.id, { antigo: false, feixes: novos });
   }
   let marca = '', ultimo = null;
-  const montes = new Map(), noChao = new Map();                  // por campo: feixes que alguem ja pegou, e os que restam a vista
+  const montes = new Map();                                     // por campo: os feixes que ninguem pegou ainda
   return {
     grupo,
     /** Um feixe que ainda esta no campo, ou null. */
-    feixe(campo, semente) { const l = noChao.get(campo); return l?.length ? l[Math.floor(semente * l.length) % l.length] : null; },
+    feixe(campo, semente) { const l = montes.get(campo)?.feixes; return l?.length ? l[Math.floor(semente * l.length) % l.length] : null; },
+    /** O feixe mais perto que a simulacao ja deu por recolhido, mas que ainda esta no chao. */
+    sobra(x, y) {
+      let m = null, d = 1e9;
+      for (const [id, k] of montes) if (k.feixes.length && !(ultimo?.campos.find((f) => f.id === id)?.feixes > 0)) { const q = k.feixes[0], e = Math.hypot(q.x - x, q.y - y); if (e < d) { d = e; m = q; } }
+      return m;
+    },
     /** Alguem pegou o feixe. */
-    levar(f) { if (!f) return; montes.get(f.campo)?.ficam.delete(f.i); marca = ''; if (ultimo) this.atualizar(ultimo); },
+    levar(f) { if (!f) return; const m = montes.get(f.campo); if (m) m.feixes = m.feixes.filter((q) => q !== f); marca = ''; if (ultimo) this.atualizar(ultimo); },
     atualizar(mundo) {
-      ultimo = mundo; const t = performance.now();
-      // a simulacao recolhe em poucos segundos; a vista, o feixe so sai no colo de alguem, ou depois de um bom tempo
-      for (const [id, m] of montes) if (m.fim && t > m.fim) { montes.delete(id); marca = ''; }
+      ultimo = mundo;
       const nova = mundo.campos.map((f) => `${f.id},${f.x},${f.y},${f.estagio},${Math.round((f.crescimento ?? 0) * 12)},${Math.ceil(30 * (f.feixes || 0) / (f.colheita || 1))}`).join(';');
       if (nova === marca) return; marca = nova;
       for (const m of Object.values(malhas)) m.count = 0;
-      noChao.clear();
       for (const f of mundo.campos) {
-        const fase = FASE[f.estagio]; if (fase !== 'colhido') montes.delete(f.id);
+        const fase = FASE[f.estagio]; if (fase !== 'colhido' && montes.has(f.id)) montes.get(f.id).antigo = true;
         beirada(f);
         if (!fase) { if (f.estagio === 'preparo') leiras(f, '#e6d8cc'); else descanso(f); continue; }
         if (fase === 'colhido') { colhido(f); continue; }
@@ -115,6 +115,7 @@ export function criarPlantas(terreno) {
         const cresce = f.crescimento == null ? 1 : 0.8 + ((f.crescimento * 3) % 1) * 0.35, sobe = fase === 'maduro' ? 0 : 0.065;
         fileiras(f, fase === 'maduro' ? 0.2 : 0.27, (x, y, s) => { const t = sorte(s * 1e6 | 0, 3) - 0.5; poe(malhas[fase], x + t * 0.07, y + (s - 0.5) * 0.07, s, cresce * (0.85 + s * 0.3), null, sobe); });
       }
+      for (const m of montes.values()) for (const q of m.feixes) poe(malhas.colhido, q.x, q.y, q.s, 0.9 + q.s * 0.25);
       for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     },
   };
