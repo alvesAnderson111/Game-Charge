@@ -1,0 +1,67 @@
+// Tudo o que define o "temperamento" do mundo fica aqui.
+// criarMundo({ configuracao }) aceita só as partes que você quer mudar.
+
+export const DIAS_POR_ANO = 360;
+export const ESTACOES = ['primavera', 'verao', 'outono', 'inverno'];
+
+export const CONFIGURACAO_PADRAO = {
+  tempo: {
+    minutosPorAno: 48, // minutos reais: um dia da cidade dura 8 segundos
+  },
+  populacao: {
+    casaisIniciais: 2,
+    alvo: 180, // o mundo é pequeno: perto disso nascem menos e alguns partem
+    fertilidade: 1, // multiplicador
+    mortalidade: 1, // multiplicador
+    anosProtegidos: 15, // nestes primeiros anos os fundadores quase não morrem
+    idadeCasamento: 15,
+    diferencaMaxima: 13, // anos entre os dois
+    diferencaMaximaJovem: 3, // quando um deles tem menos de 18
+    primeiroFilho: 18,
+    ultimoFilho: 38,
+    filhoTardio: 42, // entre 38 e 42 é raro
+    chanceTardia: 0.03, // por ano
+    // Coeficiente de parentesco a partir do qual o casamento é recusado.
+    // 1/16 = primos de primeiro grau. Primos de segundo grau (1/64) podem casar.
+    parentescoProibido: 1 / 16,
+  },
+  chegadas: {
+    ativas: true,
+    intervaloMedioAnos: 12, // famílias novas
+    forasteiros: true, // solteiros que vêm quando alguém não acha par na vila
+  },
+  comida: {
+    producaoPorCampo: 1400, // rações por colheita, com fertilidade 100 e tempo normal
+    camposPorLavrador: 2,
+    margemDePlantio: 1, // quanto planta além do que precisa num ano normal
+    racoesPorPescador: 4, // por dia
+    racoesPorColetor: 1.4, // por dia
+    estragoPorDia: 0.0008,
+  },
+  madeira: {
+    porPonto: 0.2, // m³ em cada ponto (0-100) de mata numa célula
+    cortePorLenhador: 0.35, // m³ por dia
+    lenhaInverno: 0.1, // m³ por casa por dia
+    lenhaResto: 0.02,
+    rebrotaPorAno: 3, // pontos por célula
+  },
+  cronica: {
+    anosPorVolume: 25, // o escriba fecha um livro e abre outro
+  },
+  desastres: {
+    ativos: true,
+    epidemiaPorAno: 0.02,
+    invernoRigorosoPorAno: 0.12,
+    incendioPorCasaAno: 0.0015,
+  },
+};
+
+export function combinar(padrao, extra = {}) {
+  const resultado = { ...padrao };
+  for (const [chave, valor] of Object.entries(extra)) {
+    if (!(chave in padrao)) throw new Error(`Configuração desconhecida: ${chave}`);
+    const ehGrupo = padrao[chave] !== null && typeof padrao[chave] === 'object';
+    resultado[chave] = ehGrupo ? combinar(padrao[chave], valor) : valor;
+  }
+  return resultado;
+}
