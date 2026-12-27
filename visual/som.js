@@ -2,21 +2,20 @@
 // ha onde a camera olha; os outros tocam no instante em que a coisa acontece.
 // Usa os arquivos de som/lista.json; o que faltar la toca uma versao simples,
 // feita aqui com ruido e osciladores.
-import { criarMusica } from './musica.js';
-
-const MUSICA = 0.15;   // bem baixinha, atras dos sons do vale
+// ganho com o volume no maximo; o ouvido pede curva quadrada, e a musica no meio fica bem baixinha
+const MAXIMO = { efeitos: 1.4, musica: 0.36 };
 const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3 };
 const EVENTO = { trovao: 0.8, martelo: 0.5, machado: 0.5, arvore: 0.7, ovelha: 0.35, vaca: 0.4 };
 const grampo = (v) => Math.min(1, Math.max(0, v));
 
-/** ouvir() devolve quanto cada som continuo deve soar agora, de 0 a 1. */
-export function criarSom(ouvir) {
-  let ctx = null, mestre, mesa, cancao, comMusica = false, ruido, volume = 0.7, ligado = false, lista = {}, relogio = 0;
+/** ouvir() devolve quanto cada som continuo deve soar agora, de 0 a 1; estacao() diz em que epoca do ano a vila esta. */
+export function criarSom(ouvir, estacao) {
+  let ctx = null, mestre, mesa, comMusica = false, ruido, ligado = false, lista = {}, relogio = 0;
   const canais = {}, gravados = {};
 
   function preparar() {
     ctx = new AudioContext(); mestre = ctx.createGain(); mestre.gain.value = 0; mestre.connect(ctx.destination);
-    mesa = ctx.createGain(); mesa.gain.value = 0; mesa.connect(ctx.destination); cancao = criarMusica(ctx, filtro('lowpass', 3200, 0.3, mesa));
+    mesa = ctx.createGain(); mesa.gain.value = 0; mesa.connect(ctx.destination);
     ruido = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
     const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const f = ctx.sampleRate / 4; for (let i = 0; i < f; i++) d[i] = d[i] * Math.sqrt(i / f) + d[d.length - f + i] * Math.sqrt(1 - i / f);   // emenda sem estalo
@@ -96,8 +95,9 @@ export function criarSom(ouvir) {
 
   async function carregar() {
     try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
-    for (const n in lista) for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
-      .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (n === 'musica' && comMusica) { cancao.parar(); tocarGravacao(); } if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
+    if (comMusica) seguirMusica();
+    for (const n in lista) if (n !== 'musica') for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
+      .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
   }
   function passo() {
     if (ctx.state !== 'running') return;
@@ -118,25 +118,35 @@ export function criarSom(ouvir) {
     if (sim) ctx.resume(); else setTimeout(() => { if (!ligado && !comMusica) ctx.suspend(); }, 700);
     return true;
   }
-  let gravacao = null;
-  function tocarGravacao() {
-    if (!gravados.musica || gravacao) return !!gravacao;
-    gravacao = ctx.createBufferSource(); gravacao.buffer = gravados.musica[0]; gravacao.loop = true; gravacao.connect(mesa); gravacao.start(); return true;
+  // a cancao vem do servidor aos poucos, sem ocupar memoria com ela inteira
+  let faixa = null, maestro = 0;
+  function seguirMusica() {
+    const arquivo = lista.musica?.[estacao()]; if (!arquivo || !comMusica) return;
+    if (faixa?.arquivo !== arquivo) {                       // virou a estacao: uma some enquanto a outra entra
+      if (faixa) { const velha = faixa; velha.g.gain.setTargetAtTime(0, agora(), 1.5); setTimeout(() => { velha.som.pause(); velha.g.disconnect(); }, 8000); }
+      const som = new Audio(`./som/${arquivo}`), g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, agora(), faixa ? 2.5 : 0.3);
+      ctx.createMediaElementSource(som).connect(g).connect(mesa); faixa = { arquivo, som, g, volta: 0 };
+    }
+    const { som } = faixa;
+    if (som.ended && !faixa.volta) faixa.volta = agora() + 25;   // descansa antes de recomecar
+    if (som.paused && (!faixa.volta || agora() > faixa.volta)) { faixa.volta = 0; som.play().catch(() => {}); }
   }
   return {
-    get ligado() { return ligado; },
-    /** So funciona a partir de um toque da pessoa: o navegador nao deixa o som comecar sozinho. */
-    ligar(sim) {
-      ligado = sim; if (!acordar(sim)) return;
-      clearInterval(relogio); if (sim) relogio = setInterval(passo, 250);
-      mestre.gain.setTargetAtTime(sim ? volume : 0, agora(), 0.2);
+    /** qual: 'efeitos' ou 'musica'; v de 0 (mudo) a 1. So toca depois de um toque da pessoa, regra dos navegadores. */
+    volume(qual, v) {
+      const sim = v > 0, ganho = MAXIMO[qual] * v * v;
+      if (qual === 'efeitos') {
+        ligado = sim; if (!acordar(sim)) return;
+        clearInterval(relogio); if (sim) relogio = setInterval(passo, 250);
+        mestre.gain.setTargetAtTime(ganho, agora(), 0.1);
+      } else {
+        comMusica = sim; if (!acordar(sim)) return;
+        clearInterval(maestro); if (sim) { seguirMusica(); maestro = setInterval(seguirMusica, 1000); } else setTimeout(() => { if (!comMusica) faixa?.som.pause(); }, 700);
+        mesa.gain.setTargetAtTime(ganho, agora(), 0.1);
+      }
     },
-    get musica() { return comMusica; },
-    ligarMusica(sim) {
-      comMusica = sim; if (!acordar(sim)) return;
-      if (!sim) { cancao.parar(); gravacao?.stop(); gravacao = null; } else if (!tocarGravacao()) cancao.tocar();
-      mesa.gain.cancelScheduledValues(agora()); mesa.gain.setTargetAtTime(sim ? MUSICA : 0, agora(), sim ? 1.2 : 0.15);
-    },
+    get faixa() { return faixa && { arquivo: faixa.arquivo, tocando: !faixa.som.paused, em: faixa.som.currentTime }; },
+    get ganhos() { return ctx && [mestre.gain.value, mesa.gain.value]; },
     evento, passada, canais, gravados,
   };
 }

@@ -30,5 +30,11 @@
     "passo-grama2.mp3",
     "passo-grama3.mp3",
     "passo-grama4.mp3"
-  ]
+  ],
+  "musica": {
+    "primavera": "musica-primavera-verao.mp3",
+    "verao": "musica-primavera-verao.mp3",
+    "outono": "musica-outono-inverno.mp3",
+    "inverno": "musica-outono-inverno.mp3"
+  }
 }
