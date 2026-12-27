@@ -244,8 +244,8 @@ export function pensarODia(mundo) {
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar']);
-const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar', 'recolher']);
+const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar', 'recolher']);
 
 export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
 

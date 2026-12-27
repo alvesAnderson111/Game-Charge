@@ -48,7 +48,7 @@ test('cada obra passa pelas três fases, na ordem, em pelo menos 60 dias', () =>
 });
 
 test('a plantação cresce em três fases e é colhida no fim do verão', () => {
-  const mundo = avancarAnos(novo(2), 30);
+  const mundo = avancarAnos(novo(2), 60);
   const fases = new Map(mundo.campos.map((c) => [c.id, [c.fase]]));
   const colheitas = [];
   for (let dia = 0; dia < 359; dia++) {
@@ -79,7 +79,7 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   const texto = readFileSync(new URL('mundo-versao-1.json', import.meta.url), 'utf8');
   const antes = JSON.parse(texto);
   const mundo = carregar(texto, terreno);
-  assert.equal(mundo.versao, 6);
+  assert.equal(mundo.versao, 7);
   assert.equal(mundo.diaTotal, antes.diaTotal);
   assert.equal(mundo.inicioReal, antes.inicioReal);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), antes.pessoas.map((p) => p.id));

@@ -2,7 +2,7 @@
 import { chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { TERRA_NUA, abrirCampo } from './construcao.js';
-import { bonusOficina, cultivados } from './lavoura.js';
+import { bonusOficina, cultivados, recolherSobras } from './lavoura.js';
 import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes } from './passagem.js';
 import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
 import { procurarCaca } from './fauna.js';
@@ -36,6 +36,7 @@ export function abandonarIlhados(mundo) {
 
 /** Primeiro dia da primavera: quantos campos plantar este ano. */
 export function planejarCampos(mundo) {
+  recolherSobras(mundo);
   abandonarIlhados(mundo);
   const { comida } = mundo.configuracao;
   const adultos = mundo.pessoas.filter((p) => adultoAtivo(mundo, p)).length;
@@ -250,6 +251,7 @@ export function cuidarDaMadeira(mundo) {
       p.rotina.x = (p.alvoCorte % largura) + 0.5;
       p.rotina.y = Math.floor(p.alvoCorte / largura) + 0.5;
     }
+    if (p.atividade !== 'cortar_lenha') continue;
     const volume = madeira.cortePorLenhador * bonusOficina(mundo) * produtividade(p);
     if (!volume) continue;
     guardarLenha(mundo, buscarConstrucao(mundo, p.casaId), volume);

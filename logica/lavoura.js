@@ -14,6 +14,7 @@ const ULTIMO_DIA_SEMEAR = 105;
 const DIA_GEADA = 260;
 const TRABALHO_SEMEAR = 6; // dias de trabalho por campo
 const TRABALHO_COLHER = 6;
+const FEIXES_POR_DIA = 220; // rações que uma pessoa leva do campo por dia
 const DIAS_PARA_CRESCER = 145;
 const CALOR = { primavera: 0.8, verao: 1.1, outono: 0.6, inverno: 0 };
 const RENDIMENTO_MEDIO = 0.75;
@@ -23,7 +24,7 @@ export const cultivados = (mundo) => mundo.campos.filter((c) => c.estagio !== 'p
 
 const URGENCIA = { maduro: 3, preparo: 2, broto: 1, verde: 1 };
 const urgencia = (mundo, campo) =>
-  (campo.estagio === 'preparo' && mundo.dia > ULTIMO_DIA_SEMEAR ? 0 : URGENCIA[campo.estagio] ?? 0);
+  (campo.feixes > 0 ? 2.5 : campo.estagio === 'preparo' && mundo.dia > ULTIMO_DIA_SEMEAR ? 0 : URGENCIA[campo.estagio] ?? 0);
 
 /** De manhã, cada lavrador sabe para qual campo vai: o mais urgente com menos gente. */
 export function escalarLavradores(mundo) {
@@ -54,7 +55,7 @@ export function escalarLavradores(mundo) {
     if (p.isolado || !p.rotina) continue;
     const campo = porId.get(p.campoId);
     p.rotina = campo
-      ? { atividade: 'lavrar', x: campo.x + campo.largura / 2, y: campo.y + campo.altura / 2 }
+      ? { atividade: campo.feixes > 0 ? 'recolher' : 'lavrar', x: campo.x + campo.largura / 2, y: campo.y + campo.altura / 2 }
       : { ...p.descanso, atividade: 'cuidar_animais' };
   }
 }
@@ -73,10 +74,14 @@ export function cuidarDosCampos(mundo) {
   }
   const porId = new Map(mundo.campos.map((c) => [c.id, c]));
   for (const p of mundo.pessoas) {
-    if (p.profissao !== 'lavrador' || p.atividade !== 'lavrar') continue;
+    if (p.profissao !== 'lavrador' || !['lavrar', 'recolher'].includes(p.atividade)) continue;
     const campo = porId.get(p.campoId);
     if (!campo) continue;
     const feito = produtividade(p);
+    if (p.atividade === 'recolher') {
+      guardarFeixes(mundo, campo, feito * FEIXES_POR_DIA);
+      continue;
+    }
     p.lavoura += feito;
     if (campo.estagio === 'broto' || campo.estagio === 'verde') campo.cuidado += feito;
     else campo.trabalho += feito;
@@ -124,13 +129,24 @@ function colher(mundo, campo, parte = 1) {
   const colhido = mundo.configuracao.comida.producaoPorCampo * (campo.fertilidade / 100) * parte *
     Math.min(1.15, cuidadoRelativo(mundo, campo)) * mundo.clima * bonusOficina(mundo) *
     campo.saude * (campo.semente ? 1.1 : 1);
-  Object.assign(campo, TERRA_NUA, { estagio: 'colhido' });
+  // Os feixes ficam no chão até alguém levar.
+  Object.assign(campo, TERRA_NUA, { estagio: 'colhido', colheita: colhido, feixes: colhido });
   mundo.colheitaDoAno += colhido;
-  // Cada um leva para casa conforme o que trabalhou na terra.
+}
+
+/** Sai do campo e vai para as casas: cada um recebe conforme o que trabalhou na terra. */
+function guardarFeixes(mundo, campo, quanto) {
+  const leva = campo.feixes - quanto < 1 ? campo.feixes : quanto;
+  campo.feixes -= leva;
   const total = mundo.pessoas.reduce((soma, p) => soma + p.lavoura, 0);
   if (total > 0) {
-    repartirColheita(mundo, new Map(mundo.pessoas.map((p) => [p, (colhido * p.lavoura) / total])));
-  }
+    repartirColheita(mundo, new Map(mundo.pessoas.map((p) => [p, (leva * p.lavoura) / total])));
+  } else mundo.recursos.comida += leva;
+}
+
+/** Antes de mexer na terra de novo, o que ainda estiver nos campos é guardado. */
+export function recolherSobras(mundo) {
+  for (const campo of mundo.campos) if (campo.feixes > 0) guardarFeixes(mundo, campo, campo.feixes);
 }
 
 function perderParaGeada(mundo) {
