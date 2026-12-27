@@ -61,7 +61,7 @@ export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = fal
           vec3 q = vFolha*vec3(${ramos === 2 ? '15.,17.,15.' : '13.,17.,13.'}); vec3 i = floor(q + .35*sin(q.yzx*2.3));
           float a = aleat(i.xz + i.y*17.31), cima = normalize(vCima).y;
           diffuseColor.rgb *= a < .3 - cima*.12 ? .7 : a > .76 - cima*.18 ? 1.28 : 1.;
-          segura = a < .42 ? .12 : 1.;
+          segura = a < .33 ? .2 : 1.;
           ${ramos === 2 ? 'if (abs(normalize(vNormal).z) < .1 + .5*aleat(i.zx*1.7 + i.y*5.13)) discard;' : ''}
         }` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.02,1.08,1.16), ${neve.toFixed(2)}*segura*neveEm(vMundo, normalize(vCima).y));

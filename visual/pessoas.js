@@ -93,7 +93,8 @@ export function criarPessoas(terreno, caminhos) {
     v.t = { atividade: p.atividade, x: meio(p.trabalhoX ?? p.x), y: meio(p.trabalhoY ?? p.y), carga: p.entregaX != null && LEVAR[p.carga] ? p.carga : null, ex: meio(p.entregaX ?? 0), ey: meio(p.entregaY ?? 0), obra: p.obraId, campo: p.campoId };
     v.desde = 0; v.vez = 0; v.feito = 0;
   }
-  const trocou = (v, p) => !v.t || v.t.atividade !== p.atividade || Math.hypot(v.t.x - meio(p.trabalhoX ?? p.x), v.t.y - meio(p.trabalhoY ?? p.y)) > 1.5;
+  // quem esta recolhendo so para quando nao resta feixe a vista
+  const trocou = (v, p, eu) => !(v.t?.atividade === 'recolher' && v.t.carga && eu.roca?.feixe(v.t.campo, 0)) && (!v.t || v.t.atividade !== p.atividade || Math.hypot(v.t.x - meio(p.trabalhoX ?? p.x), v.t.y - meio(p.trabalhoY ?? p.y)) > 1.5);
 
   /** Onde ficar para fazer a tarefa e para onde olhar. */
   function posto(v, p, eu) {
@@ -111,7 +112,7 @@ export function criarPessoas(terreno, caminhos) {
       case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
       case 'visitar': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
       case 'recolher': {
-        const c = [...campos.values()].find((f) => f.id === t.campo && f.feixes > 0) || [...campos.values()].find((f) => t.x >= f.x - 0.5 && t.x <= f.x + f.largura + 0.5 && t.y >= f.y - 0.5 && t.y <= f.y + f.altura + 0.5); v.feixe = c && eu.roca?.feixe(c.id, s);
+        const c = [...campos.values()].find((f) => f.id === t.campo) || [...campos.values()].find((f) => t.x >= f.x - 0.5 && t.x <= f.x + f.largura + 0.5 && t.y >= f.y - 0.5 && t.y <= f.y + f.altura + 0.5); v.feixe = c && eu.roca?.feixe(c.id, s);
         if (v.feixe) return { x: v.feixe.x + (s - 0.5) * 0.3, y: v.feixe.y + 0.24, olha: v.feixe };
         if (c) return { x: c.x + 0.3 + s * (c.largura - 0.6), y: c.y + 0.3 + sorte(p.id, 12 + v.vez) * (c.altura - 0.6) }; break;
       }
@@ -199,7 +200,7 @@ export function criarPessoas(terreno, caminhos) {
         const ocupada = v.etapa === 'leva' || v.etapa === 'larga', e = periodo(p, hora);
         if (!ocupada && !v.espera) {
           if (e !== 'dia') { if (v.etapa !== e) { v.etapa = e; pedir(v, p); } }
-          else if (v.etapa !== 'faz' || (v.desde > 22 && trocou(v, p))) { tarefa(v, p); v.etapa = 'faz'; pedir(v, p); }
+          else if (v.etapa !== 'faz' || (v.desde > 22 && trocou(v, p, this))) { tarefa(v, p); v.etapa = 'faz'; pedir(v, p); }
         }
         if (v.refazer && !v.espera) { v.refazer = false; if (v.rota || caminhos.bloqueado(v.x, v.y)) pedir(v, p); }
 
@@ -225,7 +226,7 @@ export function criarPessoas(terreno, caminhos) {
           if (v.etapa === 'larga') {                                    // abaixa, poe na pilha e so entao solta
             const k = v.tempo / LARGAR; Object.assign(pose, agachar(Math.sin(Math.min(1, k) * Math.PI))); if (v.carga === 'agua') { pose.ad = levando.ad; pose.ae = levando.ae; }
             if (k >= 0.5 && !v.largou) { v.largou = true; this.estoque?.mexer(v.carga, v.x, v.y, 1); if (v.carga === 'madeira') this.aoBater?.('tora', lugar); v.carga = null; }
-            if (k >= 1) { v.etapa = 'faz'; v.vez++; if (e === 'dia' && trocou(v, p)) tarefa(v, p); if (e === 'dia') pedir(v, p); }
+            if (k >= 1) { v.etapa = 'faz'; v.vez++; if (e === 'dia' && trocou(v, p, this)) tarefa(v, p); if (e === 'dia') pedir(v, p); }
             v.gesto = 'larga';
           } else if (v.etapa === 'festa') { gesto = v.gesto = gestoDe('festejar', { vez: Math.floor(tempo / 12 + s * 9) }); Object.assign(pose, GESTOS[gesto](v.tempo, s)); }
           else {
