@@ -254,5 +254,11 @@ export function criarTerreno(t, fino) {
     texUso.needsUpdate = true;
   }
 
-  return { grupo, chao, altura, agua, pintarUso, N };
+  /** Agua como ela aparece na tela (mesma mascara e mesmo limite do desenho). */
+  function molhado(x, y) {
+    const i = Math.min(Q - 1, Math.max(0, (x * PX) | 0)), k = Math.min(Q - 1, Math.max(0, (y * PX) | 0)) * Q + i;
+    return { agua: dados[k * 4] > 105, riacho: dados[k * 4 + 2] > 80 };
+  }
+
+  return { grupo, chao, altura, molhado, madeira: t.madeira, pintarUso, N };
 }
