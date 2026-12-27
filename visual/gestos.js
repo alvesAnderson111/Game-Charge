@@ -1,0 +1,98 @@
+// O que o corpo faz em cada atividade. Cada gesto recebe o tempo e devolve a pose:
+//   d, e    braco direito e esquerdo para a frente, em radianos (0 caido, 1.6 na horizontal)
+//   ad, ae  braco aberto para o lado
+//   cx      tronco inclinado para a frente
+//   perna   sentado (1.4), de joelhos (-1.3) ou de pe (0)
+//   y, gira subida do corpo e giro extra
+//   md, me  o que cada mao segura;  f  o que as duas seguram na frente;  chao  objeto parado a frente
+//   bate    nome do barulho, no quadro em que a ferramenta acerta (com `u`, a fase do golpe)
+const passo = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const fase = (t, dura) => (t / dura) % 1;
+/** Ergue devagar, desce de uma vez e descansa. */
+const golpe = (u) => passo(0, 0.55, u) - passo(0.62, 0.72, u);
+const onda = (t, v, a = 0) => Math.sin(t * v + a);
+
+const bater = (md, som, dura, alto, baixo, cx, outra) => (t) => {
+  const u = fase(t, dura), g = golpe(u);
+  return { d: baixo + (alto - baixo) * g, e: outra ? baixo + (alto - baixo) * g : 0.5, ae: outra ? -0.35 : 0, ad: outra ? -0.15 : 0, cx: cx * (1 - g), md, u, bate: som };
+};
+const sentado = (r) => ({ perna: 1.4, y: -0.005, ...r });
+
+export const GESTOS = {
+  arar: bater('enxada', 'terra', 1.7, 2.5, 0.75, 0.35, true),
+  capinar: (t) => ({ cx: 0.95 + onda(t, 2.4) * 0.08, d: 1 + onda(t, 2.4) * 0.35, e: 1 - onda(t, 2.4) * 0.35 }),
+  semear: (t) => { const u = fase(t, 1.5); return { me: 'cesto', e: 1, d: 0.5 + passo(0.2, 0.5, u) * 1.1 - passo(0.7, 1, u) * 1.1, ad: passo(0.3, 0.55, u) * 1.1 - passo(0.75, 1, u) * 1.1 }; },
+  ceifar: (t) => { const u = fase(t, 1.4), v = Math.sin(u * 6.283); return { cx: 0.7, md: 'foice', d: 1, ad: 0.5 + v * 0.7, e: 0.9, ae: -0.2, gira: v * 0.35, u, bate: 'mato' }; },
+  derrubar: (t) => { const u = fase(t, 1.5), g = golpe(u); return { md: 'machado', d: 1.2 + g * 0.9, e: 1.1 + g * 0.8, ae: -0.4, gira: -g * 0.75 + 0.15, cx: 0.18 * (1 - g), u, bate: 'machado' }; },
+  rachar: bater('machado', 'machado', 1.5, 2.9, 0.8, 0.4, true),
+  serrar: (t) => { const v = onda(t, 5); return { chao: 'cavalete', cx: 0.35, md: 'serra', d: 0.85 + v * 0.3, e: 0.7 }; },
+  pregar: bater('martelo', 'martelo', 1.1, 2.3, 1.45, 0.05),
+  pregarNoChao: (t) => ({ ...bater('martelo', 'martelo', 1.1, 2, 0.8, 0.1)(t), perna: -1.3, y: -0.075, cx: 0.35 }),
+  forjar: (t) => ({ ...bater('martelo', 'martelo', 1.25, 2.3, 1.05, 0.12)(t), chao: 'bigorna', me: 'ferro', e: 1.05 }),
+  pescar: (t) => { const u = fase(t, 9), lanca = passo(0, 0.04, u) - passo(0.06, 0.09, u), puxa = passo(0.86, 0.9, u) - passo(0.97, 1, u); return { md: 'vara', d: 1.05 + lanca * 1.3 + puxa * 0.8 + onda(t, 1.3) * 0.03, e: 0.9 + puxa * 0.6, ae: -0.3, cx: -puxa * 0.15 }; },
+  alimentar: (t) => { const u = fase(t, 1.8), g = passo(0.1, 0.4, u) - passo(0.55, 0.8, u); return { me: 'balde', e: 0.55, d: 0.5 + g * 0.9, ad: 0.1, cx: 0.15 + g * 0.2 }; },
+  escovar: (t) => ({ md: 'escova', d: 1.25 + onda(t, 4) * 0.12, ad: onda(t, 4) * 0.45, e: 1.2, cx: 0.2 }),
+  ordenhar: (t) => sentado({ banco: true, chao: 'balde', cx: 0.3, d: 1 + onda(t, 6) * 0.22, e: 1 - onda(t, 6) * 0.22 }),
+  pastorear: (t) => { const u = fase(t, 11), g = passo(0.8, 0.84, u) - passo(0.93, 0.97, u); return { md: 'cajado', d: 0.75, e: g * 2.6, ae: g * 0.3 }; },
+  colher: (t) => { const u = fase(t, 2.4), g = passo(0.05, 0.3, u) - passo(0.55, 0.8, u); return { me: 'cesto', e: 0.95, cx: g * 0.95, d: 0.3 + g * 0.9 + (passo(0.75, 0.85, u) - passo(0.92, 1, u)) * 0.8, ad: -passo(0.75, 0.85, u) * 0.5 }; },
+  cacar: (t) => { const u = fase(t, 6), g = passo(0.3, 0.6, u) - passo(0.82, 0.84, u); return { me: 'arco', e: 0.5 + g * 1.05, d: 0.4 + g * 1.05, ad: g * 0.35, cx: 0.22 - g * 0.15, perna: 0, y: -0.02 }; },
+  escrever: (t) => sentado({ banco: true, chao: 'mesa', cx: 0.22, md: 'pena', d: 1.12 + onda(t, 9) * 0.05, ad: onda(t, 1.1) * 0.22, e: 1.05 }),
+  rezar: (t) => { const g = Math.max(0, onda(t, 0.7)) ** 2; return { perna: -1.3, y: -0.075, d: 1.45, e: 1.45, ad: -0.42, ae: -0.42, cx: 0.12 + g * 0.55 }; },
+  conversar: (t, s) => { const u = fase(t + s * 9, 5), fala = u < 0.5 ? 1 : 0; return { d: fala * (0.9 + onda(t, 5) * 0.35), ad: fala * 0.3, e: fala * (0.6 + onda(t, 4, 2) * 0.3), cx: fala ? 0 : onda(t, 3) * 0.07 }; },
+  descansar: (t) => sentado({ banco: true, d: 0.55, e: 0.55, cx: 0.05 + onda(t, 0.8) * 0.03 }),
+  aprender: (t) => sentado({ y: -0.075, d: 1, e: 1, me: 'livro', cx: 0.2 + onda(t, 0.9) * 0.05 }),
+  ouvir: (t, s) => sentado({ y: -0.075, d: 0.6, e: 0.6, cx: 0.05 + onda(t, 1.2, s * 6) * 0.06 }),
+  dancar: (t, s) => ({ d: 2.4 + onda(t, 6, s) * 0.4, e: 2.4 - onda(t, 6, s) * 0.4, ad: 0.4, ae: 0.4, y: Math.abs(onda(t, 6, s * 6)) * 0.06, gira: onda(t, 1.5, s * 6) * 0.9 }),
+  brindar: (t, s) => { const u = fase(t + s * 7, 4), g = passo(0.2, 0.35, u) - passo(0.6, 0.75, u); return { md: 'caneca', d: 1 + g * 1.2, e: 0.2, cx: -g * 0.12 }; },
+  varrer: (t) => ({ md: 'vassoura', d: 0.95, e: 0.8, ae: -0.3, ad: onda(t, 3) * 0.3, gira: onda(t, 3) * 0.25, cx: 0.18 }),
+  negociar: (t, s) => ({ ...GESTOS.conversar(t, s), me: 'cesto', e: 0.95 }),
+  puxarAgua: (t) => { const v = t * 4.5; return { d: 1.5 + Math.sin(v) * 0.55, e: 1.5 - Math.sin(v) * 0.55, cx: 0.15 }; },
+  encher: (t) => { const u = fase(t, 3), g = passo(0.1, 0.4, u) - passo(0.6, 0.9, u); return { md: 'balde', d: 0.6 + g * 0.4, cx: g * 0.95, e: 0.2 }; },
+  parado: (t, s) => ({ d: onda(t, 1.1, s * 6) * 0.05, e: -onda(t, 1.1, s * 6) * 0.05 }),
+};
+/** Abaixar para pegar ou largar: `k` de 0 (de pe) a 1 (no chao). */
+export const agachar = (k) => ({ cx: k * 1.05, d: 0.9 + k * 0.4, e: 0.9 + k * 0.4, y: -k * 0.02 });
+
+/** Como cada carga e levada. */
+export const LEVAR = {
+  madeira: { d: 2.75, ad: 0.12, e: 0.2, malha: 'cMadeira' },
+  comida: { d: 1.05, e: 1.05, malha: 'cComida' },
+  ferro: { d: 1.05, e: 1.05, malha: 'cFerro' },
+  agua: { d: 0.25, e: 0.25, ad: 1.1, ae: 1.1, malha: 'cAgua' },
+};
+
+// ferramenta que se leva na mao ao ir para o trabalho
+export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde' };
+
+/** Segundos de trabalho antes de levar o que se fez ao deposito. */
+export const DURA = { carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
+
+/** Qual gesto combina com a atividade; `x` traz o que ha em volta de quem trabalha. */
+export function gestoDe(atividade, x) {
+  switch (atividade) {
+    case 'lavrar': return x.campo === 'maduro' ? 'ceifar' : x.campo === 'preparo' ? (x.vez % 2 ? 'semear' : 'arar') : x.campo === 'broto' || x.campo === 'verde' ? 'capinar' : 'arar';
+    case 'cortar_lenha': return x.caida ? 'rachar' : 'derrubar';
+    case 'construir': return x.faseDaObra === 1 ? (x.vez % 2 ? 'serrar' : 'pregarNoChao') : x.vez % 3 === 2 ? 'serrar' : 'pregar';
+    case 'cuidar_animais': return x.bicho === 'vacas' ? (x.vez % 2 ? 'escovar' : 'ordenhar') : x.bicho ? (x.vez % 2 ? 'escovar' : 'alimentar') : 'alimentar';
+    case 'visitar': return 'conversar';
+    case 'festejar': return x.vez % 3 === 2 ? 'brindar' : 'dancar';
+    case 'comerciar': return 'negociar';
+    case 'em_casa': return x.crianca ? 'parado' : 'varrer';
+    case 'fabricar': return x.vez % 3 === 2 ? 'serrar' : 'forjar';
+    case 'coletar': return 'colher';
+    case 'ouvir_historias': return 'ouvir';
+    case 'buscar_agua': return x.poco ? 'puxarAgua' : 'encher';
+    default: return GESTOS[atividade] ? atividade : 'parado';
+  }
+}
+
+const LEVA = { madeira: 'madeira', comida: 'comida', ferro: 'ferro', agua: 'água' };
+const BICHO = { vacas: 'das vacas', ovelhas: 'das ovelhas' };
+/** A mesma coisa em palavras, para a janela da pessoa. */
+export const DIZER = {
+  arar: 'preparando a terra', semear: 'semeando', capinar: 'limpando a plantação', ceifar: 'colhendo', derrubar: 'derrubando uma árvore', rachar: 'cortando o tronco em toras',
+  pregar: 'pregando as tábuas da obra', pregarNoChao: 'montando a base da obra', serrar: 'serrando tábuas', forjar: 'forjando na bigorna', ordenhar: 'ordenhando uma vaca', escovar: (x) => `escovando o pelo ${BICHO[x.bicho] || 'dos animais'}`,
+  alimentar: (x) => `dando de comer ${x.bicho === 'vacas' ? 'às vacas' : x.bicho === 'ovelhas' ? 'às ovelhas' : 'aos animais'}`, puxarAgua: 'puxando água do poço', encher: 'enchendo os baldes no rio', varrer: 'varrendo a frente de casa',
+  escrever: 'escrevendo a crônica', colher: 'colhendo frutos e raízes na mata', dancar: 'dançando na festa', brindar: 'brindando na festa', negociar: 'negociando com o mercador', aprender: 'estudando', ouvir: 'ouvindo histórias', conversar: 'conversando',
+};
+export const nomeDaCarga = (c) => LEVA[c] || c;

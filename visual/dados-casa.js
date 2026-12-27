@@ -8,6 +8,10 @@ const LUGARES = {
   igreja: { nome: 'Templo', texto: 'Lugar de oração e das festas da vila.', oficio: 'sacerdote' },
   ponte: { nome: 'Ponte', texto: 'Liga as duas margens a pé.', oficio: null },
   pier: { nome: 'Píer', texto: 'De onde saem os barcos de pesca.', oficio: 'pescador' },
+  poco: { nome: 'Poço', texto: 'Água limpa perto de casa, sem precisar descer até o rio.', oficio: null },
+  curral: { nome: 'Curral', texto: 'Onde o rebanho é alimentado e fica protegido no inverno.', oficio: 'pastor' },
+  sauna: { nome: 'Sauna', texto: 'Casa de banho a vapor, como nas aldeias do norte.', oficio: null },
+  salao: { nome: 'Salão', texto: 'A casa comprida onde a vila se reúne, ouve histórias e festeja.', oficio: null },
 };
 const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
 const nivel = (v, baixo, bom) => (v < baixo ? 'pouca' : v < bom ? 'razoável' : 'bastante');
@@ -28,12 +32,17 @@ export function dadosDaCasa(mundo, id) {
       const come = gente.reduce((s, p) => s + racao(p.idade), 0);
       if (come && b.despensa != null) d.despensa.push(`Comida para ${dias(b.despensa / come)}`);
       if (b.lenha != null) d.despensa.push(`Lenha: ${nivel(b.lenha, 2, 7)}`);
+      if (b.agua != null) d.despensa.push(`Água: ${nivel(b.agua, 2, 6)}`);
     } else if (b.estado === 'abandonada') d.texto = b.familia ? `Foi da família ${b.familia}. Outra família ainda pode ocupá-la.` : 'Está vazia. Outra família ainda pode ocupá-la.';
   } else {
     d.nome = lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
     if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
-    d.tituloGente = d.gente.length ? { armazem: '', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila' }[b.tipo] : null;
+    d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila' }[b.tipo] : null;
     const consumo = consumoDiario(mundo);
+    if (b.guarda && b.estado === 'pronta') {
+      if (consumo) d.despensa.push(`Guarda aqui comida para ${dias((b.guarda.comida || 0) / consumo)} da vila`);
+      if (b.guarda.madeira >= 1) d.despensa.push(`Madeira: ${Math.round(b.guarda.madeira)} m³`);
+    }
     if ((b.tipo === 'armazem' || b.tipo === 'celeiro') && b.estado === 'pronta' && consumo) d.despensa.push(`Estoque comum da vila: comida para ${dias(mundo.recursos.comida / consumo)}`);
   }
   if (b.tipo === 'oficina' && b.estado === 'pronta') {
