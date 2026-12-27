@@ -1,4 +1,4 @@
-// Janela com o relatorio de uma pessoa. Recebe o objeto de ficha(), da simulacao, e
+// Janela com o relatorio de uma pessoa ou de uma construcao. Recebe o objeto de ficha(), da simulacao, e
 // esconde o que vier vazio.
 import { sorte } from './geometria.js';
 
@@ -21,7 +21,19 @@ function retrato(tela, a, f) {
   if (!a.mulher && f.idade > 24 && sorte(f.id, 22) < 0.65) { P(cab[1], 7, 13, 2, 4); P(cab[1], 15, 13, 2, 4); P(cab[1], 8, 15, 8, 3); P('#8a3f36', 10, 15, 4, 1); }
 }
 
-export function criarFicha(caixa, { buscar, aparencia, aoAbrir, aoFechar }) {
+/** Desenho de 24x24 da construcao, com a cor do telhado que ela tem na vila. */
+function fachada(tela, cores, tipo, abandonada) {
+  const c = tela.getContext('2d'), P = (cor, x, y, l, h) => { c.fillStyle = cor; c.fillRect(x, y, l, h); };
+  P('#5d8f7a', 0, 0, 24, 24); P('#7fae5a', 0, 18, 24, 6);
+  if (tipo === 'pier') { P('#2f8f96', 0, 10, 24, 14); for (const x of [5, 16]) P('#6b3820', x, 9, 3, 13); P('#b07a42', 3, 11, 18, 4); P('#8a4a26', 3, 15, 18, 1); return; }
+  const parede = { celeiro: '#b8472f', oficina: '#8f9a84', igreja: '#a5603a', armazem: '#b07a42' }[tipo] || '#d9c9a0';
+  P(parede, 5, 12, 14, 8); P('#75836f', 4, 19, 16, 2); P('#8a4a26', 5, 12, 1, 8); P('#8a4a26', 18, 12, 1, 8);
+  for (let i = 0; i < 8; i++) { P(cores[i % 3 === 2 ? 1 : 0], 10 - i, 4 + i, 4 + i * 2, 1); P(cores[2], 10 - i + (i * 5) % (4 + i * 2), 4 + i, 1, 1); }
+  if (tipo === 'igreja') { P(cores[1], 11, 0, 2, 5); P('#f6cf58', 11, 0, 2, 1); }
+  P('#4a2a1c', 7, 14, 4, 6); if (tipo !== 'celeiro') P(abandonada ? '#3c4a5c' : '#ffcf6b', 13, 14, 3, 3);
+}
+
+export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAbrir, aoFechar }) {
   const parente = (p) => {
     const b = el('button', !p.vivo ? 'morta' : '', !p.vivo ? `${p.nome} (†)` : p.nome); b.type = 'button';
     b.onclick = () => abrir(p.id); return b;
@@ -33,16 +45,44 @@ export function criarFicha(caixa, { buscar, aparencia, aoAbrir, aoFechar }) {
   const secao = (titulo, texto) => { const s = el('section'); s.append(el('h3', '', titulo)); if (texto) s.append(el('p', '', texto)); caixa.append(s); return s; };
 
   function fechar() { if (caixa.hidden) return; caixa.hidden = true; aoFechar?.(); }
-  function abrir(id) {
-    const f = buscar(id); if (!f) return false;
+  function comecar() {
     caixa.replaceChildren();
     const topo = el('header'), tela = el('canvas'), t = el('div'), x = el('button', 'fechar', '×');
-    tela.width = tela.height = 24; tela.setAttribute('aria-hidden', 'true'); retrato(tela, aparencia(f), f);
+    tela.width = tela.height = 24; tela.setAttribute('aria-hidden', 'true');
     x.type = 'button'; x.setAttribute('aria-label', 'Fechar'); x.onclick = fechar;
+    topo.append(tela, t, x); caixa.append(topo);
+    return { tela, t };
+  }
+  const memorias = (titulo, lista) => {
+    const s = secao(titulo), l = el('ol');
+    for (const m of lista) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); l.append(i); }
+    s.append(l);
+  };
+  function abrirCasa(id) {
+    const d = buscarCasa(id); if (!d) return false;
+    const { tela, t } = comecar(); fachada(tela, telhado(d), d.tipo, d.abandonada);
+    t.append(el('h2', '', d.nome), el('p', '', d.estado));
+    if (d.texto) caixa.append(el('p', 'resumo', d.texto));
+    if (d.tituloGente) {
+      const s = secao(d.tituloGente), l = el('div', 'gente');
+      for (const f of d.gente.slice(0, 24).map(buscar).filter(Boolean)) {
+        const b = el('button'), r = el('canvas'), n = el('span');
+        b.type = 'button'; r.width = r.height = 24; r.setAttribute('aria-hidden', 'true'); retrato(r, aparencia(f), f);
+        n.append(el('b', '', f.nome), el('small', '', [f.profissao, `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
+        b.append(r, n); b.onclick = () => abrir(f.id); l.append(b);
+      }
+      s.append(l);
+    }
+    if (d.despensa.length) { const s = secao(d.tipo === 'casa' ? 'Despensa' : 'Estoque'); for (const x of d.despensa) s.append(el('p', '', x)); }
+    if (d.historia.length) memorias('O que aconteceu aqui', d.historia);
+    caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ casa: id }); return true;
+  }
+  function abrir(id) {
+    const f = buscar(id); if (!f) return false;
+    const { tela, t } = comecar(); retrato(tela, aparencia(f), f);
     t.append(el('h2', '', f.nome), el('p', '', [f.chefe && 'Chefe da vila', f.profissao && maiuscula(f.profissao), f.idade != null && `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
     const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu no ano ${f.morte.ano}${f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
     if (vida) t.append(el('p', 'vida', vida));
-    topo.append(tela, t, x); caixa.append(topo);
     if (f.resumo) caixa.append(el('p', 'resumo', f.resumo));
     if (f.vivo && (f.humor != null || f.atividade)) {
       const s = secao('Agora', f.atividade && maiuscula(f.atividade));
@@ -57,14 +97,14 @@ export function criarFicha(caixa, { buscar, aparencia, aoAbrir, aoFechar }) {
       const s = secao('Família');
       grupo(s, 'Pais', f.pais); grupo(s, 'Casamento', [f.conjuge]); grupo(s, 'Filhos', f.filhos); grupo(s, 'Irmãos', f.irmaos);
     }
-    if (f.amigos?.length || f.desafetos?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos); }
-    if (f.lembrancas?.length) {
-      const s = secao('Memórias'), l = el('ol');
-      for (const m of f.lembrancas.slice(0, 12)) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); l.append(i); }
-      s.append(l);
+    if (f.vivo && f.casa?.id != null) {
+      const b = el('button', '', `Ver a casa${f.casa.familia ? ` da família ${f.casa.familia}` : ''}`); b.type = 'button'; b.onclick = () => abrirCasa(f.casa.id);
+      secao('Onde mora').append(b);
     }
-    caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.(id); return true;
+    if (f.amigos?.length || f.desafetos?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos); }
+    if (f.lembrancas?.length) memorias('Memórias', f.lembrancas.slice(0, 12));
+    caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ pessoa: id }); return true;
   }
   addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
-  return { abrir, fechar };
+  return { abrir, abrirCasa, fechar };
 }
