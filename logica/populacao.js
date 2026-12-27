@@ -261,11 +261,11 @@ function casar(mundo, mulher, homem) {
   if (propria) propria.donos = pessoas;
 }
 
-/** Uma vez por mês: namoros que viram casamento. */
+/** Todo dia algum namoro pode virar casamento. */
 export function formarCasais(mundo) {
   const mulheres = embaralhar(mundo, mundo.pessoas.filter((p) => p.sexo === 'F' && solteiro(mundo, p)));
   for (const mulher of mulheres) {
-    if (!chance(mundo, 0.12)) continue;
+    if (!chance(mundo, 0.004)) continue;
     let escolhido = null;
     let maior = AFINIDADE_PARA_CASAR;
     for (const homem of mundo.pessoas) {

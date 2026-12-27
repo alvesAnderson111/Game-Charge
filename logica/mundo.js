@@ -133,7 +133,7 @@ function viverUmDia(mundo) {
   passarDoencas(mundo);
   viverODia(mundo);
   cuidarDaSucessao(mundo);
-  if (dia % 30 === 15) formarCasais(mundo);
+  formarCasais(mundo);
   if (dia % 30 === 0) {
     cuidarDasCasas(mundo);
     planejarObras(mundo);
