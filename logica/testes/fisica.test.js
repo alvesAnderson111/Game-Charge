@@ -89,3 +89,11 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   avancarAnos(mundo, 40);
   conferir(mundo);
 });
+
+test('a festa da colheita só vem depois de uma colheita', () => {
+  const mundo = novo(1);
+  const festas = () => mundo.eventos.filter((e) => e.tipo === 'festa').length;
+  avancarDias(mundo, 100);
+  assert.equal(festas(), 0);
+  assert.equal(mundo.festa, null);
+});
