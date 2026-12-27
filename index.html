@@ -68,8 +68,8 @@ try {
   const mostrar = () => {
     cena.atualizar(mundo);
     const n = mundo.pessoas.length, porte = mundo.porte.charAt(0).toUpperCase() + mundo.porte.slice(1);
-    $('titulo').textContent = `Ano ${mundo.ano}, ${ESTACAO[mundo.estacao].toLowerCase()}`;
-    $('detalhe').textContent = [`${porte} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`, mundo.chefe && `chefe: ${mundo.chefe.nome}`, mundo.festa?.nome].filter(Boolean).join(', ');
+    $('titulo').textContent = mundo.mes ? `${mundo.diaDoMes === 1 ? '1º' : mundo.diaDoMes} de ${mundo.mes} do ano ${mundo.ano}` : `Ano ${mundo.ano}`;
+    $('detalhe').textContent = [ESTACAO[mundo.estacao], `${porte.toLowerCase()} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`, mundo.chefe && `chefe: ${mundo.chefe.nome}`, mundo.festa?.nome].filter(Boolean).join(', ');
     $('eventos').replaceChildren(...mundo.eventos.slice(-3).reverse().map((e) => {
       const quem = (e.pessoas || []).find((id) => fichaDe(mundo, id)), b = document.createElement(quem == null ? 'p' : 'button');
       b.textContent = e.texto; if (quem != null) { b.type = 'button'; b.onclick = () => ficha.abrir(quem); }

@@ -1,0 +1,147 @@
+// Por onde se pode andar, como aparece na tela: nem agua, nem parede.
+// Malha de meia celula, busca A* e depois o caminho e esticado em linhas retas.
+const G = 2;   // casas da malha por celula
+
+// meia largura e meia profundidade das paredes, com folga para o corpo passar
+const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82] };
+
+/** Altura em que se apoia o tablado de ponte ou pier: a margem mais alta. */
+export function nivelDoTablado(terreno, b) {
+  const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, eixoX = b.largura > b.altura, c = Math.max(b.largura, b.altura) / 2 + 0.3;
+  return Math.max(0.02, terreno.altura(cx - (eixoX ? c : 0), cy - (eixoX ? 0 : c)) - 0.12, terreno.altura(cx + (eixoX ? c : 0), cy + (eixoX ? 0 : c)) - 0.12);
+}
+
+export function criarCaminhos(terreno) {
+  const N = terreno.N, L = N * G, T = L * L;
+  const agua = new Uint8Array(T), riacho = new Uint8Array(T), custo = new Float32Array(T), grupo = new Int32Array(T);
+  for (let k = 0; k < T; k++) {
+    const x = (k % L + 0.5) / G, y = (((k / L) | 0) + 0.5) / G, m = terreno.molhado(x, y);
+    agua[k] = m.agua ? 1 : 0; riacho[k] = m.riacho ? 1 : 0;
+  }
+  let retangulos = new Map(), passagens = [], marca = '';
+  const chave = (x, y) => (y | 0) * N + (x | 0);
+  const dentro = (r, x, y, f = 0) => Math.abs(x - r.x) < r.l + f && Math.abs(y - r.y) < r.p + f;
+  const emPassagem = (x, y) => passagens.find((r) => dentro(r, x, y));
+
+  /** Verdadeiro onde ninguem pode pisar; x, y em celulas. */
+  function bloqueado(x, y) {
+    if (x < 0.3 || y < 0.3 || x > N - 0.3 || y > N - 0.3) return true;
+    for (const r of retangulos.get(chave(x, y)) || []) if (dentro(r, x, y)) return true;
+    return terreno.molhado(x, y).agua && !emPassagem(x, y);
+  }
+
+  function atualizar(mundo) {
+    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length;
+    if (nova === marca) return false;
+    marca = nova; retangulos = new Map(); passagens = [];
+    for (const b of mundo.construcoes) {
+      const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, deitada = b.rotacao % 2 === 1;
+      if (b.tipo === 'ponte' || b.tipo === 'pier') {
+        if (b.estado !== 'pronta') continue;
+        const comprido = Math.max(b.largura, b.altura) / 2, fora = b.tipo === 'ponte' ? 0.6 : 0.35, eixoX = b.largura > b.altura;
+        // o pier so avanca para a terra, do lado da porta
+        passagens.push({ x: cx, y: cy, l: eixoX ? comprido + fora : 0.27, p: eixoX ? 0.27 : comprido + fora, topo: nivelDoTablado(terreno, b) + 0.19 });
+        continue;
+      }
+      const [l, p] = PAREDES[b.tipo] || PAREDES.casa, r = { x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p };
+      for (let y = b.y - 1; y <= b.y + b.altura; y++) for (let x = b.x - 1; x <= b.x + b.largura; x++) {
+        const k = y * N + x; if (!retangulos.has(k)) retangulos.set(k, []); retangulos.get(k).push(r);
+      }
+    }
+    const trilha = new Set(mundo.caminhos.map((c) => c.y * N + c.x)), roca = new Set();
+    for (const f of mundo.campos) for (let y = 0; y < f.altura; y++) for (let x = 0; x < f.largura; x++) roca.add((f.y + y) * N + f.x + x);
+    for (let k = 0; k < T; k++) {
+      const x = (k % L + 0.5) / G, y = (((k / L) | 0) + 0.5) / G, c = chave(x, y);
+      if ((agua[k] && !passagens.length) || bloqueado(x, y)) { custo[k] = 0; continue; }
+      custo[k] = riacho[k] ? 5 : trilha.has(c) ? 1 : roca.has(c) ? 2.6 : terreno.madeira[c] > 40 ? 2.2 : 1.45;
+    }
+    // manchas ligadas a pe: quem esta em manchas diferentes nao se alcanca
+    grupo.fill(0); let g = 0; const pilha = new Int32Array(T);
+    for (let s = 0; s < T; s++) {
+      if (!custo[s] || grupo[s]) continue;
+      let n = 0; pilha[n++] = s; grupo[s] = ++g;
+      while (n) { const k = pilha[--n]; for (const d of [1, -1, L, -L]) { const v = k + d; if (v >= 0 && v < T && custo[v] && !grupo[v]) { grupo[v] = g; pilha[n++] = v; } } }
+    }
+    return true;
+  }
+
+  const no = (x, y) => Math.min(L - 1, Math.max(0, (y * G) | 0)) * L + Math.min(L - 1, Math.max(0, (x * G) | 0));
+  /** Lugar livre mais perto de x, y; com `mancha`, so entre os que se alcanca a pe. */
+  function livre(x, y, mancha = 0) {
+    const k = no(x, y); if (custo[k] && (!mancha || grupo[k] === mancha) && !bloqueado(x, y)) return { x, y };
+    const i0 = k % L, j0 = (k / L) | 0;
+    let melhor = null, dm = Infinity;
+    for (let r = 0; r < L; r++) {
+      if (melhor && r > dm + 1) break;
+      for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i += (j === j0 - r || j === j0 + r) ? 1 : 2 * r || 1) {
+        if (i < 0 || j < 0 || i >= L || j >= L) continue;
+        const v = j * L + i; if (!custo[v] || (mancha && grupo[v] !== mancha)) continue;
+        const d = Math.hypot(i - i0, j - j0); if (d < dm) { dm = d; melhor = { x: (i + 0.5) / G, y: (j + 0.5) / G }; }
+      }
+    }
+    return melhor;
+  }
+  const mancha = (p) => grupo[no(p.x, p.y)];
+
+  function reto(a, b) {
+    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 0.12);
+    let antes = custo[no(a.x, a.y)] || 1;
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, c = custo[no(x, y)];
+      if (bloqueado(x, y) || !c || c > antes + 0.3) return false;   // nao corta por roca, mata ou riacho
+      antes = Math.max(antes, c);
+    }
+    return true;
+  }
+
+  const gasto = new Float64Array(T), veio = new Int32Array(T), vez = new Int32Array(T); let rodada = 0;
+  /** Pontos de `de` ate o lugar alcancavel mais perto de `para`. */
+  function tracar(de, para) {
+    const a = livre(de.x, de.y); if (!a) return [de];
+    const b = livre(para.x, para.y, mancha(a)) || a, s = no(a.x, a.y), t = no(b.x, b.y);
+    rodada++; const fila = [], ft = [], tx = t % L, ty = (t / L) | 0;
+    const est = (k) => { const dx = Math.abs(k % L - tx), dy = Math.abs(((k / L) | 0) - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+    const por = (k, f) => { let i = fila.length; fila.push(k); ft.push(f); while (i) { const p = (i - 1) >> 1; if (ft[p] <= f) break; fila[i] = fila[p]; ft[i] = ft[p]; i = p; } fila[i] = k; ft[i] = f; };
+    const tirar = () => {
+      const r = fila[0], k = fila.pop(), f = ft.pop(), n = fila.length; if (!n) return r;
+      let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && ft[c + 1] < ft[c]) c++; if (ft[c] >= f) break; fila[i] = fila[c]; ft[i] = ft[c]; i = c; }
+      fila[i] = k; ft[i] = f; return r;
+    };
+    gasto[s] = 0; vez[s] = rodada; veio[s] = -1; por(s, est(s));
+    while (fila.length) {
+      const k = tirar(); if (k === t) break;
+      const i = k % L, j = (k / L) | 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= L || y >= L) continue;
+        const v = y * L + x; if (!custo[v]) continue;
+        if (di && dj && (!custo[j * L + x] || !custo[y * L + i])) continue;   // nao raspa em quina
+        const c = gasto[k] + custo[v] * (di && dj ? 1.414 : 1);
+        if (vez[v] !== rodada || c < gasto[v]) { vez[v] = rodada; gasto[v] = c; veio[v] = k; por(v, c + est(v)); }
+      }
+    }
+    if (vez[t] !== rodada) return [a];
+    const p = [b]; for (let k = veio[t]; k >= 0 && k !== s; k = veio[k]) p.push({ x: (k % L + 0.5) / G, y: (((k / L) | 0) + 0.5) / G });
+    p.push(a); p.reverse();
+    const r = [p[0]];
+    for (let i = 0; i < p.length - 1;) { let j = i + 1; while (j + 1 < p.length && j - i < 40 && reto(p[i], p[j + 1])) j++; r.push(p[j]); i = j; }
+    return r;
+  }
+
+  /** Ponto em frente a porta. */
+  function porta(b) {
+    const [l, p] = PAREDES[b.tipo] || PAREDES.casa, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = p + 0.08;
+    const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0];
+    return { x: cx + i * d, y: cy + j * d };
+  }
+  /** Maior volta que se pode dar em torno de um ponto sem bater em nada. */
+  function folga(p, max) {
+    for (let r = max; r > 0.08; r *= 0.6) {
+      let ok = true;
+      for (let i = 0; i < 12 && ok; i++) for (const f of [0.5, 1]) if (bloqueado(p.x + Math.cos(i * 0.5236) * r * f, p.y + Math.sin(i * 0.5236) * r * f)) ok = false;
+      if (ok) return r;
+    }
+    return 0;
+  }
+  return { atualizar, bloqueado, livre, mancha, tracar, porta, folga, emRiacho: (x, y) => riacho[no(x, y)] === 1, piso: (x, y) => emPassagem(x, y)?.topo ?? 0.04 };
+}

@@ -4,6 +4,9 @@ import { DIAS_POR_ANO } from './configuracao.js';
 import { reservaDeLenha } from './despensa.js';
 import { lembrar, produtividade } from './mente.js';
 import {
+  VIZINHOS, buscarCaminho, celulaDaPorta, celulaEm, ligadaAoCentro, regiaoDoCentro, regioes,
+} from './passagem.js';
+import {
   CAMINHO, CAMPO, CONSTRUCAO, LIVRE, buscarPessoa, casasProntas, celulasDe, idade, indice,
   moradores, nomeCompleto, novoId, primeiraVez, refazerOcupacao, registrar,
 } from './estado.js';
@@ -11,6 +14,9 @@ import {
 const RAIO_NUCLEO = 13; // perto do centro o chão é reservado para casas
 const RAIO_BUSCA = 60;
 const LADO_CAMPO = 4;
+const VAO_MAXIMO = 8; // células de água que uma ponte vence
+const TERRA_QUE_VALE_PONTE = 300; // células boas do outro lado
+const DIAS_MINIMOS_DE_OBRA = 60;
 
 export const PROJETOS = {
   casa: { madeira: 30, trabalho: 120, nome: 'uma casa' },
@@ -18,21 +24,22 @@ export const PROJETOS = {
   celeiro: { madeira: 40, trabalho: 180, nome: 'um celeiro' },
   pier: { madeira: 20, trabalho: 90, nome: 'um píer' },
   oficina: { madeira: 40, trabalho: 200, nome: 'uma oficina' },
+  ponte: { madeira: 60, trabalho: 260, nome: 'uma ponte' },
   igreja: { madeira: 120, trabalho: 700, nome: 'um templo de madeira' },
 };
-
-const VIZINHOS = [[0, 1], [-1, 0], [0, -1], [1, 0]]; // na ordem de rotacao: sul, oeste, norte, leste
 
 function areaServe(mundo, area, folga) {
   const { terreno } = mundo;
   const { ocupacao } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
   if (area.x < folga || area.y < folga) return false;
   if (area.x + area.largura + folga > terreno.largura) return false;
   if (area.y + area.altura + folga > terreno.altura) return false;
   let menor = Infinity;
   let maior = -Infinity;
   for (const celula of celulasDe(terreno.largura, area)) {
-    if (!terreno.construivel[celula] || ocupacao[celula] !== LIVRE) return false;
+    if (!terreno.construivel[celula] || ocupacao[celula] !== LIVRE || mapa[celula] !== aqui) return false;
     menor = Math.min(menor, terreno.elevacao[celula]);
     maior = Math.max(maior, terreno.elevacao[celula]);
   }
@@ -89,6 +96,8 @@ function lugarParaConstrucao(mundo, tipo) {
 function lugarParaPier(mundo) {
   const { largura, altura } = mundo.terreno;
   const { agua, ocupacao } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
   const { x: cx, y: cy } = mundo.centro;
   let melhor = null;
   let menor = RAIO_BUSCA;
@@ -100,13 +109,14 @@ function lugarParaPier(mundo) {
         const [dx, dy] = VIZINHOS[rotacao];
         const terra = (y + dy) * largura + x + dx;
         const fundo = (y - dy) * largura + x - dx;
-        if (agua[terra] || ocupacao[terra] === CONSTRUCAO || ocupacao[terra] === CAMPO || !agua[fundo] || ocupacao[fundo]) continue;
+        if (mapa[terra] !== aqui || ocupacao[terra] === CAMPO || !agua[fundo] || ocupacao[fundo]) continue;
         const pertoDeOutro = mundo.construcoes.some(
           (c) => c.tipo === 'pier' && Math.hypot(c.x - x, c.y - y) < 6);
         if (pertoDeOutro) continue;
         melhor = {
           x: Math.min(x, x - dx), y: Math.min(y, y - dy),
-          largura: dx ? 2 : 1, altura: dy ? 2 : 1, rotacao, entrada: terra,
+          largura: dx ? 2 : 1, altura: dy ? 2 : 1, rotacao,
+          entrada: { x: x + dx, y: y + dy },
         };
         menor = distancia;
         break;
@@ -118,14 +128,68 @@ function lugarParaPier(mundo) {
 
 /** A porta olha para o centro, a não ser que ali haja uma lavoura ou outra casa. */
 function escolherRotacao(mundo, area) {
-  const { agua, ocupacao } = indice(mundo);
+  const { ocupacao } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
   const preferida = virarParaCentro(mundo, area);
   const livre = [0, 1, 3, 2].map((giro) => (preferida + giro) % 4).find((rotacao) => {
     const porta = celulaDaPorta(mundo, area, rotacao);
-    return !agua[porta] && (ocupacao[porta] === LIVRE || ocupacao[porta] === CAMINHO);
+    return mapa[porta] === aqui && (ocupacao[porta] === LIVRE || ocupacao[porta] === CAMINHO);
   });
   return livre ?? preferida;
 }
+
+/**
+ * A melhor travessia em linha reta: sai da margem da vila e chega a uma terra
+ * que ainda não se alcança a pé. Com casas ilhadas, vai até elas.
+ */
+function lugarParaPonte(mundo) {
+  const { largura, altura, construivel } = mundo.terreno;
+  const { agua, ocupacao } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
+  const terraBoa = new Map();
+  for (let i = 0; i < mapa.length; i++) {
+    if (construivel[i] && mapa[i]) terraBoa.set(mapa[i], (terraBoa.get(mapa[i]) ?? 0) + 1);
+  }
+  const ilhadas = new Set(casasIlhadas(mundo).map((c) => mapa[celulaDaPorta(mundo, c)]));
+  let melhor = null;
+  let menor = RAIO_BUSCA + 40;
+  for (let inicio = 0; inicio < mapa.length; inicio++) {
+    if (mapa[inicio] !== aqui || (ocupacao[inicio] !== LIVRE && ocupacao[inicio] !== CAMINHO)) continue;
+    const x = inicio % largura;
+    const y = Math.floor(inicio / largura);
+    const distancia = Math.hypot(x - mundo.centro.x, y - mundo.centro.y);
+    if (distancia >= menor) continue;
+    for (const [dx, dy] of VIZINHOS) {
+      let vao = 0;
+      let celula = celulaEm(mundo, x + dx, y + dy);
+      while (celula >= 0 && agua[celula] && ocupacao[celula] === LIVRE && vao <= VAO_MAXIMO) {
+        vao++;
+        celula = celulaEm(mundo, x + dx * (vao + 1), y + dy * (vao + 1));
+      }
+      if (!vao || vao > VAO_MAXIMO || celula < 0) continue;
+      const la = mapa[celula];
+      if (!la || la === aqui || ocupacao[celula] !== LIVRE) continue;
+      if (ilhadas.size ? !ilhadas.has(la) : terraBoa.get(la) < TERRA_QUE_VALE_PONTE || !terraBoa.has(la)) continue;
+      const custo = distancia + vao * 4;
+      if (custo >= menor) continue;
+      menor = custo;
+      const [fx, fy] = [x + dx * (vao + 1), y + dy * (vao + 1)];
+      melhor = {
+        x: Math.min(x, fx), y: Math.min(y, fy),
+        largura: Math.abs(fx - x) + 1, altura: Math.abs(fy - y) + 1,
+        // Como nas casas, a rotação aponta para o lado de quem vem da vila.
+        rotacao: VIZINHOS.findIndex(([i, j]) => i === -dx && j === -dy),
+        entrada: { x, y },
+      };
+    }
+  }
+  return melhor;
+}
+
+const casasIlhadas = (mundo) => mundo.construcoes.filter((c) =>
+  c.tipo !== 'ponte' && c.tipo !== 'pier' && c.estado !== 'abandonada' && !ligadaAoCentro(mundo, c));
 
 function virarParaCentro(mundo, area) {
   const dx = mundo.centro.x - (area.x + 0.5);
@@ -134,87 +198,10 @@ function virarParaCentro(mundo, area) {
   return dx < 0 ? 1 : 3;
 }
 
-function celulaDaPorta(mundo, { x, y, largura, altura }, rotacao) {
-  const [i, j] = [[x, y + altura], [x - 1, y], [x, y - 1], [x + largura, y]][rotacao];
-  return j * mundo.terreno.largura + i;
-}
-
-/** Caminho mais barato até o centro, preferindo trilhas que já existem. */
-function tracarRota(mundo, origem) {
-  const { largura, altura, elevacao } = mundo.terreno;
-  const { agua, ocupacao } = indice(mundo);
-  if (agua[origem] || (ocupacao[origem] !== LIVRE && ocupacao[origem] !== CAMINHO)) return [];
-  const destino = mundo.centro.y * largura + mundo.centro.x;
-  const estimativa = (c) =>
-    0.35 * Math.hypot((c % largura) - mundo.centro.x, Math.floor(c / largura) - mundo.centro.y);
-  const custo = new Map([[origem, 0]]);
-  const veioDe = new Map();
-  const fechados = new Set();
-  const fila = new Monte();
-  fila.por(origem, estimativa(origem));
-  while (fila.tamanho) {
-    const atual = fila.tirar();
-    if (atual === destino) {
-      const rota = [atual];
-      while (veioDe.has(rota.at(-1))) rota.push(veioDe.get(rota.at(-1)));
-      return rota;
-    }
-    if (fechados.has(atual)) continue;
-    fechados.add(atual);
-    const x = atual % largura;
-    const y = Math.floor(atual / largura);
-    for (const [dx, dy] of VIZINHOS) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= largura || ny >= altura) continue;
-      const vizinho = ny * largura + nx;
-      const uso = ocupacao[vizinho];
-      if (agua[vizinho] || uso === CONSTRUCAO || uso === CAMPO) continue;
-      const passo = (uso === CAMINHO ? 0.35 : 1) +
-        Math.abs(elevacao[vizinho] - elevacao[atual]) * 0.5;
-      const total = custo.get(atual) + passo;
-      if (total < (custo.get(vizinho) ?? Infinity)) {
-        custo.set(vizinho, total);
-        veioDe.set(vizinho, atual);
-        fila.por(vizinho, total + estimativa(vizinho));
-      }
-    }
-  }
-  return [];
-}
-
-class Monte {
-  itens = [];
-  get tamanho() { return this.itens.length; }
-  por(valor, peso) {
-    const { itens } = this;
-    let i = itens.push({ valor, peso }) - 1;
-    while (i > 0) {
-      const pai = (i - 1) >> 1;
-      if (itens[pai].peso <= itens[i].peso) break;
-      [itens[pai], itens[i]] = [itens[i], itens[pai]];
-      i = pai;
-    }
-  }
-  tirar() {
-    const { itens } = this;
-    const topo = itens[0].valor;
-    const ultimo = itens.pop();
-    if (itens.length) {
-      itens[0] = ultimo;
-      let i = 0;
-      for (;;) {
-        let menor = i;
-        for (const filho of [2 * i + 1, 2 * i + 2]) {
-          if (filho < itens.length && itens[filho].peso < itens[menor].peso) menor = filho;
-        }
-        if (menor === i) break;
-        [itens[menor], itens[i]] = [itens[i], itens[menor]];
-        i = menor;
-      }
-    }
-    return topo;
-  }
+/** Trilha da porta até a praça, desviando das lavouras. */
+function tracarTrilha(mundo, origem) {
+  const praca = mundo.centro.y * mundo.terreno.largura + mundo.centro.x;
+  return buscarCaminho(mundo, origem, praca, { porCampos: false }) ?? [];
 }
 
 function limparMata(mundo, area) {
@@ -227,14 +214,16 @@ function limparMata(mundo, area) {
 
 /** Abre uma obra. Devolve null se não houver lugar. */
 export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
-  const lugar = tipo === 'pier' ? lugarParaPier(mundo) : lugarParaConstrucao(mundo, tipo);
+  const escolher = { pier: lugarParaPier, ponte: lugarParaPonte }[tipo];
+  const lugar = escolher ? escolher(mundo) : lugarParaConstrucao(mundo, tipo);
   if (!lugar) return null;
-  const { entrada, ...area } = lugar;
-  const rotacao = area.rotacao ?? escolherRotacao(mundo, area);
+  const rotacao = lugar.rotacao ?? escolherRotacao(mundo, lugar);
   const obra = {
-    id: novoId(mundo), tipo, ...area, rotacao,
+    id: novoId(mundo), tipo, ...lugar, rotacao,
     estado: pronta ? 'pronta' : 'obra',
     progresso: pronta ? 1 : 0,
+    fase: pronta ? 3 : 1, // 1 tábuas no chão, 2 vigas e portas, 3 em pé
+    fasesPagas: pronta ? 3 : 0, // a madeira de cada fase chega antes de ela começar
     anoConstrucao: mundo.ano,
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
@@ -242,13 +231,16 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
     ...(tipo === 'casa' ? { despensa: 0, lenha: 0 } : {}),
     rota: [],
   };
-  limparMata(mundo, area);
+  limparMata(mundo, lugar);
   mundo.construcoes.push(obra);
   refazerOcupacao(mundo);
-  obra.rota = tracarRota(mundo, entrada ?? celulaDaPorta(mundo, obra, rotacao));
+  obra.rota = tracarTrilha(mundo, celulaDaPorta(mundo, obra));
   refazerOcupacao(mundo);
   return obra;
 }
+
+/** O que um campo tem antes de ser semeado. */
+export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, diasPlantado: 0 };
 
 export function abrirCampo(mundo) {
   const { fertilidade } = mundo.terreno;
@@ -260,7 +252,7 @@ export function abrirCampo(mundo) {
   if (!area) return null;
   limparMata(mundo, area);
   const campo = {
-    id: novoId(mundo), ...area, estagio: 'preparo',
+    id: novoId(mundo), ...area, ...TERRA_NUA, estagio: 'preparo',
     fertilidade: Math.round(mediaNaArea(mundo, area, fertilidade)),
     rodizio: mundo.campos.length % 3, anosSobrando: 0,
   };
@@ -287,6 +279,10 @@ export function planejarObras(mundo) {
     const vazia = mundo.construcoes.find((c) => c.tipo === 'casa' && c.estado === 'abandonada');
     if (vazia) ocuparCasa(mundo, vazia, esposa);
   }
+  const pontes = tem('ponte');
+  const ilhadas = casasIlhadas(mundo).length > 0;
+  if (!emObra.some((c) => c.tipo === 'ponte') && (ilhadas || (populacao >= 25 && pontes < 1) || (populacao >= 140 && pontes < 2)) &&
+    (ilhadas || mundo.recursos.madeira >= PROJETOS.ponte.madeira) && iniciarObra(mundo, 'ponte')) return;
   if (emObra.length >= limite) return;
 
   const publicas = [
@@ -306,24 +302,38 @@ export function planejarObras(mundo) {
   }
 }
 
+export const faseDaObra = (progresso) => (progresso < 1 / 3 ? 1 : progresso < 2 / 3 ? 2 : 3);
+
 export function trabalharNasObras(mundo) {
-  const obra = mundo.construcoes.find((c) => c.estado === 'obra');
-  if (!obra) return;
-  const construtores = mundo.pessoas
-    .reduce((soma, p) => soma + (p.profissao === 'construtor' ? produtividade(p) : 0), 0);
-  if (!construtores) return;
-  const projeto = PROJETOS[obra.tipo];
-  const avanco = Math.min(construtores / projeto.trabalho, 1 - obra.progresso);
-  const madeira = avanco * projeto.madeira;
-  // No frio a lenha das casas vem antes da obra.
-  if (mundo.recursos.madeira - madeira < reservaDeLenha(mundo)) return;
-  mundo.recursos.madeira -= madeira;
-  obra.progresso += avanco;
-  if (obra.progresso < 0.9999) return;
-  obra.progresso = 1;
-  obra.estado = 'pronta';
-  obra.anoConstrucao = mundo.ano;
-  concluir(mundo, obra);
+  const obras = mundo.construcoes.filter((c) => c.estado === 'obra');
+  if (!obras.length) return;
+  const esforco = new Map(obras.map((obra) => [obra.id, 0]));
+  for (const p of mundo.pessoas) {
+    if (p.profissao === 'construtor' && esforco.has(p.obraId)) {
+      esforco.set(p.obraId, esforco.get(p.obraId) + produtividade(p));
+    }
+  }
+  for (const obra of obras) {
+    const trabalho = esforco.get(obra.id);
+    if (!trabalho) continue;
+    const projeto = PROJETOS[obra.tipo];
+    if (obra.fasesPagas < obra.fase) {
+      const madeira = projeto.madeira / 3;
+      // No frio a lenha das casas vem antes da obra.
+      if (mundo.recursos.madeira - madeira < reservaDeLenha(mundo)) continue;
+      mundo.recursos.madeira -= madeira;
+      obra.fasesPagas++;
+    }
+    obra.progresso = Math.min(1, obra.progresso + Math.min(trabalho / projeto.trabalho, 1 / DIAS_MINIMOS_DE_OBRA));
+    obra.fase = faseDaObra(obra.progresso);
+    if (obra.progresso < 0.9999 || obra.fasesPagas < 3) continue;
+    obra.progresso = 1;
+    obra.estado = 'pronta';
+    obra.anoConstrucao = mundo.ano;
+    // Ponte e píer passam a dar passagem: o mapa de onde se anda muda.
+    if (obra.tipo === 'ponte' || obra.tipo === 'pier') refazerOcupacao(mundo);
+    concluir(mundo, obra);
+  }
 }
 
 function concluir(mundo, obra) {

@@ -13,6 +13,7 @@ export function indice(mundo) {
       porId: new Map([...mundo.mortos, ...mundo.pessoas].map((p) => [p.id, p])),
       agua: Uint8Array.from(terreno.tipo, (tipo) => (agua[tipo] ? 1 : 0)),
       ocupacao: null,
+      regioes: null, // calculado em passagem.js quando alguém precisa
       matasPorDistancia: matasPorDistancia(mundo),
     };
     indices.set(mundo, atual);
@@ -37,8 +38,10 @@ export const LIVRE = 0;
 export const CONSTRUCAO = 1;
 export const CAMPO = 2;
 export const CAMINHO = 3;
+export const PASSAGEM = 4; // ponte ou píer: pisa-se mesmo sobre a água
 
 export function refazerOcupacao(mundo) {
+  const dados = indice(mundo);
   const { largura, altura } = mundo.terreno;
   const ocupacao = new Uint8Array(largura * altura);
   const contagem = new Map();
@@ -48,14 +51,27 @@ export function refazerOcupacao(mundo) {
   mundo.caminhos = [...contagem].map(([celula, vezes]) => {
     ocupacao[celula] = CAMINHO;
     return {
+      celula,
       x: celula % largura,
       y: Math.floor(celula / largura),
       uso: vezes >= 10 ? 3 : vezes >= 4 ? 2 : 1,
     };
   });
   for (const campo of mundo.campos) marcar(ocupacao, largura, campo, CAMPO);
-  for (const obra of mundo.construcoes) marcar(ocupacao, largura, obra, CONSTRUCAO);
-  indice(mundo).ocupacao = ocupacao;
+  const { agua } = dados;
+  for (const obra of mundo.construcoes) {
+    if (obra.tipo !== 'ponte' && obra.tipo !== 'pier') {
+      marcar(ocupacao, largura, obra, CONSTRUCAO);
+      continue;
+    }
+    for (const celula of celulasDe(largura, obra)) {
+      ocupacao[celula] = agua[celula] && obra.estado === 'obra' ? CONSTRUCAO : PASSAGEM;
+    }
+  }
+  mundo.caminhos = mundo.caminhos.filter(({ celula }) => ocupacao[celula] === CAMINHO)
+    .map(({ x, y, uso }) => ({ x, y, uso }));
+  dados.ocupacao = ocupacao;
+  dados.regioes = null;
 }
 
 function marcar(ocupacao, largura, area, valor) {

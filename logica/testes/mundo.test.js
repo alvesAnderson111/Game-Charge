@@ -1,51 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ATIVIDADES, avancarAnos, avancarDias, carregar, criarMundo, criarRelogio, diasAtrasados, ficha,
-  msPorDia, salvar, sincronizar,
+  avancarAnos, avancarDias, carregar, criarRelogio, diasAtrasados, ficha, msPorDia, salvar, sincronizar,
 } from '../index.js';
 import { cuidarDasCasas, mudarFamilia } from '../construcao.js';
 import { parentesco } from '../parentesco.js';
 import { afinidade, parentesProximos } from '../populacao.js';
-import { terreno } from './apoio.js';
-
-const novo = (semente, extras) => criarMundo({ terreno, semente, inicioReal: 0, ...extras });
-
-function conferir(mundo) {
-  const ids = new Map([...mundo.pessoas, ...mundo.mortos].map((p) => [p.id, p]));
-  const casas = new Map(mundo.construcoes.map((c) => [c.id, c]));
-  const { largura } = terreno;
-  const ocupadas = new Map();
-  for (const area of [...mundo.construcoes, ...mundo.campos]) {
-    for (let y = area.y; y < area.y + area.altura; y++) {
-      for (let x = area.x; x < area.x + area.largura; x++) {
-        const celula = y * largura + x;
-        assert.ok(!ocupadas.has(celula), `duas coisas na célula ${x},${y}`);
-        ocupadas.set(celula, area);
-        if (area.tipo !== 'pier') assert.equal(terreno.construivel[celula], 1);
-      }
-    }
-  }
-  for (const { x, y } of mundo.caminhos) assert.ok(!ocupadas.has(y * largura + x), 'caminho por cima de algo');
-  for (const p of mundo.pessoas) {
-    assert.ok(casas.has(p.casaId), `${p.nome} sem casa`);
-    assert.ok(p.atividade in ATIVIDADES, p.atividade);
-    assert.ok([p.x, p.y, p.trabalhoX, p.trabalhoY, p.humor].every(Number.isFinite));
-    if (p.conjugeId != null) {
-      const par = ids.get(p.conjugeId);
-      assert.ok(par.vivo && par.conjugeId === p.id, 'casamento sem par');
-      assert.notEqual(par.sexo, p.sexo);
-      assert.ok(p.idade >= 15);
-    }
-    if (p.maeId != null && ids.has(p.maeId)) {
-      const idadeDaMae = Math.floor((p.nascimento - ids.get(p.maeId).nascimento) / 360);
-      assert.ok(idadeDaMae >= 16 && idadeDaMae <= 42, `mãe com ${idadeDaMae} anos`);
-    }
-  }
-  for (const valor of [...Object.values(mundo.recursos), ...Object.values(mundo.rebanho)]) {
-    assert.ok(Number.isFinite(valor) && valor >= 0);
-  }
-}
+import { conferir, novo, terreno } from './apoio.js';
 
 test('começa com dois casais, duas casas e um escriba', () => {
   const mundo = novo(1);
@@ -166,11 +127,13 @@ test('a ficha funciona para vivos e mortos', () => {
 });
 
 test('filho solteiro adulto que mora junto se muda com os pais', () => {
-  const mundo = avancarAnos(novo(1), 40);
-  const casas = mundo.construcoes.filter((c) => c.tipo === 'casa' && c.estado === 'pronta');
-  const filho = mundo.pessoas.find((p) => p.conjugeId == null && p.idade >= 15 &&
+  const mundo = avancarAnos(novo(1), 30);
+  const procurar = () => mundo.pessoas.find((p) => p.conjugeId == null && p.idade >= 15 &&
     mundo.pessoas.some((q) => q.id === p.paiId && q.casaId === p.casaId));
-  assert.ok(filho, 'a semente precisa ter um caso assim');
+  let filho = procurar();
+  for (let ano = 0; !filho && ano < 40; ano++) filho = procurar(avancarAnos(mundo, 1));
+  assert.ok(filho, 'em 40 anos aparece um caso assim');
+  const casas = mundo.construcoes.filter((c) => c.tipo === 'casa' && c.estado === 'pronta');
   const pai = mundo.pessoas.find((p) => p.id === filho.paiId);
   const destino = casas.find((c) => c.id !== pai.casaId);
   mudarFamilia(mundo, pai, destino);

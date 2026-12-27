@@ -1,0 +1,47 @@
+// Plantacao em tres fases: broto, planta verde e espiga madura; depois, os feixes colhidos.
+import * as THREE from './lib/three.module.js';
+import { materialNeve } from './neve.js';
+import { caixa, peca, juntar, sorte } from './geometria.js';
+
+const MAX = 6000, PASSO = 0.36;
+const FASE = { broto: 'broto', verde: 'verde', maduro: 'maduro', colhido: 'colhido' };
+
+export function criarPlantas(terreno) {
+  const N = terreno.N, grupo = new THREE.Group(), o = new THREE.Object3D(), malhas = {};
+  const folha = (cor, a, x, z, g, l = 0.035) => caixa(l, a, l, cor, x, 0, z, 0, Math.cos(g) * 0.22, Math.sin(g) * 0.22);
+  const formas = {
+    broto: juntar([folha('#8fd04a', 0.08, 0, 0, 0.6, 0.04), folha('#74b93c', 0.07, 0.03, 0.01, 3.6, 0.04)]),
+    verde: juntar([0, 1, 2, 3, 4].map((i) => folha(i % 2 ? '#4f9a38' : '#6fb544', 0.2 + (i % 3) * 0.03, Math.cos(i * 1.26) * 0.06, Math.sin(i * 1.26) * 0.06, i * 1.26))),
+    maduro: juntar([0, 1, 2, 3, 4].flatMap((i) => {
+      const x = Math.cos(i * 1.26) * 0.08, z = Math.sin(i * 1.26) * 0.08, a = 0.3 + (i % 3) * 0.04;
+      return [folha('#c99a35', a, x, z, i * 1.26, 0.03), caixa(0.06, 0.11, 0.06, i % 2 ? '#f2c94e' : '#e0ad3a', x * 1.6, a - 0.03, z * 1.6)];
+    })),
+    colhido: juntar([peca(new THREE.ConeGeometry(0.13, 0.3, 7), '#dcb04a', 0, 0.15, 0), caixa(0.14, 0.03, 0.14, '#9a6a30', 0, 0.15, 0)]),
+  };
+  for (const [n, g] of Object.entries(formas)) {
+    const m = malhas[n] = new THREE.InstancedMesh(g, materialNeve({ vertexColors: true }, { neve: 0.8 }), MAX);
+    m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; grupo.add(m);
+  }
+  let marca = '';
+  return {
+    grupo,
+    atualizar(mundo) {
+      const nova = mundo.campos.map((f) => `${f.id},${f.x},${f.y},${f.estagio},${Math.round((f.crescimento ?? 0) * 12)}`).join(';');
+      if (nova === marca) return; marca = nova;
+      for (const m of Object.values(malhas)) m.count = 0;
+      for (const f of mundo.campos) {
+        const fase = FASE[f.estagio]; if (!fase) continue;
+        const m = malhas[fase], p = fase === 'colhido' ? 1.05 : PASSO;
+        // dentro da fase a planta ainda cresce um pouco, quando a simulacao informa
+        const cresce = fase === 'colhido' || f.crescimento == null ? 1 : 0.8 + ((f.crescimento * 3) % 1) * 0.35;
+        for (let y = 0.3; y < f.altura - 0.15; y += p) for (let x = 0.3; x < f.largura - 0.15; x += p) {
+          if (m.count >= MAX) break;
+          const s = sorte((x * 97) | 0, ((y * 89) | 0) + f.id * 7), px = f.x + x + (s - 0.5) * 0.08, py = f.y + y;
+          o.position.set(px - N / 2, terreno.altura(px, py), py - N / 2); o.rotation.y = s * 6; o.scale.setScalar(cresce * (0.85 + s * 0.3)); o.updateMatrix();
+          m.setMatrixAt(m.count++, o.matrix);
+        }
+      }
+      for (const m of Object.values(malhas)) m.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

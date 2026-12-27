@@ -8,23 +8,33 @@ const IDADE_CHEFE = 35;
 const DURACAO_FESTA = 6;
 
 const FESTAS = {
-  90: {
+  verao: {
     nome: 'Festa do Solstício de Verão',
     textos: ['Acendemos a fogueira do solstício e ninguém dormiu, porque o sol também não.', 'No dia mais longo do ano dançamos em volta do fogo, e as moças trançaram flores no cabelo.'],
   },
-  198: {
+  colheita: {
     nome: 'Festa da Colheita',
     textos: ['Festa da colheita: a primeira caneca foi derramada na terra, para Freyr.', 'Com os campos colhidos, a vila comeu junta e deixou o último feixe para o cavalo de Odin.'],
   },
-  270: {
+  jol: {
     nome: 'Jól',
     textos: ['Começou o Jól. O tronco arde na lareira e lembramos os que se foram.', 'É a noite mais longa. Brindamos a Odin, a Njord e a Freyr, e esperamos o sol voltar.'],
   },
 };
 
+const DIA_SOLSTICIO = 110; // 21 de junho
+const DIA_JOL = 290; // 21 de dezembro
+
+function festaDeHoje(mundo) {
+  if (mundo.dia === DIA_SOLSTICIO) return FESTAS.verao;
+  if (mundo.dia === DIA_JOL) return FESTAS.jol;
+  // A festa da colheita não tem dia certo: é quando o último campo fica pronto.
+  return mundo.diaTotal === mundo.fimDaColheita + 1 ? FESTAS.colheita : null;
+}
+
 export function festejar(mundo) {
   if (mundo.festa && mundo.diaTotal >= mundo.festa.ate) mundo.festa = null;
-  const festa = FESTAS[mundo.dia];
+  const festa = festaDeHoje(mundo);
   // Com fome não há banquete.
   if (!festa || mundo.fome > 0.3) return;
   mundo.festa = { nome: festa.nome, ate: mundo.diaTotal + DURACAO_FESTA };

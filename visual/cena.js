@@ -7,6 +7,9 @@ import { criarArvores } from './arvores.js';
 import { criarConstrucoes } from './construcoes.js';
 import { criarPessoas } from './pessoas.js';
 import { criarRebanho } from './rebanho.js';
+import { criarCaminhos } from './caminho.js';
+import { criarPlantas } from './plantas.js';
+import { criarPranchas } from './pranchas.js';
 import { criarPixel } from './pixel.js';
 import { criarCamera } from './camera.js';
 
@@ -17,8 +20,10 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.BasicShadowMap;
   const pixel = criarPixel(r), cena = new THREE.Scene(); cena.background = new THREE.Color();
   const terreno = criarTerreno(dadosTerreno, relevoFino);
-  const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno), rebanho = criarRebanho(terreno);
-  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, rebanho.grupo);
+  const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), pranchas = criarPranchas(terreno, caminhos);
+  const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), rebanho = criarRebanho(terreno, caminhos);
+  pessoas.aoTracar = pranchas.cruzar;
+  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, rebanho.grupo, plantas.grupo, pranchas.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
   cena.add(ceu, luz, luz.target);
@@ -31,7 +36,8 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
 
   function atualizar(mundo) {
     s.progresso = mundo.progressoAno;
-    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); pessoas.atualizar(mundo); rebanho.atualizar(mundo);
+    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo);
+    const mudou = caminhos.atualizar(mundo); pessoas.atualizar(mundo, mudou); rebanho.atualizar(mundo, mudou); if (mudou) pranchas.limpar();
   }
 
   let n = 0, visto = '';
@@ -59,7 +65,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const sc = luz.shadow.camera;
     if (Math.abs((sc.right || 0) - raio) > 0.5) { sc.left = sc.bottom = -raio; sc.right = sc.top = raio; sc.near = 1; sc.far = 480; sc.updateProjectionMatrix(); }
 
-    pessoas.quadro(s.hora, s.tempo); rebanho.quadro(s.tempo);
+    pessoas.quadro(s.hora, s.tempo, dt); rebanho.quadro(s.tempo);
     construcoes.quadro(Math.max(noite, grampo(quente - 0.75) * 2), pa / camera.vao);
     // sombras sao a parte cara: refaz a cada 6 quadros, ou quando a vista muda
     const vista = [camera.centro.x, camera.centro.z, camera.vao].map((v) => v.toFixed(1)).join();
@@ -89,5 +95,5 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const longe = pessoaEm(px, py); return longe != null ? { pessoa: longe } : null;
   }
   function escolher({ pessoa = null, casa = null } = {}) { pessoas.escolhida = pessoa; construcoes.escolher(casa); }
-  return { atualizar, quadro, pessoaEm, casaEm, alvoEm, escolher, pessoas, camera, estado: s, info: r.info, arvores: arvores.quantidade };
+  return { atualizar, quadro, pessoaEm, casaEm, alvoEm, escolher, pessoas, caminhos, camera, estado: s, info: r.info, arvores: arvores.quantidade };
 }

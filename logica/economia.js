@@ -1,8 +1,10 @@
 // Trabalho, comida e madeira.
-import { chance, normal, sortear } from './aleatorio.js';
+import { chance, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
-import { abrirCampo } from './construcao.js';
-import { aquecer, comidaTotal, consumoDiario, guardarLenha, repartirColheita } from './despensa.js';
+import { TERRA_NUA, abrirCampo } from './construcao.js';
+import { bonusOficina, cultivados } from './lavoura.js';
+import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes } from './passagem.js';
+import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
 import { habilidade, produtividade } from './mente.js';
 import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
@@ -20,10 +22,19 @@ const adultoAtivo = (mundo, pessoa) => {
   return anos >= 15 && anos <= 65;
 };
 
-const bonusOficina = (mundo) => (prontas(mundo, 'oficina').length ? 1.12 : 1);
+/** Campo do outro lado do rio, sem ponte, volta a ser mato. */
+export function abandonarIlhados(mundo) {
+  const ligados = mundo.campos.filter((c) => campoLigado(mundo, c));
+  const perdidos = mundo.campos.length - ligados.length;
+  if (!perdidos) return 0;
+  mundo.campos = ligados;
+  refazerOcupacao(mundo);
+  return perdidos;
+}
 
 /** Primeiro dia da primavera: quantos campos plantar este ano. */
 export function planejarCampos(mundo) {
+  abandonarIlhados(mundo);
   const { comida } = mundo.configuracao;
   const adultos = mundo.pessoas.filter((p) => adultoAtivo(mundo, p)).length;
   const pesca = Math.min(prontas(mundo, 'pier').length * PESCADORES_POR_PIER, adultos * 0.2) *
@@ -53,11 +64,11 @@ export function planejarCampos(mundo) {
   // Rodízio de três anos: dois plantando, um descansando.
   for (const campo of mundo.campos) {
     campo.rodizio = (campo.rodizio + 1) % 3;
-    campo.estagio = campo.rodizio === 0 && mundo.campos.length >= 3 ? 'pousio' : 'preparo';
+    Object.assign(campo, TERRA_NUA, {
+      estagio: campo.rodizio === 0 && mundo.campos.length >= 3 ? 'pousio' : 'preparo',
+    });
   }
 }
-
-const cultivados = (mundo) => mundo.campos.filter((c) => c.estagio !== 'pousio');
 
 /** Uma vez por mês: reparte as pessoas entre os ofícios, mexendo o mínimo possível. */
 export function distribuirTrabalho(mundo) {
@@ -114,8 +125,7 @@ export function posicionar(mundo) {
     return lista.length ? lista[vez[oficio] % lista.length] : null;
   };
   const meio = (area) => area && { x: area.x + area.largura / 2, y: area.y + area.altura / 2 };
-  const obras = mundo.construcoes.filter((c) => c.estado === 'obra');
-  const plantados = cultivados(mundo);
+  const obras = mundo.construcoes.filter((c) => c.estado === 'obra' && ligadaAoCentro(mundo, c));
   const inverno = mundo.estacao === 'inverno';
   const celeiros = prontas(mundo, 'celeiro');
   const escola = prontas(mundo, 'igreja')[0];
@@ -128,8 +138,9 @@ export function posicionar(mundo) {
     let local = lar;
     switch (p.profissao) {
       case 'lavrador':
-        atividade = inverno ? 'cuidar_animais' : 'lavrar';
-        local = inverno ? meio(proximo('animais', celeiros)) : meio(proximo('lavrar', plantados));
+        // O campo de cada dia é escolhido em escalarLavradores.
+        atividade = 'cuidar_animais';
+        local = meio(proximo('animais', celeiros));
         break;
       case 'lenhador': {
         atividade = 'cortar_lenha';
@@ -138,10 +149,13 @@ export function posicionar(mundo) {
         if (alvo != null) local = { x: (alvo % largura) + 0.5, y: Math.floor(alvo / largura) + 0.5 };
         break;
       }
-      case 'construtor':
-        atividade = obras.length ? 'construir' : 'em_casa';
-        local = meio(obras[0]);
+      case 'construtor': {
+        const obra = proximo('construir', obras);
+        p.obraId = obra?.id ?? null;
+        atividade = obra ? 'construir' : 'em_casa';
+        local = obra && porta(mundo, obra);
         break;
+      }
       case 'pescador':
         atividade = 'pescar';
         local = meio(proximo('pescar', prontas(mundo, 'pier')));
@@ -177,55 +191,27 @@ export function posicionar(mundo) {
         }
     }
     local ??= lar;
+    // Quem ficou do outro lado do rio, sem ponte, não vai trabalhar.
+    p.isolado = Boolean(casa) && !ligadaAoCentro(mundo, casa);
+    if (p.isolado) [atividade, local] = ['em_casa', lar];
+    p.descanso = { x: local.x, y: local.y };
     Object.assign(p, { x: lar.x, y: lar.y, rotina: { atividade, x: local.x, y: local.y } });
   }
 }
 
-/** Recua em direção ao centro até sair da água. */
+/** Recua em direção ao centro até um lugar aonde se chega a pé. */
 function terraFirme(mundo, x, y) {
-  const { largura, altura } = mundo.terreno;
-  const { agua } = indice(mundo);
+  const { largura } = mundo.terreno;
   const { centro } = mundo;
+  const mapa = regioes(mundo);
   for (let parte = 1; parte > 0; parte -= 0.1) {
     const px = centro.x + (x - centro.x) * parte;
     const py = centro.y + (y - centro.y) * parte;
-    if (px < 0 || py < 0 || px >= largura || py >= altura) continue;
-    if (!agua[Math.floor(py) * largura + Math.floor(px)]) return { x: px, y: py };
+    if (podeAndar(mundo, px, py) && mapa[Math.floor(py) * largura + Math.floor(px)] === regiaoDoCentro(mundo)) {
+      return { x: px, y: py };
+    }
   }
   return centro;
-}
-
-const DIA_COLHEITA = 195;
-
-/** Estágios do plantio e a colheita, que é o grande dia do ano. */
-export function cuidarDosCampos(mundo) {
-  if (mundo.dia === 0) for (const p of mundo.pessoas) p.lavoura = 0;
-  if (mundo.dia < DIA_COLHEITA) {
-    for (const p of mundo.pessoas) if (p.profissao === 'lavrador') p.lavoura += produtividade(p);
-  }
-  const estagio = { 30: 'broto', 65: 'verde', 150: 'maduro' }[mundo.dia];
-  if (estagio) for (const campo of cultivados(mundo)) campo.estagio = estagio;
-  if (mundo.dia !== DIA_COLHEITA) return;
-
-  const { producaoPorCampo, camposPorLavrador } = mundo.configuracao.comida;
-  const campos = cultivados(mundo);
-  const esperado = (campos.length / camposPorLavrador) * DIA_COLHEITA * RENDIMENTO_MEDIO;
-  const lavoura = mundo.pessoas.reduce((soma, p) => soma + p.lavoura, 0);
-  const cuidado = campos.length ? Math.min(1.15, lavoura / esperado) : 0;
-  const clima = Math.max(0.4, Math.min(1.35, normal(mundo, mundo.climaAnterior < 0.75 ? 0.85 : 1, 0.19)));
-  mundo.climaAnterior = clima; // anos ruins costumam vir em sequência
-  let colhido = 0;
-  for (const campo of campos) {
-    colhido += producaoPorCampo * (campo.fertilidade / 100) * cuidado * clima * bonusOficina(mundo);
-    campo.estagio = 'colhido';
-  }
-  // Cada um leva para casa conforme o que trabalhou na terra.
-  if (lavoura > 0) {
-    repartirColheita(mundo, new Map(mundo.pessoas.map((p) => [p, (colhido * p.lavoura) / lavoura])));
-  }
-  mundo.ultimaColheita = Math.round(colhido);
-  if (clima < 0.72) registrar(mundo, 'colheita', 'O verão foi frio e a colheita foi fraca. O inverno preocupa.');
-  else if (clima > 1.25) registrar(mundo, 'colheita', 'Colheita farta! Os depósitos estão cheios.');
 }
 
 export function cuidarDaMadeira(mundo) {
@@ -235,7 +221,8 @@ export function cuidarDaMadeira(mundo) {
       p.alvoCorte = null;
       continue;
     }
-    if (p.alvoCorte == null || mundo.madeira[p.alvoCorte] <= MATA_RESTANTE) {
+    if (p.alvoCorte == null || mundo.madeira[p.alvoCorte] <= MATA_RESTANTE ||
+      regioes(mundo)[p.alvoCorte] !== regiaoDoCentro(mundo)) {
       p.alvoCorte = procurarArvores(mundo);
       if (p.alvoCorte == null) continue;
       const { largura } = mundo.terreno;
@@ -255,11 +242,13 @@ export function cuidarDaMadeira(mundo) {
 
 function procurarArvores(mundo) {
   const { ocupacao, matasPorDistancia } = indice(mundo);
+  const mapa = regioes(mundo);
+  const aqui = regiaoDoCentro(mundo);
   let melhor = null;
   let menor = Infinity;
   for (const { celula, distancia } of matasPorDistancia) {
     if (distancia - 5 >= menor) break; // mata cheia vale no máximo 5 células de caminhada
-    if (mundo.madeira[celula] < MATA_MINIMA || ocupacao[celula] !== LIVRE) continue;
+    if (mundo.madeira[celula] < MATA_MINIMA || mapa[celula] !== aqui || ocupacao[celula] !== LIVRE) continue;
     const custo = distancia - mundo.madeira[celula] * 0.05;
     if (custo < menor) {
       menor = custo;
