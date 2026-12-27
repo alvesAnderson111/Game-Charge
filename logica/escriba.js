@@ -1,6 +1,6 @@
 // A linhagem dos escribas. O ofício passa de pai ou mãe para filho desde o
 // primeiro dia, e tudo o que importa na vila é escrito com a voz de quem segura a pena.
-import { chance, escolher, sortear } from './aleatorio.js';
+import { chance, escolher } from './aleatorio.js';
 import { buscarPessoa, nomeCompleto, registrar } from './estado.js';
 import { TRACOS, lembrar, sentimento } from './mente.js';
 
@@ -217,9 +217,6 @@ function contar(mundo, escriba, evento) {
   return evento.texto;
 }
 
-// Mudanças de casa são miudezas, e as festas se repetem todo ano.
-const CHANCE_DE_ESCREVER = { casa: 0, festa: 0.2 };
-
 /** No fim do dia, o escriba passa a limpo o que aconteceu. */
 export function escreverODia(mundo) {
   const { escriba } = mundo;
@@ -232,7 +229,6 @@ export function escreverODia(mundo) {
   const autor = buscarPessoa(mundo, escriba.titularId);
   if (!autor?.vivo) return; // sem ninguém que escreva, a página fica em branco
   for (const evento of novos) {
-    if (sortear(mundo) >= (CHANCE_DE_ESCREVER[evento.tipo] ?? 1)) continue;
     anotar(mundo, autor, evento.tipo, contar(mundo, autor, evento), {
       marco: mundo.marcos.includes(evento), pessoas: evento.pessoas,
     });
@@ -244,6 +240,22 @@ function anotar(mundo, autor, tipo, texto, { marco = false, pessoas = [] } = {})
   mundo.livro.registros.push({
     ano: mundo.ano, dia: mundo.dia, tipo, texto, marco, pessoas, escriba: nomeCompleto(autor),
   });
+}
+
+/** Até a versão 2 o escriba pulava festas e mudanças de casa. Escreve as que a vila ainda lembra. */
+export function completarLivro(mundo) {
+  const { livro, escriba } = mundo;
+  const escritos = new Set(livro.registros.map((r) => `${r.ano}/${r.dia}/${r.tipo}`));
+  for (const e of mundo.eventos) {
+    if (!['festa', 'casa'].includes(e.tipo) || e.ano < livro.deAno || e.id > escriba.ultimoEvento) continue;
+    if (escritos.has(`${e.ano}/${e.dia}/${e.tipo}`)) continue;
+    const autor = escriba.lista.findLast((a) => a.de <= e.ano);
+    const depois = livro.registros.findIndex((r) => r.ano > e.ano || (r.ano === e.ano && r.dia > e.dia));
+    livro.registros.splice(depois < 0 ? livro.registros.length : depois, 0, {
+      ano: e.ano, dia: e.dia, tipo: e.tipo, texto: e.texto, marco: false, pessoas: e.pessoas, escriba: autor.nome,
+    });
+    livro.ateAno = Math.max(livro.ateAno, e.ano);
+  }
 }
 
 /** Último dia do inverno: o balanço do ano, e às vezes um livro que se fecha. */
