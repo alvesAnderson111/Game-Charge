@@ -24,6 +24,8 @@ export function criarPessoas(terreno, caminhos) {
   const cMadeira = juntar([[0.1, 0.36], [0.16, 0.33], [0.13, 0.41]].flatMap(([x, y]) => [peca(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 6), '#8a5a35', x, y, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.026, 0.026, 0.51, 6), '#e6c08a', x, y, 0, 0, Math.PI / 2)]));
   const cComida = juntar([peca(new THREE.CylinderGeometry(0.1, 0.075, 0.1, 8), '#b07a42', 0, 0.2, 0.15), ...[0, 1, 2, 3].map((i) => caixa(0.06, 0.05, 0.06, ['#f2c94e', '#d8433f', '#86b83a', '#e08f2f'][i], Math.cos(i * 1.57) * 0.045, 0.24, 0.15 + Math.sin(i * 1.57) * 0.045))]);
   const cFerro = juntar([caixa(0.2, 0.07, 0.1, '#6d7a86', 0, 0.18, 0.15), caixa(0.14, 0.05, 0.08, '#94a1ac', 0, 0.25, 0.15)]);
+  // so bate quem esta mesmo construindo, fabricando, cortando ou lavrando; `som` e o barulho de cada golpe
+  const GOLPE = { construir: { com: 'martelo', som: 'martelo' }, fabricar: { com: 'martelo', som: 'martelo' }, cortar_lenha: { com: 'machado', som: 'machado' }, lavrar: { com: 'enxada' } };
   const OFICIO = { lenhador: 'machado', lavrador: 'enxada', construtor: 'martelo', artesao: 'martelo', pescador: 'vara', pastor: 'cajado' }, CARGA = { madeira: 'cMadeira', comida: 'cComida', ferro: 'cFerro' };
   const grupo = new THREE.Group(), malhas = {};
   for (const [n, g] of Object.entries({ pernas, tunica, vestido, rosto, curto, longo, machado, enxada, martelo, vara, cajado, cMadeira, cComida, cFerro })) {
@@ -92,7 +94,7 @@ export function criarPessoas(terreno, caminhos) {
           }
           x = v.x; y = v.y; v.tempo = 0;
         } else if (v.nome === 'casa') continue;                         // entrou em casa
-        else if (v.volta) { trabalhando = OFICIO[p.profissao] && v.nome !== 'festa' && v.nome !== 'entrega' && !/visit|passe|rez|descans|festej/.test(p.atividade || '');   // trabalha ou brinca em volta
+        else if (v.volta) { trabalhando = v.nome.startsWith('dia') && GOLPE[v.fazendo];   // trabalha ou brinca em volta
           v.tempo += dt; const w = p.idade < 8 ? 0.9 : 0.25, a = v.tempo * w, r = v.volta * Math.min(1, v.tempo * 0.5);
           x += Math.sin(a) * r * 0.9; y += Math.sin(a * 0.7) * r * 0.4;
           if (caminhos.bloqueado(x, y)) { x = v.x; y = v.y; }
@@ -104,16 +106,18 @@ export function criarPessoas(terreno, caminhos) {
         por('pernas', c.set(B)); por(a.mulher ? 'vestido' : 'tunica', a.roupa); por('rosto', a.pele); por(a.mulher ? 'longo' : 'curto', p.idade > 58 ? c.set('#dcdcd4') : a.cabelo);
         onde.set(p.id, o.position.clone());
         if (v.carga && CARGA[v.carga]) por(CARGA[v.carga], c.set(B));
-        else if (OFICIO[p.profissao] && v.nome !== 'festa' && v.nome !== 'casa') {
-          if (trabalhando && !/vara|cajado/.test(OFICIO[p.profissao])) { o.rotation.set(Math.max(-0.25, Math.sin(tempo * 4 + s * 9)) * 0.45, v.giro, 0, 'YXZ'); o.updateMatrix(); }
-          por(OFICIO[p.profissao], c.set(B)); o.rotation.order = 'XYZ';
+        else if ((trabalhando || OFICIO[p.profissao]) && v.nome !== 'festa' && v.nome !== 'casa') {
+          if (trabalhando) {
+            const golpe = Math.floor((tempo * 4 + s * 9 - 1.4) / 6.283); if (golpe !== v.golpe) { if (v.golpe != null && trabalhando.som) this.aoBater?.(trabalhando.som, o.position); v.golpe = golpe; }
+             o.rotation.set(Math.max(-0.25, Math.sin(tempo * 4 + s * 9)) * 0.45, v.giro, 0, 'YXZ'); o.updateMatrix(); }
+          por(trabalhando ? trabalhando.com : OFICIO[p.profissao], c.set(B)); o.rotation.order = 'XYZ';
         }
         if (p.id === this.escolhida) { anel.visible = true; anel.position.copy(o.position); anel.position.y += 0.03; }
       }
       // poucas buscas por quadro, para a tela nao engasgar de manha
       for (let i = 0; i < 6 && fila.length; i++) {
         const { v, p } = fila.shift(); v.espera = false; if (vidas.get(p.id) !== v) continue;
-        const quer = vontade(p, hora); v.nome = quer.nome; v.carga = quer.nome === 'entrega' ? p.carga : null; v.rota = caminhos.tracar(v, quer); v.i = 0;
+        const quer = vontade(p, hora); v.nome = quer.nome; v.fazendo = p.atividade; v.golpe = null; v.carga = quer.nome === 'entrega' ? p.carga : null; v.rota = caminhos.tracar(v, quer); v.i = 0;
         let d = 0; for (let k = 1; k < v.rota.length; k++) d += Math.hypot(v.rota[k].x - v.rota[k - 1].x, v.rota[k].y - v.rota[k - 1].y);
         v.passo = Math.max(PASSO * (0.85 + sorte(p.id, 15) * 0.3), d / 32);   // quem vai longe aperta o passo
         this.aoTracar?.(v.rota);

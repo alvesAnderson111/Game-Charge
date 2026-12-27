@@ -1,7 +1,7 @@
 // Junta tudo. So le o mundo; nunca o altera.
 import * as THREE from './lib/three.module.js';
 import { comum } from './neve.js';
-import { aparenciaDoAno, sol, luzDoDia } from './estacoes.js';
+import { aparenciaDoAno, sol, luzDoDia, lampiao } from './estacoes.js';
 import { criarTerreno } from './terreno.js';
 import { criarArvores } from './arvores.js';
 import { criarConstrucoes } from './construcoes.js';
@@ -30,6 +30,12 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), animais = criarAnimais(terreno, caminhos);
   const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), rio = criarRio(terreno);
   pessoas.aoTracar = pranchas.cruzar;
+  // cada barulho nasce de algo que aconteceu na cena, e enfraquece longe do centro da vista
+  const soar = (nome, p) => {
+    if (!s.aoSoar) return; const v = new THREE.Vector3(p.x, p.y, p.z).project(camera.camera), d = Math.hypot(v.x, v.y);
+    s.aoSoar(nome, grampo(1.25 - d * 0.85) * grampo(1.35 - camera.vao / 40), v.x);
+  };
+  pessoas.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
   cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, pranchas.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
@@ -37,7 +43,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const camera = criarCamera(tela, terreno);
   camera.ir({ x: dadosTerreno.inicio.x - 96, z: dadosTerreno.inicio.y - 96 }, true);
 
-  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null, cheia: 0, sombraACada: 1 };
+  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null, cheia: 0, sombraACada: 1, aoSoar: null };
   const grampo = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
   let predios = [], madeiraEm = () => 0;
@@ -73,6 +79,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     luz.color.copy(comSol ? lz.sol : LUA); luz.intensity = (comSol ? lz.forca : lz.lua) * (1 - 0.62 * cinza);
     luz.color.lerp(NUBLADO, cinza * 0.7 * dia);
     ceu.color.copy(lz.ceu); ceu.groundColor.copy(lz.chao); ceu.intensity = lz.forcaCeu * (1 + 0.12 * cinza * dia);
+    if (clima.clarao > 0) { const c = Math.floor(clima.clarao * 6) % 2 ? clima.clarao : clima.clarao * 0.4; luz.intensity += c * 2; ceu.intensity += c * 2.2; }
     cena.background.copy(lz.fundo).lerp(FUNDO_CINZA, cinza * 0.6 * dia);
     comum.uCeu.value.copy(cena.background).multiplyScalar(0.55 * (0.35 + 0.65 * dia)); comum.uSolVisivel.value = (comSol ? Math.min(1, lz.forca) : lz.lua * 0.25) * (1 - cinza);
     const raio = Math.min(150, camera.vao * 0.95 + 8);
@@ -92,19 +99,21 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   /** O que se ouve de onde a camera esta: cada som de 0 a 1. */
   function ouvir() {
     const cx = camera.centro.x + 96, cy = camera.centro.z + 96, perto = grampo(1.25 - camera.vao / 60, 0.12, 1), raio = 3 + camera.vao * 0.5, e = clima.estado;
-    let agua = 0, mata = 0, casas = 0;
+    let agua = 0, mata = 0, lareira = 0;
     for (let i = 0; i < 90; i++) {
       const r = raio * Math.sqrt(i / 90), g = i * 2.4, x = cx + Math.cos(g) * r, y = cy + Math.sin(g) * r; if (x < 0 || y < 0 || x >= 192 || y >= 192) continue;
       const v = terreno.corrente.em(x, y), f = 1 - r / raio * 0.6; agua = Math.max(agua, grampo(Math.hypot(v.x, v.y) * 1.8 + (terreno.molhado(x, y).agua ? 0.15 : 0)) * f);
       if (madeiraEm(x, y) > 30) mata += 1 / 40;
     }
-    for (const b of predios) if (b.estado === 'pronta' && b.tipo !== 'ponte' && b.tipo !== 'pier' && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) < raio) casas++;
+    // lareira: a de cada casa acesa; no frio ela queima o dia todo
+    for (const b of predios) if (b.estado === 'pronta' && (b.tipo === 'casa' || b.tipo === 'oficina')) {
+      const d = Math.hypot(b.x + 1 - cx, b.y + 1 - cy); if (d < raio) lareira = Math.max(lareira, Math.max(lampiao(b.id, s.hora, comum.uNoite.value), 0.6 * comum.uGelo.value) * (1 - d / raio * 0.7));
+    }
     const noite = comum.uNoite.value, quente = 1 - comum.uGelo.value, calma = 1 - Math.max(e.chuva, e.neve);
     return {
-      rio: agua * perto * (1 + s.cheia * 0.4) * (1 - 0.5 * comum.uGelo.value), chuva: e.chuva, raios: e.chuva > 0.7 ? e.vento : 0,
-      vento: 0.12 + e.vento * 0.45 + e.neve * 0.5 + (1 - perto) * 0.35, passaros: (0.25 + grampo(mata)) * (1 - noite) * quente * calma * perto,
-      noite: noite * quente * calma * (0.4 + 0.6 * perto), fogo: Math.min(1, casas / 3) * grampo(1.3 - camera.vao / 14) * Math.max(noite, 0.35 * comum.uGelo.value, 0.1),
-      vila: Math.min(1, casas / 8) * (1 - noite) * perto * (1 - 0.6 * e.chuva),
+      rio: agua * perto * (1 + s.cheia * 0.4) * (1 - 0.5 * comum.uGelo.value), chuva: e.chuva,
+      vento: 0.12 + e.vento * 0.45 + e.neve * 0.5 + (1 - perto) * 0.35, passaros: (0.15 + grampo(mata)) * (1 - noite) * quente * calma * perto,
+      noite: noite * quente * calma * (0.4 + 0.6 * perto), fogo: lareira * grampo(1.4 - camera.vao / 16),
     };
   }
   /** Pessoa mais perto do ponto da tela (em pixels da pagina), ou null. */

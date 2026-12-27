@@ -1,10 +1,12 @@
-// Som ambiente: cada som sobe e desce conforme o lugar que a camera olha, a
-// hora, a estacao e o tempo. Usa os arquivos de som/lista.json; o que faltar
-// la toca uma versao simples, feita aqui com ruido e osciladores.
-const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3, vila: 0.4 };
+// Som do vale. Os continuos (rio, chuva, fogo...) sobem e descem conforme o que
+// ha onde a camera olha; os outros tocam no instante em que a coisa acontece.
+// Usa os arquivos de som/lista.json; o que faltar la toca uma versao simples,
+// feita aqui com ruido e osciladores.
+const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3 };
+const EVENTO = { trovao: 0.8, martelo: 0.5, machado: 0.5, arvore: 0.7, ovelha: 0.35, vaca: 0.4 };
 const grampo = (v) => Math.min(1, Math.max(0, v));
 
-/** ouvir() devolve quanto cada som deve soar agora, de 0 a 1, e `raios` se ha tempestade. */
+/** ouvir() devolve quanto cada som continuo deve soar agora, de 0 a 1. */
 export function criarSom(ouvir) {
   let ctx = null, mestre, ruido, volume = 0.7, ligado = false, lista = {}, relogio = 0;
   const canais = {}, gravados = {};
@@ -42,18 +44,40 @@ export function criarSom(ouvir) {
     passaros: (g) => { if (Math.random() > 0.13) return; const b = 2300 + Math.random() * 2200, n = 2 + Math.random() * 5 | 0, sobe = Math.random() < 0.5 ? 1.25 : 0.8; for (let i = 0; i < n; i++) nota(g, b * (1 + Math.random() * 0.1), b * sobe, 0.08, 0.12, i * 0.12); },
     noite: (g) => { if (Math.random() < 0.5) for (let i = 0; i < 3; i++) nota(g, 4300, 4350, 0.03, 0.16, i * 0.045); if (Math.random() < 0.006) { nota(g, 420, 360, 0.35, 0.25); nota(g, 400, 330, 0.8, 0.25, 0.55); } },
     fogo: (g) => { if (Math.random() < 0.6) batida(g, 1500 + Math.random() * 2500, 0.03, 0.5 + Math.random(), Math.random() * 0.2); },
-    vila: (g) => { if (Math.random() < 0.05) for (let i = 0; i < 4; i++) batida(g, 850, 0.07, 1.1, i * 0.42, 7); },
   };
-  function trovao() {
-    if (gravados.trovao) { const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 0.5 + Math.random() * 0.4; s.buffer = gravados.trovao; s.connect(g).connect(mestre); s.start(); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(), t = agora(), f = filtro('lowpass', 130, 0.5, g); s.buffer = ruido; s.loop = true; s.loopEnd = 3.75;
-    g.connect(mestre); g.gain.setValueAtTime(0.0001, t); for (const [a, v] of [[0.15, 1.6], [0.6, 0.6], [1.1, 1.3], [2.4, 0.5], [6, 0.0001]]) g.gain.exponentialRampToValueAtTime(v, t + a); s.connect(f); s.start(t); s.stop(t + 6.1);
+  /** Versao simples dos acontecimentos; bicho sem gravacao fica mudo. */
+  const imitar = {
+    martelo: (g, a) => { batida(g, 900, 0.08, 2.2, a, 6); batida(g, 320, 0.05, 1.4, a, 2); },
+    machado: (g, a) => { batida(g, 420, 0.11, 2.6, a, 3); batida(g, 1700, 0.03, 0.8, a, 1); },
+    arvore: (g, a) => { for (let i = 0; i < 6; i++) batida(g, 1200 + Math.random() * 900, 0.04, 0.6, a + i * 0.16 + Math.random() * 0.1); batida(g, 110, 0.7, 5, a + 1.25, 0.8); batida(g, 700, 0.5, 0.7, a + 1.25, 0.5); },
+    trovao: (g, a) => {
+      const s = ctx.createBufferSource(), v = ctx.createGain(), t = agora() + a; s.buffer = ruido; s.loop = true; s.loopEnd = 3.75; v.connect(g);
+      v.gain.setValueAtTime(0.0001, t); for (const [q, f] of [[0.15, 1.6], [0.6, 0.6], [1.1, 1.3], [2.4, 0.5], [6, 0.0001]]) v.gain.exponentialRampToValueAtTime(f, t + q);
+      s.connect(filtro('lowpass', 130, 0.5, v)); s.start(t); s.stop(t + 6.1);
+    },
+  };
+  let tocando = 0;
+  /** Algo aconteceu agora: `forca` de 0 a 1 pela distancia, `lado` de -1 (esquerda) a 1. */
+  function evento(nome, forca = 1, lado = 0, atraso = 0) {
+    if (!ligado || ctx.state !== 'running' || forca < 0.03 || tocando > 14 || !(gravados[nome] || imitar[nome])) return false;
+    const g = ctx.createGain(), p = ctx.createStereoPanner(); g.gain.value = forca * EVENTO[nome]; p.pan.value = Math.max(-0.8, Math.min(0.8, lado)); g.connect(p).connect(mestre);
+    tocando++; const dura = (gravados[nome]?.duration || 6.5) + atraso; setTimeout(() => { tocando--; g.disconnect(); p.disconnect(); }, dura * 1000 + 200);
+    if (gravados[nome]) { const s = ctx.createBufferSource(); s.buffer = gravados[nome]; s.playbackRate.value = nome === 'trovao' ? 1 : 0.94 + Math.random() * 0.12; s.connect(g); s.start(agora() + atraso); } else imitar[nome](g, atraso);
+    return true;
+  }
+  /** Funde o fim no comeco, para a repeticao nao ter emenda nem o silencio que o MP3 acrescenta. */
+  function emendar(b) {
+    const n = b.numberOfChannels, d0 = b.getChannelData(0); let i0 = 0, i1 = d0.length - 1;
+    while (i0 < i1 && Math.abs(d0[i0]) < 1e-4) i0++; while (i1 > i0 && Math.abs(d0[i1]) < 1e-4) i1--;
+    const f = Math.min(Math.floor(b.sampleRate * 0.6), Math.floor((i1 - i0) / 4)), l = i1 - i0 - f, r = ctx.createBuffer(n, l, b.sampleRate);
+    for (let c = 0; c < n; c++) { const de = b.getChannelData(c), para = r.getChannelData(c); for (let i = 0; i < l; i++) para[i] = i < f ? de[i0 + i] * Math.sqrt(i / f) + de[i0 + l + i] * Math.sqrt(1 - i / f) : de[i0 + i]; }
+    return r;
   }
 
   async function carregar() {
     try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
     for (const n in lista) fetch(`./som/${lista[n]}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
-      .then((b) => { gravados[n] = b; if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
+      .then((b) => { gravados[n] = FORCA[n] ? emendar(b) : b; if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
   }
   function passo() {
     if (ctx.state !== 'running') return;
@@ -66,7 +90,6 @@ export function criarSom(ouvir) {
       if (c.alvo > 0.004 && !gravados[n]) soltos[n]?.(c.g);
       if (c.alvo <= 0.004 && c.fonte && c.g.gain.value < 0.002) { c.fonte.forEach((s) => s.stop()); c.fonte = null; }
     }
-    if (e.raios > 0.6 && Math.random() < 0.02) trovao();
   }
   return {
     get ligado() { return ligado; },
@@ -78,6 +101,6 @@ export function criarSom(ouvir) {
       else { clearInterval(relogio); setTimeout(() => { if (!ligado) ctx.suspend(); }, 700); }
       mestre.gain.setTargetAtTime(sim ? volume : 0, agora(), 0.2);
     },
-    canais, gravados,
+    evento, canais, gravados,
   };
 }

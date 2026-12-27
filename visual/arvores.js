@@ -65,13 +65,13 @@ export function criarArvores(t, terreno) {
   const TOCOS = 1500, tocos = new THREE.InstancedMesh(gToco, materialNeve({ vertexColors: true }, { neve: 0.8 }), TOCOS), cortadas = new Set();
   tocos.count = 0; tocos.castShadow = tocos.receiveShadow = true; tocos.frustumCulled = false; grupo.add(tocos);
   const gToras = juntar([0, 1, 2].flatMap((i) => [peca(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 7), '#8a5a35', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.045, 0.045, 0.63, 7), '#e6c08a', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2)]));
-  const quedas = []; let estreia = true;
+  const quedas = []; let estreia = true, aoCair = null;
   function tombar(a, pinheiro, s) {
     if (quedas.length > 12) return;
     const g = new THREE.Group(), corpo = new THREE.Group(); g.position.set(a.px - N / 2, a.h, a.py - N / 2); g.rotation.y = a.g; g.scale.setScalar(s);
     for (const m of pinheiro ? [new THREE.Mesh(gPinus, mPinus)] : [new THREE.Mesh(gTronco, mTronco), new THREE.Mesh(gCopa, mCopa)]) { m.castShadow = true; corpo.add(m); }
     const toras = new THREE.Mesh(gToras, mTronco); toras.position.z = 0.5; toras.visible = false; toras.castShadow = true;
-    g.add(corpo, toras); grupo.add(g); quedas.push({ g, corpo, toras, t: 0 });
+    g.add(corpo, toras); grupo.add(g); quedas.push({ g, corpo, toras, t: 0 }); aoCair?.(g.position);
   }
 
   const o = new THREE.Object3D(), atual = new Map();
@@ -111,6 +111,7 @@ export function criarArvores(t, terreno) {
       }
       tocos.instanceMatrix.needsUpdate = true;
     },
+    set aoCair(f) { aoCair = f; },
     quadro(dt) {
       for (let i = quedas.length - 1; i >= 0; i--) {
         const q = quedas[i]; q.t += dt;

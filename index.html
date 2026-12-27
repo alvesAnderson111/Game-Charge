@@ -66,7 +66,8 @@ try {
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
   // so mostra o link da pagina que existe nesta publicacao
   for (const a of document.querySelectorAll('#info nav a')) fetch(a.href, { method: 'HEAD' }).then((r) => { a.hidden = !r.ok; if (r.ok && a.href.includes('arvore')) temArvore = true; }).catch(() => {});
-  const som = criarSom(cena.ouvir), lembrar = (v) => { try { localStorage.setItem('som', v); } catch { /* sem memoria no navegador */ } };
+  const som = criarSom(cena.ouvir); cena.estado.aoSoar = som.evento;
+  const lembrar = (v) => { try { localStorage.setItem('som', v); } catch { /* sem memoria no navegador */ } };
   const alternar = (sim) => { som.ligar(sim); $('som').textContent = sim ? 'Desligar o som' : 'Ligar o som'; $('som').setAttribute('aria-pressed', sim); };
   $('som').onclick = () => { const sim = !som.ligado; alternar(sim); lembrar(sim ? '1' : ''); };
   // quem deixou ligado ouve de novo no primeiro toque

@@ -17,6 +17,8 @@ const ESPECIES = {
   urso: { max: 10, cores: ['#5b3b28', '#6b482f', '#4a3022'], passo: 0.35, forma: () => [...patas(0.09, 0.15, 0.14, '#3a261b', 0.08), caixa(0.28, 0.26, 0.46, B, 0, 0.12, 0), caixa(0.2, 0.19, 0.18, B, 0, 0.25, 0.28), caixa(0.1, 0.08, 0.08, '#b08c62', 0, 0.26, 0.39), ...[-1, 1].map((d) => caixa(0.05, 0.05, 0.03, B, d * 0.08, 0.43, 0.28)), ...olhos(0.05, 0.37, 0.375)] },
 };
 
+const VOZ = { ovelhas: 'ovelha', vacas: 'vaca' };
+
 export function criarAnimais(terreno, caminhos) {
   const N = terreno.N, grupo = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color(), malhas = {}, bichos = new Map();
   for (const [n, e] of Object.entries(ESPECIES)) {
@@ -51,6 +53,7 @@ export function criarAnimais(terreno, caminhos) {
             if (d < passo + 0.02 || caminhos.bloqueado(nx + dx / (d || 1) * 0.2, ny + dy / (d || 1) * 0.2) || caminhos.bloqueado(nx, ny)) { v.alvo = null; v.espera = 1 + Math.random() * 7; }
             else { v.x = nx; v.y = ny; anda = true; const g = Math.atan2(dx, dy); v.giro += Math.atan2(Math.sin(g - v.giro), Math.cos(g - v.giro)) * Math.min(1, dt * 5); }
           } else if ((v.espera -= dt * (escuro > 0.6 ? 0.25 : 1)) < 0) v.alvo = lugar(b, raio);
+          if (VOZ[b.especie] && (v.voz = (v.voz ?? 5 + Math.random() * 60) - dt * (escuro > 0.6 ? 0.15 : 1)) < 0) { v.voz = 30 + Math.random() * 60; this.aoBerrar?.(VOZ[b.especie], { x: v.x - N / 2, y: terreno.altura(v.x, v.y), z: v.y - N / 2 }); }
           const filhote = i >= b.quantidade - b.filhotes, s = sorte(i, b.chave.length + 3), f = tempo * (e.salta ? 9 : 6) + s * 9;
           o.position.set(v.x - N / 2, terreno.altura(v.x, v.y) + (anda ? Math.abs(Math.sin(f)) * (e.salta ? 0.09 : 0.018) : 0), v.y - N / 2);
           // parado, abaixa de vez em quando para pastar

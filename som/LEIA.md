@@ -1,11 +1,15 @@
 # Sons do vale
 
-`lista.json` diz quais sons têm arquivo gravado, por exemplo:
+`lista.json` diz quais sons têm arquivo gravado. Todo som depende do que acontece
+na parte do vale que a pessoa está olhando.
 
-```json
-{ "rio": "rio.mp3", "chuva": "chuva.mp3" }
-```
+Contínuos, repetidos sem emenda: `rio` (água corrente por perto), `passaros` (de dia,
+fora do inverno e da chuva), `chuva`, `vento`, `fogo` (casa com lareira acesa por perto)
+e `noite` (noites sem gelo nem chuva).
 
-Nomes aceitos: `rio`, `passaros`, `chuva`, `trovao`, `vento`, `fogo`, `noite`, `vila`.
-O que não estiver na lista toca uma versão simples, feita por código em `visual/som.js`.
-Todos se repetem sem parar, menos `trovao`, que toca uma vez a cada raio.
+De uma vez só, na hora do acontecimento: `trovao` (depois do clarão), `martelo` (cada
+batida de quem constrói ou fabrica), `machado` (cada golpe de quem corta lenha), `arvore`
+(árvore que cai), `ovelha` e `vaca` (só quando há o bicho na tela).
+
+Sem arquivo, `ovelha` e `vaca` ficam mudos; os outros tocam uma versão simples feita em
+`visual/som.js`. Para trocar um som, ponha o arquivo aqui e cite-o na lista.

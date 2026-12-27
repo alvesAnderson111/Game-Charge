@@ -1,1 +1,9 @@
-{}
+{
+  "rio": "rio.mp3",
+  "passaros": "passaros.mp3",
+  "chuva": "chuva.mp3",
+  "vento": "vento.mp3",
+  "fogo": "fogo.mp3",
+  "noite": "noite.mp3",
+  "trovao": "trovao.mp3"
+}
