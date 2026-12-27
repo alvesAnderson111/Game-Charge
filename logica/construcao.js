@@ -1,8 +1,10 @@
 // Onde e como a vila cresce: escolha de lugar, obras, caminhos e ruínas.
 import { sortear, chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
+import { guardaVazia } from './armazem.js';
 import { faltaMaterial } from './carga.js';
 import { lembrar, produtividade } from './mente.js';
+import { faltasDaVila } from './necessidades.js';
 import {
   VIZINHOS, buscarCaminho, celulaDaPorta, celulaEm, ligadaAoCentro, regiaoDoCentro, regioes,
 } from './passagem.js';
@@ -26,6 +28,10 @@ export const PROJETOS = {
   oficina: { madeira: 40, trabalho: 200, nome: 'uma oficina' },
   ponte: { madeira: 60, trabalho: 260, nome: 'uma ponte' },
   igreja: { madeira: 120, trabalho: 700, nome: 'um templo de madeira' },
+  poco: { madeira: 8, trabalho: 70, nome: 'um poço', lado: 1 },
+  curral: { madeira: 24, trabalho: 80, nome: 'um curral', lado: 3 },
+  sauna: { madeira: 35, trabalho: 160, nome: 'uma casa de banhos' },
+  salao: { madeira: 80, trabalho: 420, nome: 'um salão' },
 };
 
 function areaServe(mundo, area, folga) {
@@ -86,8 +92,13 @@ function lugarParaConstrucao(mundo, tipo) {
   // Edifícios públicos disputam o centro; casas aceitam ficar um pouco mais longe.
   const irregular = tipo === 'casa' ? 5 : 1;
   const minimo = tipo === 'casa' ? 3.5 : 2.5;
-  return melhorLugar(mundo, 2, 2, 2, (area, distancia) =>
+  const { lado = 2 } = PROJETOS[tipo];
+  const iguais = mundo.construcoes.filter((c) => c.tipo === tipo && tipo !== 'casa');
+  const longe = tipo === 'curral' ? 10 : 0; // cheiro de bicho, só na beira da vila
+  return melhorLugar(mundo, lado, lado, 2, (area, distancia) =>
     distancia +
+    (distancia < longe ? 40 : 0) +
+    (iguais.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 14) ? 20 : 0) +
     (distancia < minimo ? 50 : 0) +
     mediaNaArea(mundo, area, mundo.madeira) / 25 +
     sortear(mundo) * irregular);
@@ -230,7 +241,8 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
     donos: [...donos],
-    ...(tipo === 'casa' ? { despensa: 0, lenha: 0 } : {}),
+    ...(tipo === 'casa' ? { despensa: 0, lenha: 0, agua: 5, ajuda: false } : {}),
+    ...(tipo === 'armazem' || tipo === 'celeiro' ? { guarda: guardaVazia() } : {}),
     rota: [],
   };
   limparMata(mundo, lugar);
@@ -239,6 +251,16 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
   obra.rota = tracarTrilha(mundo, celulaDaPorta(mundo, obra));
   refazerOcupacao(mundo);
   return obra;
+}
+
+/** O chão perto da praça onde a vila empilha o que ainda não tem telhado. */
+export function abrirPatio(mundo) {
+  const lugar = melhorLugar(mundo, 2, 2, 1, (area, distancia) =>
+    distancia + (distancia < 4.5 ? 50 : 0) + mediaNaArea(mundo, area, mundo.madeira) / 25);
+  if (!lugar) throw new Error('Não há lugar para o pátio perto do início');
+  limparMata(mundo, lugar);
+  mundo.patio = { ...lugar, guarda: guardaVazia() };
+  refazerOcupacao(mundo);
 }
 
 /** O que um campo tem antes de ser semeado. */
@@ -287,21 +309,19 @@ export function planejarObras(mundo) {
     (ilhadas || mundo.recursos.madeira >= PROJETOS.ponte.madeira) && iniciarObra(mundo, 'ponte')) return;
   if (emObra.length >= limite) return;
 
-  const publicas = [
-    ['pier', populacao >= 8 ? Math.min(3, 1 + Math.floor(populacao / 60)) : 0],
-    ['armazem', populacao >= 20 ? 1 + Math.floor(populacao / 100) : 0],
-    ['celeiro', Math.floor(mundo.campos.length / 15)],
-    ['oficina', populacao >= 35 ? 1 + Math.floor(populacao / 100) : 0],
-    ['igreja', populacao >= 60 ? 1 : 0],
-  ];
-  for (const [tipo, desejadas] of publicas) {
-    if (tem(tipo) >= desejadas || mundo.recursos.madeira < PROJETOS[tipo].madeira * 0.6) continue;
-    if (iniciarObra(mundo, tipo)) return;
-  }
+  // Um teto para cada casal vem primeiro; depois, o que a vila mais sente falta.
   const [esposa] = casaisSemCasa(mundo);
-  if (esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5) {
+  const erguerCasa = () => esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 &&
     iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
+  if (!emObra.some((c) => c.tipo === 'casa') && erguerCasa()) return;
+  for (const { tipo, motivo } of faltasDaVila(mundo)) {
+    if (mundo.recursos.madeira < PROJETOS[tipo].madeira * 0.6) continue;
+    const obra = iniciarObra(mundo, tipo);
+    if (!obra) continue;
+    registrar(mundo, 'necessidade', motivo, { lugar: { x: obra.x, y: obra.y } });
+    return;
   }
+  erguerCasa();
 }
 
 export const faseDaObra = (progresso) => (progresso < 1 / 3 ? 1 : progresso < 2 / 3 ? 2 : 3);
@@ -340,7 +360,7 @@ function concluir(mundo, obra) {
       registrar(mundo, 'obra', `A vila terminou mais ${PROJETOS[obra.tipo].nome}.`, { lugar });
       return;
     }
-    primeiraVez(mundo, marco, `A vila ganhou ${PROJETOS[obra.tipo].nome}, a primeira de sua história.`.replace(/um (\S+), a primeira/, 'um $1, o primeiro'), { lugar });
+    primeiraVez(mundo, marco, `A vila ganhou ${PROJETOS[obra.tipo].nome}, a primeira de sua história.`.replace(/ um ([^,]+), a primeira/, ' um $1, o primeiro'), { lugar });
     return;
   }
   const dono = obra.donos.map((id) => buscarPessoa(mundo, id)).find((p) => p?.vivo);
@@ -381,7 +401,7 @@ function esvaziar(mundo, casa) {
   casa.donos = [];
   mundo.recursos.comida += casa.despensa;
   mundo.recursos.madeira += casa.lenha;
-  casa.despensa = casa.lenha = 0;
+  casa.despensa = casa.lenha = casa.agua = 0;
   casa.diaVazia = mundo.diaTotal;
 }
 

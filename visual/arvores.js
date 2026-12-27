@@ -64,17 +64,19 @@ export function criarArvores(t, terreno) {
   const gToco = juntar([peca(new THREE.CylinderGeometry(0.085, 0.11, 0.13, 7), '#7a4a2c', 0, 0.065, 0), peca(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 7), '#e6c08a', 0, 0.135, 0)]);
   const TOCOS = 1500, tocos = new THREE.InstancedMesh(gToco, materialNeve({ vertexColors: true }, { neve: 0.8 }), TOCOS), cortadas = new Set();
   tocos.count = 0; tocos.castShadow = tocos.receiveShadow = true; tocos.frustumCulled = false; grupo.add(tocos);
-  const gToras = juntar([0, 1, 2].flatMap((i) => [peca(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 7), '#8a5a35', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.045, 0.045, 0.63, 7), '#e6c08a', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2)]));
-  const quedas = []; let estreia = true;
+  const gTora = [0, 1, 2].map((i) => juntar([peca(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 7), '#8a5a35', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.045, 0.045, 0.63, 7), '#e6c08a', [0, 0.13, 0.065][i], i === 2 ? 0.17 : 0.06, 0, 0, Math.PI / 2)]));
+  const quedas = []; let estreia = true, aoCair = null;
   function tombar(a, pinheiro, s) {
-    if (quedas.length > 12) return;
+    if (quedas.length >= 40) grupo.remove(quedas.shift().g);
     const g = new THREE.Group(), corpo = new THREE.Group(); g.position.set(a.px - N / 2, a.h, a.py - N / 2); g.rotation.y = a.g; g.scale.setScalar(s);
     for (const m of pinheiro ? [new THREE.Mesh(gPinus, mPinus)] : [new THREE.Mesh(gTronco, mTronco), new THREE.Mesh(gCopa, mCopa)]) { m.castShadow = true; corpo.add(m); }
-    const toras = new THREE.Mesh(gToras, mTronco); toras.position.z = 0.5; toras.visible = false; toras.castShadow = true;
-    g.add(corpo, toras); grupo.add(g); quedas.push({ g, corpo, toras, t: 0 });
+    const toras = new THREE.Group(); toras.position.z = 0.5; toras.visible = false;
+    for (const t3 of gTora) { const m = new THREE.Mesh(t3, mTronco); m.castShadow = true; toras.add(m); }
+    g.add(corpo, toras); grupo.add(g); quedas.push({ g, corpo, toras, t: 0, x: a.px + Math.sin(a.g) * 0.5, y: a.py + Math.cos(a.g) * 0.5 }); aoCair?.(g.position);
   }
 
   const o = new THREE.Object3D(), atual = new Map();
+  const porCelula = new Map(); for (const a of [...lista.p, ...lista.b]) { if (!porCelula.has(a.k)) porCelula.set(a.k, []); porCelula.get(a.k).push(a); }
   let bloqueio = new Set();
   function tamanho(a, madeira) {
     if (bloqueio.has(a.k)) return 0;
@@ -111,12 +113,27 @@ export function criarArvores(t, terreno) {
       }
       tocos.instanceMatrix.needsUpdate = true;
     },
+    set aoCair(f) { aoCair = f; },
+    /** Arvore em pe mais perto do ponto, a no maximo tres celulas, ou null. */
+    perto(x, y) {
+      let m = null, dm = 3;
+      for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) for (const a of porCelula.get(((y | 0) + j) * N + (x | 0) + i) || []) {
+        const d = Math.hypot(a.px - x, a.py - y); if (d < dm && atual.get(a) > 0.4) { dm = d; m = a; }
+      }
+      return m && { x: m.px, y: m.py };
+    },
+    /** Tronco ja no chao mais perto do ponto, ou null. */
+    caida(x, y, raio) {
+      let m = null, dm = raio; for (const q of quedas) { const d = Math.hypot(q.x - x, q.y - y); if (d < dm && q.toras.visible && q.toras.children.length) { dm = d; m = q; } } return m;
+    },
+    /** Alguem pos uma tora do tronco caido nas costas. */
+    recolher(x, y) { const q = this.caida(x, y, 1.6); if (q) q.toras.remove(q.toras.children.at(-1)); return !!q; },
     quadro(dt) {
       for (let i = quedas.length - 1; i >= 0; i--) {
         const q = quedas[i]; q.t += dt;
         const k = Math.min(1, Math.max(0, (q.t - 0.5) / 1.3)); q.corpo.rotation.x = k * k * 1.5 + (q.t < 0.5 ? Math.sin(q.t * 40) * 0.02 : 0);
         if (q.t > 3.2) { q.corpo.visible = false; q.toras.visible = true; }
-        if (q.t > 14) { grupo.remove(q.g); quedas.splice(i, 1); }
+        if (!q.toras.children.length) { grupo.remove(q.g); quedas.splice(i, 1); }   // as toras so saem dali nas costas de alguem
       }
     },
   };

@@ -129,7 +129,6 @@ export function posicionar(mundo) {
   const meio = (area) => area && { x: area.x + area.largura / 2, y: area.y + area.altura / 2 };
   const obras = mundo.construcoes.filter((c) => c.estado === 'obra' && ligadaAoCentro(mundo, c));
   const inverno = mundo.estacao === 'inverno';
-  const celeiros = prontas(mundo, 'celeiro');
   const escola = prontas(mundo, 'igreja')[0];
 
   for (const p of mundo.pessoas) {
@@ -142,7 +141,7 @@ export function posicionar(mundo) {
       case 'lavrador':
         // O campo de cada dia é escolhido em escalarLavradores.
         atividade = 'cuidar_animais';
-        local = meio(proximo('animais', celeiros));
+        local = pasto(mundo);
         break;
       case 'lenhador': {
         atividade = 'cortar_lenha';
@@ -164,7 +163,7 @@ export function posicionar(mundo) {
         break;
       case 'pastor':
         atividade = inverno ? 'cuidar_animais' : 'pastorear';
-        local = inverno ? meio(proximo('animais', celeiros)) : pasto(mundo);
+        local = pasto(mundo);
         break;
       case 'escriba':
         atividade = 'escrever';

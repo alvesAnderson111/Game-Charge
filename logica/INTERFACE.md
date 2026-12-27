@@ -45,13 +45,14 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `centro` | `{x, y}` da praça |
 | `pessoas` | os vivos, ver abaixo |
 | `construcoes` | `{id, tipo, x, y, largura, altura, rotacao, estado, progresso, fase, entrada, familia, donos}` |
+| `patio` | `{x, y, largura, altura, guarda {madeira, comida}}`: chão perto da praça onde se empilha o que não tem telhado; anda-se nele |
 | `campos` | `{id, x, y, largura, altura, estagio, fase, crescimento}` |
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
 | `cortes` | célula -> m³ já cortados da árvore ainda de pé; no fim ela cai de uma vez e `madeira[celula]` vira 0 |
 | `fauna` | bandos: `{id, especie, x, y, quantidade, filhotes, destino}`; `veado`, `javali`, `lebre`, `lobo`, `urso`. `quantidade` inclui os filhotes |
 | `mercador` | `null` ou `{nome, chegada {x, y}, x, y, partida, traz [textos], leva [textos]}`; fica 34 dias, `partida` por mais 14 |
-| `recursos` | `{comida, madeira, ferro, ferramentas, sal, sementes, peles}` do depósito comum; cada casa tem ainda `despensa` e `lenha` |
+| `recursos` | `{comida, madeira, ferro, ferramentas, sal, sementes, peles}` da vila toda. Comida (rações) e madeira (m³) estão repartidas entre `patio.guarda` e a `guarda` de cada `armazem` e `celeiro` pronto. Cada casa tem ainda `despensa`, `lenha` (0 a uns 15 m³) e `agua` (0 a 10 dias) |
 | `surto` | `null` ou `{nome, desde, casos, mortes}` |
 | `rebanho` | `{vacas, ovelhas, filhotes {vacas, ovelhas}}` (cabeças, filhotes incluídos; pastam em volta de `pasto`, `{x, y}`) |
 | `fome` | 0..1 |
@@ -60,10 +61,14 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `escriba` | `{titularId, interino, lista}` |
 | `livro`, `estante` | volume aberto da crônica; volumes fechados ainda não guardados em arquivo |
 | `eventos`, `marcos` | `{id, ano, dia, tipo, texto, pessoas, lugar}`; os 400 últimos; os históricos |
-| `historico` | um resumo por ano |
+| `historico` | um resumo por ano: `{ano, populacao, casas, campos, comida, madeira, vacas, ovelhas, nascimentos, mortes, casamentos}`; depois de 500 anos, um em cada dez |
+| `mensal` | `{ano, dia, populacao, comida, madeira}` dos últimos 120 meses |
+| `esquecidos` | linhas da árvore que ainda não foram para `estado/linhagem.json` |
 
 - `x`, `y` são o canto noroeste, em células. Índice de célula = `y * largura + x`.
-- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`.
+- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`, `poco` (1x1), `curral` (3x3), `sauna`, `salao`.
+- `pilhaDaObra(obra)`: m³ de madeira no chão do canteiro; cresce com cada carga e baixa conforme a obra sobe.
+- `faltasDaVila(mundo)`: o que a vila precisa construir, do mais urgente ao menos, `{tipo, quantas, motivo}`.
 - `ponte` cobre a travessia inteira, de uma célula de terra à outra; `entrada` `{x, y}` é a margem do lado da vila.
 - `fase` da construção: 1 tábuas no chão (até 1/3), 2 vigas e portas (até 2/3), 3 em pé. Leva ao menos 60 dias, e a madeira de cada fase chega antes de ela começar.
 - `estado`: `obra`, `pronta`, `abandonada`. `rotacao`: porta para 0 sul, 1 oeste, 2 norte, 3 leste.
@@ -79,7 +84,8 @@ O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da faze
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
 `profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
 As atividades e seus textos estão em `ATIVIDADES`.
-`carga` (`'madeira'`, `'comida'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`.
+`carga` (`'madeira'`, `'comida'`, `'agua'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`, o lugar onde fica guardado.
+`recado`: o que foi buscar hoje para casa (`buscar_agua`, `buscar_lenha`, `buscar_comida`), ou `null`. `sede`: 0..1.
 `ferramenta`: vida de 0 a 100; na ficha vem como `ferramenta {nome, estado}`, com `nova`, `boa`, `gasta` ou `quebrada`.
 
 ## Por onde se anda
@@ -95,11 +101,18 @@ A simulação só dá casa, campo, trabalho e visita aonde se chega a pé. Quem 
 `id, nome (completo), familia, patronimico, sexo, idade, vivo, partiu, anoNascimento, anoMorte,
 morte {ano, dia, causa}, geracao, fundador, chefe, aprendizDeEscriba, resumo, jeito [textos], tracos {0..100},
 profissao, talento, habilidades [{oficio, nivel}], atividade, doenca,
-necessidades {fome, sono, frio, companhia: 0..100}, despensa {comida, lenha}, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],
+necessidades {fome, sede, sono, frio, companhia: 0..100}, despensa {comida, lenha, agua}, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],
 irmaos [], filhos [], amigos [], desafetos [], vinculoComEscriba, lembrancas [{ano, idade, texto}] recentes primeiro,
 arvore {ancestrais: {…, pai, mae}, descendentes: {…, filhos}}`
 
 Parentes e amigos vêm como `{id, nome, sexo, vivo, partiu, idade, anoNascimento, anoMorte}`, prontos para abrir outra ficha.
+
+## Árvore genealógica
+
+`arvoreGenealogica(mundo, antigos)`, com `antigos` vindo de `estado/linhagem.json`, devolve um `Map` de id para
+`{id, nome, sexo, familia, geracao, nasceu, saiu, idade, vivo, partiu, fundador, paiId, maeId, pares [ids], filhos [ids]}`
+com todos os que já existiram. `descendentesDe(gente, ids)` e `caminhoDeOrigem(gente, id)` andam por ela.
+`paginas/desenho-arvore.js` diz onde fica cada pessoa no desenho. A página abre em uma pessoa com `arvore.html#id`.
 
 ## Mudar o temperamento do mundo
 

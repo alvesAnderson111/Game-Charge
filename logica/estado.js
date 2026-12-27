@@ -39,6 +39,7 @@ export const CONSTRUCAO = 1;
 export const CAMPO = 2;
 export const CAMINHO = 3;
 export const PASSAGEM = 4; // ponte ou píer: pisa-se mesmo sobre a água
+export const PATIO = 5; // onde se empilha: pisa-se, mas não se constrói
 
 export function refazerOcupacao(mundo) {
   const dados = indice(mundo);
@@ -58,6 +59,7 @@ export function refazerOcupacao(mundo) {
     };
   });
   for (const campo of mundo.campos) marcar(ocupacao, largura, campo, CAMPO);
+  if (mundo.patio) marcar(ocupacao, largura, mundo.patio, PATIO);
   const { agua } = dados;
   for (const obra of mundo.construcoes) {
     if (obra.tipo !== 'ponte' && obra.tipo !== 'pier') {
@@ -72,6 +74,8 @@ export function refazerOcupacao(mundo) {
     .map(({ x, y, uso }) => ({ x, y, uso }));
   dados.ocupacao = ocupacao;
   dados.regioes = null;
+  dados.margens = null;
+  dados.margemDaCasa = new Map();
 }
 
 function marcar(ocupacao, largura, area, valor) {

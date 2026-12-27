@@ -1,0 +1,40 @@
+{
+  "rio": "rio.mp3",
+  "passaros": "passaros.mp3",
+  "chuva": "chuva.mp3",
+  "vento": "vento.mp3",
+  "fogo": "fogo.mp3",
+  "noite": "noite.mp3",
+  "trovao": "trovao.mp3",
+  "martelo": [
+    "martelo1.mp3",
+    "martelo2.mp3",
+    "martelo3.mp3",
+    "martelo4.mp3"
+  ],
+  "ovelha": "ovelha.mp3",
+  "vaca": "vaca.mp3",
+  "passo_neve": [
+    "passo-neve1.mp3",
+    "passo-neve2.mp3",
+    "passo-neve3.mp3"
+  ],
+  "passo_madeira": [
+    "passo-madeira1.mp3",
+    "passo-madeira2.mp3",
+    "passo-madeira3.mp3",
+    "passo-madeira4.mp3"
+  ],
+  "passo_grama": [
+    "passo-grama1.mp3",
+    "passo-grama2.mp3",
+    "passo-grama3.mp3",
+    "passo-grama4.mp3"
+  ],
+  "musica": {
+    "primavera": "musica-primavera-verao.mp3",
+    "verao": "musica-primavera-verao.mp3",
+    "outono": "musica-outono-inverno.mp3",
+    "inverno": "musica-outono-inverno.mp3"
+  }
+}

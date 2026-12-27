@@ -1,6 +1,7 @@
 // Chao: malha do relevo real a 5 m, com textura procedural (nao usa imagens).
 import * as THREE from './lib/three.module.js';
 import { comum, RUIDO, NEVE } from './neve.js';
+import { criarCorrente } from './rio.js';
 
 const bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 const PX = 4;        // pixels por celula na mascara de agua
@@ -83,6 +84,13 @@ export function criarTerreno(t, fino) {
   };
   const mascara = textura(dados, Q);
 
+  // o rio corre um palmo abaixo das margens
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const q = Math.min(Q - 1, Math.round(j / (M - 1) * Q)) * Q + Math.min(Q - 1, Math.round(i / (M - 1) * Q)), k = j * M + i;
+    alt[k] -= 0.17 * Math.min(1, Math.max(0, (rio[q] - 0.25) / 0.45)) * Math.min(1, Math.max(0, alt[k] / 0.3));
+  }
+  const corrente = criarCorrente({ N, PX, Q, classes: agua, altura, molhado: Uint8Array.from({ length: Q * Q }, (_, k) => (dados[k * 4] > 117 ? 1 : 0)) });
+
   // --- solo: R campina, G pantano, B charneca, A praia
   const solo = new Uint8Array(N * N * 4), id = (n) => t.tipos.indexOf(n);
   const canais = [id('campina'), id('pantano'), id('charneca'), id('praia')];
@@ -115,7 +123,7 @@ export function criarTerreno(t, fino) {
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, comum, { tMasc: { value: mascara }, tSolo: { value: texSolo }, tUso: { value: texUso }, tPedra: { value: texPedra } });
+    Object.assign(s.uniforms, comum, { tMasc: { value: mascara }, tSolo: { value: texSolo }, tUso: { value: texUso }, tPedra: { value: texPedra }, tFluxo: { value: corrente.textura } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vNor; varying vec2 vMapa;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vNor = normal; vMapa = uv;');
@@ -123,9 +131,16 @@ export function criarTerreno(t, fino) {
       .replace('#include <common>', `#include <common>
         #define TEM_TEMPO
         varying vec3 vMundo; varying vec3 vNor; varying vec2 vMapa;
-        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo, uFlor, uChuva; uniform sampler2D tPedra;
+        uniform sampler2D tMasc, tSolo, tUso; uniform vec3 uGrama; uniform float uTempo, uFlor, uChuva; uniform sampler2D tPedra, tFluxo; uniform float uCorre, uCheia, uGelo, uNoite, uSolVisivel; uniform vec2 uOlhar; uniform vec3 uCeu;
         ${RUIDO}\n${NEVE}
-        float gAgua; vec2 gOnda; float gRocha;`)
+        float gAgua, gBeira; vec2 gOnda; float gRocha;
+        /** Riscos que descem com a agua: ruido esticado no rumo da corrente. Duas camadas se revezam. */
+        float riscos(vec2 q, vec2 v, float fr){
+          vec2 d = v/max(length(v),.001); float s = 0., f1 = fract(uCorre*.45), f2 = fract(uCorre*.45+.5);
+          for(int i=-2;i<=2;i++){ vec2 e = q + d*float(i)*.13;
+            s += mix(ruido((e - v*(f2-.5)*1.7)*fr+5.3), ruido((e - v*(f1-.5)*1.7)*fr), 1.-abs(2.*f1-1.)); }
+          return s*.2;
+        }`)
       .replace('#include <color_fragment>', `
         vec4 m = texture2D(tMasc, vMapa); vec4 so = texture2D(tSolo, vMapa);
         vec3 nn = normalize(vNor); vec2 p = vMundo.xz; float hm = vMundo.y*10.;
@@ -169,29 +184,53 @@ export function criarTerreno(t, fino) {
         float nv = neveEm(vMundo, nn.y + .12);
         cor = mix(cor, vec3(1.02,1.08,1.16)*(.95+.07*step(.5,g2)), nv*(1.-.3*uso.a)*(1.-.35*smoothstep(.3,.7,m.a)));
         // agua
-        float ag = smoothstep(.46,.56, m.r), ri = smoothstep(.25,.6,m.b)*(1.-ag);
+        float ag = smoothstep(.485-.055*uCheia,.54-.055*uCheia, m.r), ri = smoothstep(.25,.6,m.b)*(1.-ag);
         float fundo = smoothstep(.5,1.,m.g);
         float perto = 1.-smoothstep(.04,.16,fwidth(p.x)+fwidth(p.y));   // de longe, agua lisa
         float w1 = fbm(p*.9 + vec2(uTempo*.12, uTempo*.05)), w2 = fbm(p*2.7 - vec2(uTempo*.1, uTempo*.16));
-        vec3 mar = mix(vec3(.1,.42,.42), vec3(.02,.13,.24), floor(fundo*5.)/5.) * (.9+.2*step(.5,w1));
-        float espuma = smoothstep(.44,.5,m.r)*(1.-smoothstep(.53,.62,m.r)) * smoothstep(.36,.6,w2+.16*sin(uTempo*.8+g1*20.));
-        mar = mix(mar, vec3(.62,.72,.72), espuma*mix(.25,.5,perto));
-        mar += vec3(.1,.17,.16)*step(.66,w2+w1*.25)*perto;
+        vec4 fx = texture2D(tFluxo, vMapa); vec2 cv = (fx.rg-.5)*4.; float vel = length(cv), corre = smoothstep(.06,.3,vel), fundura = fx.b*4.;
+        // o fundo aparece no raso e some no fundo
+        vec3 leito = mix(vec3(.42,.46,.3), vec3(.3,.4,.3), step(.5,ruido(p*7.)))*(.85+.25*step(.62,g3));
+        float raso2 = exp(-fundura*mix(2.1,3.4,corre)), fd = floor((1.-raso2)*6.+g3*.6)/6.;
+        vec3 mar = mix(leito, vec3(.07,.37,.41), smoothstep(.1,.62,fd)); mar = mix(mar, vec3(.02,.14,.25), max(smoothstep(.75,1.05,fd)*.55, floor(fundo*5.)/5.));
+        mar = mix(mar, vec3(.27,.27,.17), uCheia*corre*.45);                       // cheia traz barro
+        mar *= .92+.16*step(.5,w1);
+        // reflexo da margem do outro lado, tremido, e do ceu
+        vec2 trem = vec2(w2-.5,w1-.5)*.35; float refl = 0.; vec3 corR = uCeu;
+        for(int i=3;i>=1;i--){ float s = float(i)*.3; vec4 mm = texture2D(tMasc, vMapa + (uOlhar*s+trem)/192.); if(mm.r<.46){ refl = 1.-s*.75; corR = mix(vec3(.13,.24,.11), vec3(.03,.13,.1), smoothstep(.15,.5,mm.a)); } }
+        mar = mix(mar, corR, mix(.14, .5*refl, step(.01,refl))*mix(.45,1.,smoothstep(.1,.5,fd)));
+        // corrente: riscos claros e escuros que andam com a agua
+        float rs = riscos(p, cv, 6.5), rf = riscos(p+7., cv, 13.);
+        mar *= 1.-.16*corre*perto*step(rs,.4);
+        mar += vec3(.09,.16,.15)*corre*perto*step(.6-.05*min(vel,1.6),rs);
+        // espuma das pedras e corredeiras, e a que se junta na margem
+        float branca = fx.a*corre, beira = smoothstep(.44,.5,m.r)*(1.-smoothstep(.53,.62,m.r))*smoothstep(.36,.6,w2+.16*sin(uTempo*.8+g1*20.));
+        float espuma = max(step(.8-branca*.36, rf)*step(.05,branca), step(.62,rs*.6+rf*.5)*step(1.15,vel)*corre);
+        mar = mix(mar, vec3(.74,.84,.84), max(espuma*.85*mix(.5,1.,perto), beira*mix(.25,.45,perto)*(1.-corre*.6)));
+        // agua parada: ondulacao; e o brilho do sol
+        mar += vec3(.08,.14,.14)*step(.66,w2+w1*.25)*perto*(1.-corre);
+        vec2 bq = floor(p*15.); float br = step(.985,aleat(bq+floor(uTempo*2.2+aleat(bq)*5.)))*step(.5,w2+.1);
+        mar += vec3(.75,.7,.5)*br*uSolVisivel*perto;
+        // gelo: comeca na margem e na agua parada; onde corre forte nao fecha
+        float gl = uGelo*(1.-smoothstep(-.1,.12, fundura - .85*uGelo*(1.-.72*smoothstep(.15,.9,vel)) + (g2-.45)*.5))*step(vMundo.y, 9.);
+        float racha = step(abs(ruido(p*2.3)-.5),.018)+step(abs(ruido(p*3.7+9.)-.5),.012);
+        mar = mix(mar, mix(vec3(.72,.86,.92), vec3(.5,.7,.8), min(racha,1.))*(.94+.08*step(.5,g2)), step(.5,gl));
         // pingos de chuva: aneis que abrem na agua
         vec2 gq = floor(p*2.6), gf = fract(p*2.6)-.5; float gt = fract(uTempo*1.1+aleat(gq)*7.), gr = length(gf-(vec2(aleat(gq+3.),aleat(gq+9.))-.5)*.4);
         mar += vec3(.16,.2,.2)*uChuva*detalhe*step(abs(gr-gt*.3),.035)*(1.-gt);
         cor *= 1.-.2*uMolhado*(1.-nv);
         cor = mix(cor, mar, ag);
-        cor = mix(cor, mix(vec3(.16,.3,.32), vec3(.75,.82,.84), smoothstep(.12,.4,incl)*(.3+.55*ruido(vec2(p.x*7.,p.y*7.)+uTempo*1.5))), ri*.9);
-        gAgua = max(ag, ri); gOnda = (vec2(w1,w2)-.47)*.2*perto;
+        cor = mix(cor, mix(vec3(.16,.3,.32), vec3(.75,.82,.84), smoothstep(.12,.4,incl)*(.3+.55*ruido(vec2(p.x*7.,p.y*7.)+vec2(0.,vMundo.y*9.+uCorre*4.)))), ri*.9);
+        gBeira = m.r; gAgua = max(ag, ri); gOnda = ((vec2(w1,w2)-.47)*.2 + cv*(rs-.5)*.25*corre)*perto*(1.-step(.5,gl));
         diffuseColor.rgb = cor*nuvens(vMundo);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .55, gAgua);')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-smoothstep(.12,.3,gBeira);')   // sem contorno de quina na agua e na margem
       .replace('#include <normal_fragment_maps>', `
         vec2 b = vec2(ruido(p*6.+3.1)-ruido(p*6.+vec2(3.6,3.1)), ruido(p*6.+9.)-ruido(p*6.+vec2(9.,9.5)));
         vec3 d = mix(vec3(b.x,0.,b.y)*mix(.35,1.1,gRocha), vec3(gOnda.x,0.,gOnda.y), gAgua);
-        normal = normalize(normal + (viewMatrix*vec4(d,0.)).xyz);`);
+        normal = normalize(mix(normal, (viewMatrix*vec4(0.,1.,0.,0.)).xyz, ag) + (viewMatrix*vec4(d,0.)).xyz);   // a agua e plana, mesmo com o leito cavado`);
   };
-  const chao = new THREE.Mesh(geo, mat); chao.receiveShadow = true; chao.castShadow = true;
+  const chao = new THREE.Mesh(geo, mat); chao.receiveShadow = true;   // nao projeta: no inverno a encosta deixaria o vale todo no escuro
 
   // --- laterais do bloco, como uma maquete cortada
   const base = -7, lp = [], lc = [], ln = [];
@@ -265,5 +304,5 @@ export function criarTerreno(t, fino) {
     return { agua: dados[k * 4] > 105, riacho: dados[k * 4 + 2] > 80 };
   }
 
-  return { grupo, chao, altura, molhado, madeira: t.madeira, pintarUso, N };
+  return { grupo, chao, altura, molhado, corrente, madeira: t.madeira, pintarUso, N };
 }

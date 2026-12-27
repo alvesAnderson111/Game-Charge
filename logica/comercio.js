@@ -1,7 +1,8 @@
 // O mercador chega a pé, com um animal de carga, monta a banca perto da praça
 // e troca o que sobra na vila por ferro, sal, sementes e ferramentas.
 import { chance, escolher, sortear } from './aleatorio.js';
-import { SAL_POR_ANO, capacidadeComum, consumoDiario, reservaDeLenha } from './despensa.js';
+import { capacidadeComum } from './armazem.js';
+import { SAL_POR_ANO, consumoDiario, reservaDeLenha } from './despensa.js';
 import { CAMINHO, LIVRE, indice, prontas, registrar } from './estado.js';
 import { FERRO_POR_FERRAMENTA, ferramentasNecessarias } from './ferramentas.js';
 import { SEMENTE_POR_CAMPO } from './lavoura.js';

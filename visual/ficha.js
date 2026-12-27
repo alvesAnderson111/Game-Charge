@@ -33,7 +33,8 @@ function fachada(tela, cores, tipo, abandonada) {
   P('#4a2a1c', 7, 14, 4, 6); if (tipo !== 'celeiro') P(abandonada ? '#3c4a5c' : '#ffcf6b', 13, 14, 3, 3);
 }
 
-export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAbrir, aoFechar }) {
+export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia, telhado, aoAbrir, aoFechar }) {
+  let relogio = 0;
   const parente = (p) => {
     const b = el('button', !p.vivo ? 'morta' : '', !p.vivo ? `${p.nome} (†)` : p.nome); b.type = 'button';
     b.onclick = () => abrir(p.id); return b;
@@ -95,7 +96,9 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
     if (vida) t.append(el('p', 'vida', vida));
     if (f.resumo) caixa.append(el('p', 'resumo', f.resumo));
     if (f.vivo && (f.humor != null || f.atividade)) {
-      const s = secao('Agora', f.atividade && maiuscula(f.atividade));
+      // o que o boneco faz na tela neste instante; sem boneco, o que diz a simulacao
+      const dizer = () => maiuscula(agora?.(id) || f.atividade || ''), s = secao('Agora', dizer() || null), linha = s.querySelector('p');
+      if (linha) { clearInterval(relogio); relogio = setInterval(() => { if (caixa.hidden || !linha.isConnected) clearInterval(relogio); else if (linha.textContent !== dizer()) linha.textContent = dizer(); }, 400); }
       if (f.humor != null) {
         const h = Math.round(f.humor), m = el('div', 'humor'), b = el('i'); b.style.width = `${h}%`;
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);
@@ -106,6 +109,7 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
     if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
     if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
       const s = secao('Família');
+      if (arvore?.()) { const a = el('a', '', 'Ver na árvore'); a.href = `arvore.html#${f.id}`; s.append(a); }
       grupo(s, 'Pais', f.pais); grupo(s, 'Casamento', [f.conjuge]); grupo(s, 'Filhos', f.filhos); grupo(s, 'Irmãos', f.irmaos);
     }
     if (f.vivo && f.casa?.id != null) {

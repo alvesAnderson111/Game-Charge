@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PAGINAS = ['index.html', 'cronica.html'];
-const PASTAS = ['logica', 'mundo', 'visual'];
+const PAGINAS = ['index.html', 'cronica.html', 'arvore.html', 'graficos.html'];
+const PASTAS = ['logica', 'mundo', 'paginas', 'som', 'visual'];
 
 /** Roda dentro da página, antes de tudo. */
 function conferirVersao(versao) {
@@ -27,7 +27,7 @@ function conferirVersao(versao) {
 
 export function prepararSite(site) {
   const arquivos = PASTAS.flatMap((pasta) => readdirSync(join(site, pasta), { recursive: true })
-    .map((nome) => `${pasta}/${nome.replaceAll('\\', '/')}`)).filter((nome) => /\.(js|json)$/.test(nome)).sort();
+    .map((nome) => `${pasta}/${nome.replaceAll('\\', '/')}`)).filter((nome) => /\.(js|json|css|mp3|ogg)$/.test(nome)).sort();
   const resumo = createHash('sha256');
   for (const nome of [...PAGINAS, ...arquivos]) resumo.update(nome).update(readFileSync(join(site, nome)));
   const versao = resumo.digest('hex').slice(0, 12);
@@ -41,6 +41,7 @@ export function prepararSite(site) {
     if (!texto.includes('</head>')) throw new Error(`${pagina} não tem </head>`);
     writeFileSync(join(site, pagina), texto
       .replace(/mundo\/[\w-]+\.json(?=')/g, (nome) => (arquivos.includes(nome) ? `${nome}?v=${versao}` : nome))
+      .replace(/paginas\/[\w-]+\.css(?=")/g, (nome) => `${nome}?v=${versao}`)
       .replace('</head>', () => `${inicio}</head>`));
   }
   writeFileSync(join(site, 'versao.txt'), versao);

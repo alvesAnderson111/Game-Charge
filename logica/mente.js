@@ -3,12 +3,12 @@
 // que fazer, faz amigos e desafetos, e guarda as próprias lembranças.
 import { influenciaDoChefe } from './tradicoes.js';
 import { chance, escolher, normal, sortear } from './aleatorio.js';
-import { podeAndar } from './passagem.js';
+import { podeAndar, porta } from './passagem.js';
 import { bancaAberta } from './comercio.js';
 import { contato } from './doencas.js';
 import { efeitoDaFerramenta } from './ferramentas.js';
 import { diaUtil, passoDoTempo } from './tempo.js';
-import { buscarPessoa, registrar, nomeCompleto } from './estado.js';
+import { buscarPessoa, nomeCompleto, prontas, registrar } from './estado.js';
 
 export const TRACOS = ['coragem', 'sociavel', 'diligente', 'curioso', 'devoto', 'genioso'];
 const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor'];
@@ -53,6 +53,8 @@ export function criarMente(mundo, { pai, mae } = {}) {
     tedio: 20,
     fome: 0, // 0..1, conforme a despensa da casa
     frio: 0, // 0..1, conforme a lenha da casa
+    sede: 0, // 0..1, conforme a água da casa
+    recado: null, // o que vai buscar hoje para casa
     doenca: null, // { nome, ate }
     imune: {}, // doença -> dia até quando está imune
     habilidades: {}, // ofício -> 0 a 100
@@ -139,7 +141,7 @@ function companhia(mundo, pessoa) {
 }
 
 /** Cada pessoa pesa vontade e necessidade e escolhe o dia dela. */
-function decidirDia(mundo, p, igreja) {
+function decidirDia(mundo, p, { igreja, sauna, salao }) {
   const casa = { atividade: 'em_casa', x: p.x, y: p.y };
   if (p.idade < 5 || p.isolado) return casa;
   if (mundo.festa && !p.doenca && chance(mundo, 0.75 + p.tracos.sociavel / 500)) {
@@ -154,6 +156,7 @@ function decidirDia(mundo, p, igreja) {
     return { atividade: 'festejar', ...(podeAndar(mundo, roda.x, roda.y) ? roda : meio) };
   }
   if (p.doenca) return { ...casa, atividade: 'de_cama' };
+  if (p.recado) return p.recado;
   if (bancaAberta(mundo) && p.idade >= 8 && chance(mundo, 0.12 + p.tracos.curioso / 600)) {
     return { atividade: 'comerciar', x: mundo.mercador.x, y: mundo.mercador.y };
   }
@@ -167,6 +170,8 @@ function decidirDia(mundo, p, igreja) {
     ['rezar', tracos.devoto * 0.5 + (60 - p.humor) * 0.4 + acaso()],
     ['passear', p.tedio * 0.6 + tracos.curioso * 0.35 - (mundo.estacao === 'inverno' ? 25 : 0) - p.frio * 40 - p.fome * 30 - mauTempo * 1.5 + acaso()],
     ['descansar', p.cansaco * 0.9 + (p.idade > 60 ? 25 : 0) + p.frio * 30 + acaso()],
+    ['banho', sauna ? p.cansaco * 0.55 + (mundo.estacao === 'inverno' ? 10 : 0) + acaso() : -1],
+    ['historias', salao ? p.solidao * 0.4 + p.tedio * 0.4 + (mundo.estacao === 'inverno' ? 15 : 0) + acaso() : -1],
   ];
   const [escolha] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
   switch (escolha) {
@@ -182,6 +187,10 @@ function decidirDia(mundo, p, igreja) {
       return igreja
         ? { atividade: 'rezar', x: igreja.x + 1, y: igreja.y + 1 }
         : { atividade: 'rezar', x: mundo.centro.x, y: mundo.centro.y };
+    case 'banho':
+      return { atividade: 'banho', ...porta(mundo, sauna) };
+    case 'historias':
+      return { atividade: 'ouvir_historias', ...porta(mundo, salao) };
     case 'passear':
       return { atividade: 'passear', ...passeio(mundo, p) };
     default:
@@ -206,14 +215,16 @@ const EFEITOS = {
   festejar: [-5, -25, -25],
   comerciar: [-4, -20, -40],
   brincar: [-4, -20, -15],
+  banho: [-35, -10, -10],
+  ouvir_historias: [-10, -40, -35],
   aprender: [2, -4, -8],
 };
 
 export function pensarODia(mundo) {
-  const igreja = mundo.construcoes.find((c) => c.tipo === 'igreja' && c.estado === 'pronta');
+  const lugares = Object.fromEntries(['igreja', 'sauna', 'salao'].map((tipo) => [tipo, prontas(mundo, tipo)[0]]));
   for (const p of mundo.pessoas) {
     p.rotina ??= { atividade: 'em_casa', x: p.x, y: p.y };
-    const dia = decidirDia(mundo, p, igreja);
+    const dia = decidirDia(mundo, p, lugares);
     p.atividade = dia.atividade;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
@@ -227,14 +238,14 @@ export function pensarODia(mundo) {
     p.solidao = entre(p.solidao + solidao, 0, 100);
     p.tedio = entre(p.tedio + tedio, 0, 100);
     // O humor volta devagar ao normal da pessoa; fome e frio puxam para baixo.
-    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.15 - p.fome * 45 - p.frio * 20 - (p.doenca ? 15 : 0);
+    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.15 - p.fome * 45 - p.frio * 20 - p.sede * 15 - (p.doenca ? 15 : 0);
     if (dia.atividade === 'festejar') p.humor += 1.5;
     p.humor = Math.round(entre(p.humor + (natural - p.humor) * 0.03, 0, 100) * 10) / 10;
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar']);
-const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar']);
+const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar']);
 
 export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
 
@@ -262,7 +273,7 @@ export function ensinarFilhos(mundo) {
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return (0.7 + p.tracos.diligente / 200) * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) *
+  return (0.7 + p.tracos.diligente / 200) * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
     (0.7 + p.humor / 200) * p.ritmo;
 }
 
@@ -282,7 +293,7 @@ export function envelhecerMentes(mundo) {
 const FRASES_SONHO = {
   casa_propria: (nome) => `${nome} realizou o sonho de ter a própria casa.`,
   familia_grande: (nome, p) => `${nome} sonhava com uma família grande e já tem ${p.filhos} filhos.`,
-  mestre: (nome, p) => `Depois de ${p.anosNoOficio} anos, todos reconhecem ${nome} como mestre no ofício de ${OFICIOS[p.profissao]}.`,
+  mestre: (nome, p) => `${p.anosNoOficio > 1 ? `Depois de ${p.anosNoOficio} anos, todos` : 'Todos'} reconhecem ${nome} como mestre no ofício de ${OFICIOS[p.profissao]}.`,
   ver_o_mundo: (nome) => `${nome} voltou de uma longa viagem para além do vale, com muitas histórias.`,
   viver_em_paz: (nome, p) => `${nome} chegou aos ${p.idade} anos em paz, como sempre quis.`,
   ser_corajoso: (nome) => `${nome} atravessou as montanhas em pleno inverno, e só se fala nisso.`,

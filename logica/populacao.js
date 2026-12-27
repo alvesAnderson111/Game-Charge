@@ -1,4 +1,5 @@
 // Nascer, casar, envelhecer, chegar, partir e morrer.
+import { linhaDe } from './linhagem.js';
 import { chance, embaralhar, inteiro, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { casaComEspaco, ocuparCasa } from './construcao.js';
@@ -347,6 +348,7 @@ export function esquecerAntigos(mundo) {
   const limite = mundo.diaTotal - ANOS_LEMBRANCA * DIAS_POR_ANO;
   mundo.mortos = mundo.mortos.filter((p) => {
     if (p.fundador || p.morte > limite) return true;
+    mundo.esquecidos.push(linhaDe(p));
     indice(mundo).porId.delete(p.id);
     return false;
   });

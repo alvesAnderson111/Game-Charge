@@ -1,0 +1,38 @@
+/* O que as páginas de leitura (crônica, árvore e gráficos) têm em comum. */
+:root {
+  --fundo: #e6eae8; --folha: #f6f8f6; --tinta: #1d2a2b; --fraca: #5c6b6b; --linha: #c6d0cd;
+  --garanca: #9a3324; --musgo: #44613f;
+  --serifa: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --lisa: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fundo: #121a1b; --folha: #1a2425; --tinta: #e2e8e5; --fraca: #93a3a1; --linha: #314041; --garanca: #e58a74; --musgo: #9dbd92; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.5 var(--lisa); }
+.pagina { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
+h1 { font: 600 clamp(28px, 5vw, 42px)/1.1 var(--serifa); margin: 0; text-wrap: balance; }
+a { color: var(--garanca); }
+.agora { margin: 10px 0 0; color: var(--fraca); max-width: 62ch; }
+.agora button { font: inherit; }
+.ligacoes { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 20px; }
+nav button, select, input { font: 15px var(--lisa); color: var(--tinta); background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; padding: 8px 12px; min-height: 40px; }
+nav button[aria-pressed=true] { background: var(--tinta); color: var(--folha); border-color: var(--tinta); }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--garanca); outline-offset: 2px; }
+.nome { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: 3px; }
+.nome:hover { text-decoration-color: currentColor; }
+dialog { width: min(560px, calc(100vw - 24px)); max-height: 86vh; border: 1px solid var(--linha); border-radius: 8px; background: var(--folha); color: var(--tinta); padding: 24px; overflow-y: auto; }
+dialog::backdrop { background: rgb(10 20 20 / .55); }
+dialog h2 { font: 600 26px/1.2 var(--serifa); margin: 0; }
+dialog h3 { font: 600 15px var(--lisa); margin: 20px 0 6px; }
+dialog p { margin: 8px 0; }
+.topo { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+.topo > button { border: 1px solid var(--linha); background: none; color: inherit; border-radius: 6px; padding: 6px 12px; font: inherit; }
+.medida { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; font-size: 14px; margin: 4px 0; }
+.medida i { display: block; height: 6px; background: var(--linha); border-radius: 3px; overflow: hidden; }
+.medida b { display: block; height: 100%; background: var(--musgo); }
+.fraco { color: var(--fraca); }

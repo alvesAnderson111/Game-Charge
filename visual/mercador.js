@@ -53,6 +53,7 @@ export function criarMercador(terreno, caminhos) {
         }
         rastro.push([v.x, v.y, v.giro]);
       }
+      const pe = Math.floor(tempo * 6 / Math.PI); if (anda && pe !== v.pe) { this.aoPisar?.(homem.position, 1); this.aoPisar?.(cavalo.position, 2.6); } v.pe = pe;
       const parado = v.fase === 'parado'; if (parado) v.giro = 0.5;
       const pousar = (m, x, y, g, s, f) => { m.position.set(x - N / 2, Math.max(terreno.altura(x, y), caminhos.piso(x, y)) + (anda ? Math.abs(Math.sin(tempo * 6 + f)) * 0.03 : 0), y - N / 2); m.rotation.y = g; m.scale.setScalar(s); };
       pousar(homem, v.x, v.y, v.giro, 1.25, 0);

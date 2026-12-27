@@ -1,25 +1,28 @@
 // Quem carrega o quê, de onde para onde. Nada aparece pronto no destino:
 // a madeira sai do depósito nas costas de alguém e chega à obra viagem a viagem.
-import { buscarConstrucao, prontas } from './estado.js';
+import { acesso, destino, origem, passarParaDentro, porGuardar } from './armazem.js';
+import { buscarConstrucao } from './estado.js';
 import { PROJETOS } from './construcao.js';
-import { reservaDeLenha } from './despensa.js';
-import { porta, celulaEm, pontoDe } from './passagem.js';
+import { LENHA_POR_CASA, consumoDaCasa, despensaCheia, reservaDeLenha } from './despensa.js';
+import { porta } from './passagem.js';
 import { produtividade } from './mente.js';
 
 const CARGA_POR_DIA = 4; // m³ por carregador
-
-/** Onde a vila guarda as coisas: o armazém ou, antes dele, a praça. */
-export function deposito(mundo) {
-  const armazem = prontas(mundo, 'armazem')[0];
-  return armazem ? porta(mundo, armazem) : pontoDe(mundo, celulaEm(mundo, mundo.centro.x, mundo.centro.y));
-}
+const GUARDADORES = 2;
 
 const porFase = (obra) => PROJETOS[obra.tipo].madeira / 3;
 export const faltaMaterial = (obra) => obra.fasesPagas < obra.fase;
 
+/** Madeira no chão do canteiro, em m³: cresce com cada carga e baixa conforme a obra sobe. */
+export const pilhaDaObra = (obra) => (obra.estado !== 'obra' ? 0
+  : obra.material + Math.max(0, porFase(obra) * (obra.fasesPagas - obra.progresso * 3)));
+
 /** De manhã: rotina de quem vai carregar alguma coisa hoje. */
 export function escalarCarregadores(mundo) {
-  const guarda = deposito(mundo);
+  const lugar = (de, coisa) => acesso(mundo, de(mundo, coisa));
+  const porCasa = Map.groupBy(mundo.pessoas, (p) => p.casaId);
+  const guardar = porGuardar(mundo);
+  let guardadores = guardar ? GUARDADORES : 0;
   for (const p of mundo.pessoas) {
     if (!p.rotina || p.isolado || !p.profissao) continue;
     const { rotina } = p;
@@ -29,18 +32,35 @@ export function escalarCarregadores(mundo) {
       if (obra?.estado !== 'obra') continue;
       const canteiro = porta(mundo, obra);
       p.rotina = faltaMaterial(obra)
-        ? { atividade: 'carregar', ...guarda, carga: 'madeira', entrega: canteiro }
+        ? { atividade: 'carregar', ...lugar(origem, 'madeira'), carga: 'madeira', entrega: canteiro }
         : { atividade: 'construir', ...canteiro };
       continue;
     }
     const casa = buscarConstrucao(mundo, p.casaId);
-    const lar = casa ? porta(mundo, casa) : guarda;
+    if (guardadores && ['coletar', 'cuidar_animais'].includes(rotina.atividade) && p.profissao !== 'pastor') {
+      guardadores--;
+      p.rotina = {
+        atividade: 'guardar', ...acesso(mundo, mundo.patio), carga: guardar.coisa,
+        entrega: porta(mundo, guardar.para), paraId: guardar.para.id,
+      };
+      continue;
+    }
     if (rotina.atividade === 'cortar_lenha' && p.alvoCorte != null) {
-      Object.assign(rotina, { carga: 'madeira', entrega: casa && casa.lenha < 10 ? lar : guarda });
+      Object.assign(rotina, { carga: 'madeira', entrega: casa?.lenha < LENHA_POR_CASA ? porta(mundo, casa) : lugar(destino, 'madeira') });
     } else if (rotina.atividade === 'pescar' || rotina.atividade === 'cacar' ||
       (rotina.atividade === 'lavrar' && mundo.campos.find((c) => c.id === p.campoId)?.estagio === 'maduro')) {
-      Object.assign(rotina, { carga: 'comida', entrega: lar });
+      const emCasa = casa && !despensaCheia(casa, consumoDaCasa(porCasa.get(casa.id)));
+      Object.assign(rotina, { carga: 'comida', entrega: emCasa ? porta(mundo, casa) : lugar(destino, 'comida') });
     }
+  }
+}
+
+/** O que foi hoje do pátio para debaixo de telhado. */
+export function guardarNoArmazem(mundo) {
+  for (const p of mundo.pessoas) {
+    if (p.atividade !== 'guardar') continue;
+    const para = buscarConstrucao(mundo, p.rotina.paraId);
+    if (para) passarParaDentro(mundo, para, p.carga, produtividade(p));
   }
 }
 

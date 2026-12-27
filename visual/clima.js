@@ -29,17 +29,21 @@ export function criarClima() {
       w+=uCentro+vec3(0.,uCaixa.y*.35,0.); vA=some; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); gl_PointSize=uTam*(q.z>.7?2.:1.); }`,
   'varying float vA; void main(){ if(vA<.5) discard; gl_FragColor=vec4(.95,.97,1.,.92); }');
 
-  const e = { chuva: 0, neve: 0, cinza: 0, nevoa: 0, vento: 0, chao: 0 }; let alvo = {}, primeira = true;
+  const e = { chuva: 0, neve: 0, cinza: 0, nevoa: 0, vento: 0, chao: 0 }; let alvo = {}, primeira = true, raios = false, proximo = 6;
   return {
-    grupo, estado: e,
+    grupo, estado: e, clarao: 0, aoTrovejar: null,
     /** Quanto o tempo atrasa quem anda: 1 = normal. */
     get passo() { return 1 - 0.3 * e.chuva - 0.35 * e.neve; },
     atualizar(mundo) {
+      raios = mundo.tempo?.tipo === 'tempestade';
       const t = mundo.tempo, f = Math.min(1, Math.max(0, t?.forca ?? 0.7));
       alvo = Object.fromEntries(Object.entries(ALVO[t?.tipo] || {}).map(([k, v]) => [k, v * (0.5 + 0.5 * f)]));
       if (primeira) { for (const k in e) e[k] = alvo[k] || 0; primeira = false; }
     },
     quadro(dt, camera, prop) {
+      // raio: dois clarões seguidos; o trovao chega depois, conforme a distancia
+      this.clarao = Math.max(0, this.clarao - dt * 3.2);
+      if (raios && e.chuva > 0.5 && (proximo -= dt) < 0) { proximo = 7 + Math.random() * 16; const longe = Math.random(); this.clarao = 1 - longe * 0.6; this.aoTrovejar?.(1 - longe * 0.55, 0.5 + longe * 3); }
       const q = 1 - Math.exp(-dt * 0.6);
       for (const k of ['chuva', 'neve', 'cinza', 'nevoa', 'vento']) e[k] += ((alvo[k] || 0) - e[k]) * q;
       e.chao += ((e.neve > 0.3 ? 1 : 0) - e.chao) * (1 - Math.exp(-dt * 0.12));   // a neve do chao junta e derrete devagar

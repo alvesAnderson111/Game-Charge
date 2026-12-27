@@ -1,13 +1,14 @@
 // Cada família tem a sua despensa e a sua lenha. O que sobra vai para o depósito
 // comum da vila, que sustenta quem não produz comida e socorre quem ficou sem.
 import { DIAS_POR_ANO } from './configuracao.js';
-import { casasProntas, prontas, registrar } from './estado.js';
+import { capacidadeComum } from './armazem.js';
+import { casasProntas, registrar } from './estado.js';
 import { cacar } from './fauna.js';
 import { produtividade } from './mente.js';
 
 const DIAS_NA_DESPENSA = 240; // cada casa guarda até isto e entrega o resto
 const DIAS_DE_SOCORRO = 10; // abaixo disto a casa busca no depósito comum
-const LENHA_POR_CASA = 14;
+export const LENHA_POR_CASA = 14;
 const PESCA = { primavera: 1, verao: 1.1, outono: 0.9, inverno: 0.5 };
 const COLETA = { primavera: 0.7, verao: 1.2, outono: 1.3, inverno: 0.4 };
 
@@ -18,15 +19,46 @@ export const racao = (anos) => (anos < 3 ? 0.3 : anos < 14 ? 0.6 : anos > 65 ? 0
 
 export const consumoDiario = (mundo) => mundo.pessoas.reduce((soma, p) => soma + racao(p.idade), 0);
 
-export const capacidadeComum = (mundo) =>
-  1800 + casasProntas(mundo).length * 150 + prontas(mundo, 'armazem').length * 9000 +
-  prontas(mundo, 'celeiro').length * 6000;
+export const consumoDaCasa = (gente) => gente.reduce((soma, p) => soma + racao(p.idade), 0);
+export const despensaCheia = (casa, consumo) => casa.despensa >= consumo * DIAS_NA_DESPENSA;
 
 export const comidaTotal = (mundo) =>
   mundo.construcoes.reduce((soma, c) => soma + (c.despensa ?? 0), mundo.recursos.comida);
 
 export const reservaDeLenha = (mundo) =>
   casasProntas(mundo).length * (mundo.estacao === 'outono' || mundo.estacao === 'inverno' ? 4 : 1);
+
+/** Quanto uma casa pode tirar hoje do depósito comum. Com pouco, cada um leva só a sua parte. */
+function parteDaCasa(mundo, consumo, pedido) {
+  const { comida } = mundo.recursos;
+  const total = consumoDiario(mundo);
+  return Math.min(pedido, comida, comida < total * 30 ? (comida / total) * consumo : Infinity);
+}
+
+/** Vale a pena ir ao depósito? Só com a despensa baixa e se houver o que trazer. */
+export function podeBuscarComida(mundo, casa, consumo) {
+  if (casa.despensa >= consumo * DIAS_DE_SOCORRO) return false;
+  const vem = parteDaCasa(mundo, consumo, consumo * DIAS_DE_SOCORRO * 2);
+  return vem >= consumo * 4 || (casa.despensa < consumo * 2 && vem > consumo * 0.1);
+}
+
+export function levarComida(mundo, casa, consumo) {
+  const vem = parteDaCasa(mundo, consumo, consumo * DIAS_DE_SOCORRO * 2);
+  mundo.recursos.comida -= vem;
+  casa.despensa += vem;
+}
+
+const gastoDeLenha = ({ estacao, invernoRigoroso, configuracao: { madeira } }) =>
+  (estacao === 'inverno' ? madeira.lenhaInverno * (invernoRigoroso ? 1.5 : 1) : madeira.lenhaResto);
+
+export const precisaDeLenha = (mundo, casa) =>
+  casa.lenha < gastoDeLenha(mundo) * 12 && mundo.recursos.madeira > 0.2;
+
+export function levarLenha(mundo, casa) {
+  const busca = Math.min(mundo.recursos.madeira, LENHA_POR_CASA / 2);
+  mundo.recursos.madeira -= busca;
+  casa.lenha += busca;
+}
 
 /** As famílias de hoje: casa -> moradores e quanto comem por dia. */
 function lares(mundo) {
@@ -76,7 +108,7 @@ export function comer(mundo, leite) {
         // Quem caça volta quase sempre de mãos vazias e, de vez em quando, com comida para semanas.
         const feito = produtividade(p);
         produzido += feito * COLHE_CACANDO + cacar(mundo, p, feito);
-      } else if (p.profissao === 'coletor') {
+      } else if (p.atividade === 'coletar') {
         produzido += produtividade(p) * comida.racoesPorColetor * COLETA[mundo.estacao] * mata;
       }
     }
@@ -87,16 +119,14 @@ export function comer(mundo, leite) {
   recursos.sal = Math.max(0, recursos.sal - (mundo.pessoas.length * SAL_POR_ANO) / DIAS_POR_ANO);
   const estrago = comida.estragoPorDia * (salgado ? 0.5 : 1);
   recursos.comida *= 1 - estrago;
-  const apertado = recursos.comida < total * 30;
-  const cota = recursos.comida / total; // com pouco no depósito, cada um leva só a sua parte
 
   let somaFome = 0;
   for (const lar of familias) {
     const { casa, consumo } = lar;
     let reserva = casa ? casa.despensa * (1 - estrago) : 0;
-    if (reserva < consumo * DIAS_DE_SOCORRO) {
-      const pedido = consumo * (casa ? DIAS_DE_SOCORRO * 2 : 1);
-      const recebido = Math.min(pedido, recursos.comida, apertado ? cota * consumo : Infinity);
+    // Quem tem casa e saúde vai buscar (necessidades.js); os outros recebem na mão.
+    if (reserva < consumo * DIAS_DE_SOCORRO && (!casa || casa.ajuda)) {
+      const recebido = parteDaCasa(mundo, consumo, consumo * (casa ? DIAS_DE_SOCORRO * 2 : 1));
       recursos.comida -= recebido;
       reserva += recebido;
     }
@@ -118,24 +148,18 @@ export function comer(mundo, leite) {
 
 /** Lenha cortada hoje: primeiro a própria casa, depois a vila. */
 export function guardarLenha(mundo, casa, volume) {
-  const fica = casa ? Math.min(volume, Math.max(0, LENHA_POR_CASA - casa.lenha)) : 0;
-  if (fica) casa.lenha += fica;
-  mundo.recursos.madeira += volume - fica;
+  if (casa?.lenha < LENHA_POR_CASA) casa.lenha += volume;
+  else mundo.recursos.madeira += volume;
 }
 
 export function aquecer(mundo) {
-  const { recursos, configuracao: { madeira } } = mundo;
   const inverno = mundo.estacao === 'inverno';
-  const gasto = inverno ? madeira.lenhaInverno * (mundo.invernoRigoroso ? 1.5 : 1) : madeira.lenhaResto;
+  const gasto = gastoDeLenha(mundo);
   const frias = new Set();
   let casas = 0;
   for (const casa of casasProntas(mundo)) {
     casas++;
-    if (casa.lenha < gasto * 10) {
-      const busca = Math.min(recursos.madeira, LENHA_POR_CASA / 2);
-      recursos.madeira -= busca;
-      casa.lenha += busca;
-    }
+    if (casa.ajuda && casa.lenha < gasto * 10) levarLenha(mundo, casa);
     if (casa.lenha < gasto && inverno) frias.add(casa.id);
     casa.lenha = Math.max(0, casa.lenha - gasto);
   }

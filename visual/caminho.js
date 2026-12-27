@@ -3,7 +3,9 @@
 const G = 2;   // casas da malha por celula
 
 // meia largura e meia profundidade das paredes, com folga para o corpo passar
-const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82] };
+const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72], curral: [1.45, 1.45] };
+// o curral e so cerca, com a porteira aberta do lado da porta: [x, y, meia largura, meia profundidade]
+const CERCA = [[0, -1.32, 1.45, 0.14], [-1.32, 0, 0.14, 1.45], [1.32, 0, 0.14, 1.45], [-0.97, 1.32, 0.48, 0.14], [0.97, 1.32, 0.48, 0.14]];
 
 /** Altura em que se apoia o tablado de ponte ou pier: a margem mais alta. */
 export function nivelDoTablado(terreno, b) {
@@ -13,7 +15,7 @@ export function nivelDoTablado(terreno, b) {
 
 export function criarCaminhos(terreno) {
   const N = terreno.N, L = N * G, T = L * L;
-  const agua = new Uint8Array(T), riacho = new Uint8Array(T), custo = new Float32Array(T), grupo = new Int32Array(T);
+  const agua = new Uint8Array(T), riacho = new Uint8Array(T), custo = new Float32Array(T), grupo = new Int32Array(T), corte = new Uint8Array(T);
   for (let k = 0; k < T; k++) {
     const x = (k % L + 0.5) / G, y = (((k / L) | 0) + 0.5) / G, m = terreno.molhado(x, y);
     agua[k] = m.agua ? 1 : 0; riacho[k] = m.riacho ? 1 : 0;
@@ -30,8 +32,16 @@ export function criarCaminhos(terreno) {
     return terreno.molhado(x, y).agua && !emPassagem(x, y);
   }
 
-  function atualizar(mundo) {
-    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length;
+  function barrar(r) {
+    for (let y = (r.y - r.p) | 0; y <= r.y + r.p; y++) for (let x = (r.x - r.l) | 0; x <= r.x + r.l; x++) {
+      const k = y * N + x; if (!retangulos.has(k)) retangulos.set(k, []); retangulos.get(k).push(r);
+    }
+  }
+  /** Da para passar da casa k da malha para a vizinha k + d? */
+  const LADO = { 1: 1, [L]: 2, [L + 1]: 4, [L - 1]: 8 }, aberto = (k, d) => !(d > 0 ? corte[k] & LADO[d] : corte[k + d] & LADO[-d]);
+  /** `montes`: pilhas do estoque, que tambem barram a passagem. */
+  function atualizar(mundo, montes = []) {
+    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length + montes.map((m) => `${m.x},${m.y}`).join();
     if (nova === marca) return false;
     marca = nova; retangulos = new Map(); passagens = [];
     for (const b of mundo.construcoes) {
@@ -43,11 +53,11 @@ export function criarCaminhos(terreno) {
         passagens.push({ x: cx, y: cy, l: eixoX ? comprido + fora : 0.27, p: eixoX ? 0.27 : comprido + fora, topo: nivelDoTablado(terreno, b) + 0.19 });
         continue;
       }
-      const [l, p] = PAREDES[b.tipo] || PAREDES.casa, r = { x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p };
-      for (let y = b.y - 1; y <= b.y + b.altura; y++) for (let x = b.x - 1; x <= b.x + b.largura; x++) {
-        const k = y * N + x; if (!retangulos.has(k)) retangulos.set(k, []); retangulos.get(k).push(r);
-      }
+      const [l, p] = PAREDES[b.tipo] || PAREDES.casa, g = b.rotacao || 0, vira = (x, y) => [[x, y], [-y, x], [-x, -y], [y, -x]][g];
+      const pecas = b.tipo === 'curral' ? CERCA.map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
+      for (const r of pecas) barrar(r);
     }
+    for (const m of montes) barrar(m);
     const trilha = new Set(mundo.caminhos.map((c) => c.y * N + c.x)), roca = new Set();
     for (const f of mundo.campos) for (let y = 0; y < f.altura; y++) for (let x = 0; x < f.largura; x++) roca.add((f.y + y) * N + f.x + x);
     for (let k = 0; k < T; k++) {
@@ -55,12 +65,20 @@ export function criarCaminhos(terreno) {
       if ((agua[k] && !passagens.length) || bloqueado(x, y)) { custo[k] = 0; continue; }
       custo[k] = riacho[k] ? 5 : trilha.has(c) ? 1 : roca.has(c) ? 2.6 : terreno.madeira[c] > 40 ? 2.2 : 1.45;
     }
+    // entre duas casas livres da malha pode haver um canto de agua ou de parede: 1 fecha a passagem para x+1, 2 para y+1, 4 e 8 para as diagonais
+    corte.fill(0);
+    for (let k = 0; k < T; k++) {
+      const i = k % L, j = (k / L) | 0; if (!custo[k] || i < 2 || j < 2 || i >= L - 2 || j >= L - 2) continue;
+      let beira = passagens.some((r) => dentro(r, i / G, j / G, 1.5)); for (let b = -2; b <= 2 && !beira; b++) for (let a = -2; a <= 2; a++) if (!custo[k + b * L + a]) { beira = true; break; }
+      if (!beira) continue; const x = (i + 0.5) / G, y = (j + 0.5) / G;
+      for (let f = 0.05; f < 0.5; f += 0.05) { if (bloqueado(x + f, y)) corte[k] |= 1; if (bloqueado(x, y + f)) corte[k] |= 2; if (bloqueado(x + f, y + f)) corte[k] |= 4; if (bloqueado(x - f, y + f)) corte[k] |= 8; }
+    }
     // manchas ligadas a pe: quem esta em manchas diferentes nao se alcanca
     grupo.fill(0); let g = 0; const pilha = new Int32Array(T);
     for (let s = 0; s < T; s++) {
       if (!custo[s] || grupo[s]) continue;
       let n = 0; pilha[n++] = s; grupo[s] = ++g;
-      while (n) { const k = pilha[--n]; for (const d of [1, -1, L, -L]) { const v = k + d; if (v >= 0 && v < T && custo[v] && !grupo[v]) { grupo[v] = g; pilha[n++] = v; } } }
+      while (n) { const k = pilha[--n]; for (const d of [1, -1, L, -L]) { const v = k + d; if (v >= 0 && v < T && custo[v] && !grupo[v] && aberto(k, d)) { grupo[v] = g; pilha[n++] = v; } } }
     }
     return true;
   }
@@ -84,7 +102,7 @@ export function criarCaminhos(terreno) {
   const mancha = (p) => grupo[no(p.x, p.y)];
 
   function reto(a, b) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 0.12);
+    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 0.05);
     let antes = custo[no(a.x, a.y)] || 1;
     for (let i = 1; i <= n; i++) {
       const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, c = custo[no(x, y)];
@@ -98,7 +116,8 @@ export function criarCaminhos(terreno) {
   /** Pontos de `de` ate o lugar alcancavel mais perto de `para`. */
   function tracar(de, para) {
     const a = livre(de.x, de.y); if (!a) return [de];
-    const b = livre(para.x, para.y, mancha(a)) || a, s = no(a.x, a.y), t = no(b.x, b.y);
+    let b = livre(para.x, para.y, mancha(a)) || a; const s = no(a.x, a.y), t = no(b.x, b.y), m = { x: (t % L + 0.5) / G, y: (((t / L) | 0) + 0.5) / G };
+    for (let i = 1; i < 12; i++) if (bloqueado(b.x + (m.x - b.x) * i / 12, b.y + (m.y - b.y) * i / 12)) { b = m; break; }   // quina ou margem entre o ponto e o meio da malha
     rodada++; const fila = [], ft = [], tx = t % L, ty = (t / L) | 0;
     const est = (k) => { const dx = Math.abs(k % L - tx), dy = Math.abs(((k / L) | 0) - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
     const por = (k, f) => { let i = fila.length; fila.push(k); ft.push(f); while (i) { const p = (i - 1) >> 1; if (ft[p] <= f) break; fila[i] = fila[p]; ft[i] = ft[p]; i = p; } fila[i] = k; ft[i] = f; };
@@ -115,13 +134,14 @@ export function criarCaminhos(terreno) {
         if (!di && !dj) continue;
         const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= L || y >= L) continue;
         const v = y * L + x; if (!custo[v]) continue;
-        if (di && dj && (!custo[j * L + x] || !custo[y * L + i])) continue;   // nao raspa em quina
+        if (di && dj) { if (!custo[j * L + x] || !custo[y * L + i] || !aberto(k, dj * L + di)) continue; }   // nao raspa em quina
+        else if (!aberto(k, di || dj * L)) continue;
         const c = gasto[k] + custo[v] * (di && dj ? 1.414 : 1);
         if (vez[v] !== rodada || c < gasto[v]) { vez[v] = rodada; gasto[v] = c; veio[v] = k; por(v, c + est(v)); }
       }
     }
     if (vez[t] !== rodada) return [a];
-    const p = [b]; for (let k = veio[t]; k >= 0 && k !== s; k = veio[k]) p.push({ x: (k % L + 0.5) / G, y: (((k / L) | 0) + 0.5) / G });
+    const p = [b]; for (let k = t; k >= 0; k = veio[k]) p.push({ x: (k % L + 0.5) / G, y: (((k / L) | 0) + 0.5) / G });
     p.push(a); p.reverse();
     const r = [p[0]];
     for (let i = 0; i < p.length - 1;) { let j = i + 1; while (j + 1 < p.length && j - i < 40 && reto(p[i], p[j + 1])) j++; r.push(p[j]); i = j; }
@@ -130,7 +150,7 @@ export function criarCaminhos(terreno) {
 
   /** Ponto em frente a porta. */
   function porta(b) {
-    const [l, p] = PAREDES[b.tipo] || PAREDES.casa, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = p + 0.08;
+    const [l, p] = PAREDES[b.tipo] || PAREDES.casa, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = (b.tipo === 'curral' ? 1.75 : p + 0.08);
     const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0];
     return { x: cx + i * d, y: cy + j * d };
   }
@@ -143,5 +163,18 @@ export function criarCaminhos(terreno) {
     }
     return 0;
   }
-  return { atualizar, bloqueado, livre, mancha, tracar, porta, folga, emRiacho: (x, y) => riacho[no(x, y)] === 1, piso: (x, y) => emPassagem(x, y)?.topo ?? 0.04 };
+  /** Lugar junto da parede, de frente para ela; a `semente` espalha quem trabalha na mesma construcao. */
+  function encostar(b, semente, soFrente = false, longe = 0.14) {
+    const [l0, p0] = PAREDES[b.tipo] || PAREDES.casa, deitada = b.rotacao % 2 === 1, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2; let l = (deitada ? p0 : l0) + longe, p = (deitada ? l0 : p0) + longe;
+    const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0], frente = Math.atan2(i, j);
+    for (let k = 0; k < 48; k++) {
+      if (k === 24) { l += 0.2; p += 0.2; }   // predio pequeno: a malha so abre um pouco mais longe
+      const a = soFrente ? frente + ((semente + k * 0.17) % 1 - 0.5) * 1.5 : (semente + k * 0.19) * 6.283, s = Math.sin(a), c = Math.cos(a), e = Math.min(l / (Math.abs(s) || 1e-6), p / (Math.abs(c) || 1e-6));
+      const x = cx + s * e, y = cy + c * e; if (bloqueado(x, y) || !custo[no(x, y)]) continue;
+      const lado = l - Math.abs(x - cx) < p - Math.abs(y - cy);
+      return { x, y, olha: lado ? { x: cx, y } : { x, y: cy } };
+    }
+    return null;
+  }
+  return { atualizar, bloqueado, encostar, livre, mancha, tracar, porta, folga, emRiacho: (x, y) => riacho[no(x, y)] === 1, piso: (x, y) => emPassagem(x, y)?.topo ?? 0.04 };
 }
