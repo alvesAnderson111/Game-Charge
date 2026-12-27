@@ -12,7 +12,10 @@
 #achados { position: absolute; z-index: 2; top: 44px; left: 0; width: 100%; margin: 0; padding: 0; list-style: none; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; }
 #achados button { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 #achados button:hover, #achados button:focus-visible { background: var(--fundo); }
-#titulo { font: 600 24px/1.25 var(--serifa); margin: 0 0 4px; }
+#titulo, .chegada h2, #restantes h2 { font: 600 24px/1.25 var(--serifa); margin: 0 0 4px; }
+.chegada, #restantes { margin-top: 36px; }
+#restantes div { display: flex; flex-wrap: wrap; gap: 8px; }
+#restantes .pessoa { position: static; min-width: 112px; min-height: 52px; }
 .explica { margin: 0 0 12px; color: var(--fraca); }
 .acoes { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; }
 .acoes button { min-height: 32px; border: 0; background: none; padding: 0; color: var(--garanca); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -56,12 +59,14 @@
     <div class="acoes" id="acoes"></div>
     <p class="legenda" aria-hidden="true"><span><i class="vivo"></i>vive hoje</span><span><i></i>já morreu ou partiu</span><span><i class="casal"></i>casal</span><span><i class="filhos"></i>filhos do casal</span></p>
     <div class="quadro" id="quadro" tabindex="0" role="region" aria-label="Desenho da árvore"></div>
+    <div id="chegadas"></div>
+    <section id="restantes" hidden><h2>Também moram na vila</h2><p class="explica">Nasceram nas gerações mais novas, que não cabem nos desenhos acima. Toque em alguém para ver a família dessa pessoa.</p><div></div></section>
   </main>
 </div>
 <dialog id="ficha"></dialog>
 <script type="module">
 import { arvoreGenealogica, descendentesDe, ficha } from './logica/index.js';
-import { arvoreDaPessoa, arvoreDosFundadores } from './paginas/desenho-arvore.js';
+import { arvoreDaPessoa, arvoresDaVila } from './paginas/desenho-arvore.js';
 import { $, abrirFicha, buscar, criar, manterVivo, viverAteAgora } from './paginas/comum.js';
 
 let mundo;
@@ -87,10 +92,11 @@ const curta = (p) => (p.vivo ? anos(p.idade) : p.partiu ? 'foi embora' : p.idade
 
 function desenhar() {
   const escolhido = gente.get(Number(location.hash.slice(1)));
-  const arvore = escolhido ? arvoreDaPessoa(gente, escolhido.id) : arvoreDosFundadores(gente);
+  const vila = escolhido ? null : arvoresDaVila(gente);
+  const arvore = vila?.fundadores ?? arvoreDaPessoa(gente, escolhido.id);
   const nome = escolhido?.nome.split(' ')[0];
   $('fundadores').setAttribute('aria-pressed', String(!escolhido));
-  $('titulo').textContent = escolhido ? `A família de ${escolhido.nome}` : 'Dos fundadores para baixo';
+  $('titulo').textContent = escolhido ? `A família de ${escolhido.nome}` : 'Família dos fundadores';
   $('explica').textContent = escolhido
     ? `Os mais velhos ficam em cima e os mais novos embaixo. A palavra em cada quadro diz o que a pessoa é de ${nome}. Toque em alguém para ver a família dessa pessoa.`
     : 'Cada faixa é uma geração. Os casais ficam lado a lado, e os filhos, na faixa de baixo. Toque em alguém para ver a família dessa pessoa.';
@@ -102,11 +108,45 @@ function desenhar() {
   }
   $('acoes').replaceChildren(...acoes);
   $('acoes').hidden = !acoes.length;
+  centro = preencher($('quadro'), arvore, escolhido);
 
+  // Cada família que chegou depois tem a sua árvore, embaixo da dos fundadores.
+  const rolagens = new Map([...$('chegadas').querySelectorAll('.quadro')].map((q) => [q.id, q.scrollLeft]));
+  const partes = (vila?.chegadas ?? []).map(({ familia, arvore: dela }) => {
+    // Os pares nascidos na vila aparecem no desenho, mas não chegaram de fora.
+    const donos = dela.pessoas.filter((p) => p.faixa === 0).sort((a, b) => a.x - b.x).map((p) => gente.get(p.id))
+      .filter((p) => !p.fundador && !gente.has(p.paiId) && !gente.has(p.maeId));
+    const titulo = donos.length > 1
+      ? `Família ${familia}: chegou de fora com ${nomes.format(donos.map((p) => p.nome.split(' ')[0]))}`
+      : `${donos[0].nome}, que chegou de fora`;
+    const quadro = criar('div', { className: 'quadro', id: `chegada-${donos[0].id}`, tabIndex: 0, role: 'region', ariaLabel: `Desenho da árvore: ${titulo}` });
+    return { quadro, dela, parte: criar('section', { className: 'chegada' }, criar('h2', { textContent: titulo }), quadro) };
+  });
+  $('chegadas').replaceChildren(...partes.map((p) => p.parte));
+  for (const { quadro, dela } of partes) {
+    const inicio = preencher(quadro, dela);
+    quadro.scrollLeft = rolagens.get(quadro.id) ?? inicio;
+  }
+  $('restantes').hidden = !vila?.restantes.length;
+  $('restantes').querySelector('div').replaceChildren(...(vila?.restantes ?? []).map((id) => quadrinho(gente.get(id))));
+}
+
+/** O botão de uma pessoa, que abre a família dela. */
+function quadrinho(p, laco, escolhido) {
+  const b = criar('button', {
+    type: 'button', title: p.nome,
+    className: `pessoa${p.vivo ? ' vivo' : ''}${p === escolhido ? ' escolhido' : ''}`,
+  }, ...(laco ? [criar('span', { className: 'laco', textContent: laco })] : []), criar('b', { textContent: p.nome.split(' ')[0] }), criar('span', { textContent: curta(p) }));
+  b.addEventListener('click', () => { location.hash = p.id; });
+  return b;
+}
+
+/** Desenha uma árvore dentro do quadro. Devolve a rolagem que deixa à vista a pessoa escolhida ou o primeiro casal. */
+function preencher(quadro, arvore, escolhido) {
   const passo = LARGURA + VAO;
   const largura = arvore.colunas * passo - VAO + 2 * MARGEM;
   const altura = arvore.faixas.length * FAIXA;
-  const sobra = Math.max(0, ($('quadro').clientWidth - largura) / 2);
+  const sobra = Math.max(0, (quadro.clientWidth - largura) / 2);
   const esquerda = (x) => sobra + MARGEM + x * passo;
   const meio = (x) => esquerda(x) + LARGURA / 2;
   const alto = (faixa) => faixa * FAIXA + TOPO;
@@ -151,13 +191,8 @@ function desenhar() {
   desenho.append(svg, ...rotulos);
   for (const { id, x, faixa, laco, mais } of arvore.pessoas) {
     const p = gente.get(id);
-    const [primeiro] = p.nome.split(' ');
-    const b = criar('button', {
-      type: 'button', title: p.nome,
-      className: `pessoa${p.vivo ? ' vivo' : ''}${id === escolhido?.id ? ' escolhido' : ''}`,
-    }, ...(laco ? [criar('span', { className: 'laco', textContent: laco })] : []), criar('b', { textContent: primeiro }), criar('span', { textContent: curta(p) }));
+    const b = quadrinho(p, laco, escolhido);
     b.style.cssText = `left:${esquerda(x)}px;top:${alto(faixa)}px;width:${LARGURA}px;height:${ALTURA}px`;
-    b.addEventListener('click', () => { location.hash = id; });
     desenho.append(b);
     if (!mais) continue;
     const ver = criar('button', { type: 'button', className: 'mais', textContent: `+ ${mais} filho${mais === 1 ? '' : 's'}` });
@@ -166,20 +201,27 @@ function desenhar() {
     ver.addEventListener('click', () => { location.hash = id; });
     desenho.append(ver);
   }
-  const { scrollLeft } = $('quadro');
-  $('quadro').replaceChildren(desenho);
-  $('quadro').scrollLeft = scrollLeft;
-  // Começa na pessoa escolhida ou no primeiro casal.
-  const [{ id: alvo }] = escolhido ? [escolhido] : arvore.pessoas.filter((p) => p.faixa === 0).sort((a, b) => a.x - b.x);
-  centro = meio(lugar.get(alvo).x) + (escolhido ? 0 : passo / 2) - $('quadro').clientWidth / 2;
+  const { scrollLeft } = quadro;
+  quadro.replaceChildren(desenho);
+  quadro.scrollLeft = scrollLeft;
+  const alvo = escolhido?.id ?? arvore.pessoas.filter((p) => p.faixa === 0).sort((a, b) => a.x - b.x)[0].id;
+  return meio(lugar.get(alvo).x) + (escolhido ? 0 : passo / 2) - quadro.clientWidth / 2;
 }
 
 function contar() {
   const fundadores = [...gente.values()].filter((p) => p.fundador);
   const linha = descendentesDe(gente, fundadores.map((p) => p.id));
-  const vivos = [...linha].filter((id) => gente.get(id).vivo).length;
+  const vivos = mundo.pessoas.filter((p) => !p.fundador && linha.has(p.id)).length;
+  const donos = mundo.pessoas.filter((p) => p.fundador).length;
+  const deFora = mundo.pessoas.length - vivos - donos;
+  const partes = [
+    donos && `${donos} ${donos === 1 ? 'fundador' : 'fundadores'}`,
+    vivos && `${vivos} ${vivos === 1 ? 'descendente' : 'descendentes'} deles`,
+    deFora && `${deFora} de famílias que chegaram de fora`,
+  ].filter(Boolean);
+  const total = mundo.pessoas.length;
   $('agora').textContent = `A vila começou com ${nomes.format(fundadores.map((p) => p.nome.split(' ')[0]))}. ` +
-    (linha.size ? `Já ${linha.size === 1 ? 'nasceu 1 descendente' : `nasceram ${linha.size} descendentes`} deles, e ${vivos} ${vivos === 1 ? 'vive' : 'vivem'} aqui hoje, entre ${mundo.pessoas.length} moradores.` : 'Ainda não nasceu ninguém.');
+    (total ? `Hoje ${total === 1 ? 'mora aqui 1 pessoa' : `moram aqui ${total} pessoas`}: ${nomes.format(partes)}.` : 'Hoje não mora ninguém aqui.');
 }
 
 let marca = '';
