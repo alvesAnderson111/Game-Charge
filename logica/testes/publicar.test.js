@@ -10,7 +10,7 @@ const raiz = new URL('../../', import.meta.url);
 function montar(t, mudar = () => {}) {
   const site = mkdtempSync(join(tmpdir(), 'site-'));
   t.after(() => rmSync(site, { recursive: true }));
-  for (const nome of ['index.html', 'cronica.html', 'arvore.html', 'graficos.html', 'logica', 'mundo', 'paginas', 'visual']) {
+  for (const nome of ['index.html', 'cronica.html', 'arvore.html', 'graficos.html', 'logica', 'mundo', 'paginas', 'som', 'visual']) {
     cpSync(new URL(nome, raiz), join(site, nome), { recursive: true });
   }
   mudar(site);
