@@ -7,12 +7,12 @@ export function criarPixel(r) {
   const alvo = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
   alvo.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const u = { tCor: { value: alvo.texture }, tProf: { value: alvo.depthTexture }, uTam: { value: new THREE.Vector2() },
-    uAlcance: { value: 1 }, uPx: { value: 0.1 }, uDesvio: { value: new THREE.Vector2() }, uNoite: comum.uNoite };
+    uAlcance: { value: 1 }, uPx: { value: 0.1 }, uDesvio: { value: new THREE.Vector2() }, uNoite: comum.uNoite, uNevoa: { value: 0 }, uTempo: comum.uTempo };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tCor, tProf; uniform vec2 uTam, uDesvio; uniform float uAlcance, uPx, uNoite;
+      varying vec2 vUv; uniform sampler2D tCor, tProf; uniform vec2 uTam, uDesvio; uniform float uAlcance, uPx, uNoite, uNevoa, uTempo;
       ivec2 c; float prof(int x,int y){ return texelFetch(tProf, clamp(c+ivec2(x,y), ivec2(0), ivec2(uTam)-1), 0).r*uAlcance; }
       float bayer(ivec2 p){ int x=p.x&3, y=p.y&3; int v=((x^y)&1)*8+((y&1))*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
       void main(){
@@ -36,6 +36,9 @@ export function criarPixel(r) {
         cor *= 1. + .28*quina*forte;
         cor = mix(cor, cor*cor*vec3(.75,.7,.72), dobra*.55*forte);
         cor = mix(cor, cor*vec3(.3,.26,.32), silhueta*.8*mix(.15,1.,forte));
+        // neblina: faixas que correm, mais densas no alto da tela (mais longe)
+        float fx = sin(vUv.x*5.+uTempo*.07+sin(vUv.y*7.+uTempo*.05)*1.3)*.5+.5, fv = sin(vUv.x*11.-uTempo*.11+vUv.y*9.)*.5+.5;
+        cor = mix(cor, mix(vec3(.78,.83,.82), vec3(.2,.26,.36), uNoite), uNevoa*clamp(.18+.42*vUv.y+.18*floor((fx*.6+fv*.4)*4.)/4., 0., .8));
         // poucas tonalidades, com trama leve entre elas
         float M = max(max(cor.r,cor.g),max(cor.b,.001)), n = 11.;
         float q = floor(M*n + .5 + bayer(c)*.35)/n;
@@ -47,7 +50,8 @@ export function criarPixel(r) {
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; cena.add(q);
   return {
     tamanho(l, a) { if (alvo.width !== l || alvo.height !== a) alvo.setSize(l, a); u.uTam.value.set(l, a); },
-    desenhar(mundo, camera, vao) {
+    desenhar(mundo, camera, vao, nevoa = 0) {
+      u.uNevoa.value = nevoa;
       u.uAlcance.value = camera.far - camera.near; u.uPx.value = vao / alvo.height;
       r.setRenderTarget(alvo); r.render(mundo, camera); r.setRenderTarget(null); r.render(cena, cam);
     },

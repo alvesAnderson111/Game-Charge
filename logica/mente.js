@@ -4,7 +4,10 @@
 import { influenciaDoChefe } from './tradicoes.js';
 import { chance, escolher, normal, sortear } from './aleatorio.js';
 import { podeAndar } from './passagem.js';
+import { bancaAberta } from './comercio.js';
 import { contato } from './doencas.js';
+import { efeitoDaFerramenta } from './ferramentas.js';
+import { diaUtil, passoDoTempo } from './tempo.js';
 import { buscarPessoa, registrar, nomeCompleto } from './estado.js';
 
 export const TRACOS = ['coragem', 'sociavel', 'diligente', 'curioso', 'devoto', 'genioso'];
@@ -59,6 +62,12 @@ export function criarMente(mundo, { pai, mae } = {}) {
     rotina: null,
     campoId: null, // onde o lavrador trabalha hoje
     obraId: null, // a obra do construtor
+    ferramenta: 100, // vida que resta: 0 = quebrada
+    ritmo: 1, // quanto o tempo e a ferramenta deixam render hoje
+    cacaId: null, // o bando que está caçando
+    carga: null, // 'madeira' ou 'comida', de trabalhoX/Y até entregaX/Y
+    entregaX: null,
+    entregaY: null,
     isolado: false, // a casa ficou sem caminho até a vila
   };
 }
@@ -145,14 +154,18 @@ function decidirDia(mundo, p, igreja) {
     return { atividade: 'festejar', ...(podeAndar(mundo, roda.x, roda.y) ? roda : meio) };
   }
   if (p.doenca) return { ...casa, atividade: 'de_cama' };
+  if (bancaAberta(mundo) && p.idade >= 8 && chance(mundo, 0.12 + p.tracos.curioso / 600)) {
+    return { atividade: 'comerciar', x: mundo.mercador.x, y: mundo.mercador.y };
+  }
+  const mauTempo = (1 - passoDoTempo(mundo)) * 60;
   const { tracos } = p;
   const acaso = () => sortear(mundo) * 30;
   const temOficio = p.rotina.atividade !== 'em_casa' && p.rotina.atividade !== 'descansar';
   const opcoes = [
-    ['oficio', temOficio ? 62 + tracos.diligente * 0.35 - p.cansaco * 0.45 + p.fome * 40 + p.frio * 20 + acaso() : -1],
+    ['oficio', temOficio ? 62 + tracos.diligente * 0.35 - p.cansaco * 0.45 + p.fome * 40 + p.frio * 20 - mauTempo * (1 - tracos.coragem / 200) + acaso() : -1],
     ['visitar', p.solidao * 0.7 + tracos.sociavel * 0.35 + acaso()],
     ['rezar', tracos.devoto * 0.5 + (60 - p.humor) * 0.4 + acaso()],
-    ['passear', p.tedio * 0.6 + tracos.curioso * 0.35 - (mundo.estacao === 'inverno' ? 25 : 0) - p.frio * 40 - p.fome * 30 + acaso()],
+    ['passear', p.tedio * 0.6 + tracos.curioso * 0.35 - (mundo.estacao === 'inverno' ? 25 : 0) - p.frio * 40 - p.fome * 30 - mauTempo * 1.5 + acaso()],
     ['descansar', p.cansaco * 0.9 + (p.idade > 60 ? 25 : 0) + p.frio * 30 + acaso()],
   ];
   const [escolha] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -191,6 +204,7 @@ const EFEITOS = {
   rezar: [-12, -5, 2],
   passear: [-6, 1, -45],
   festejar: [-5, -25, -25],
+  comerciar: [-4, -20, -40],
   brincar: [-4, -20, -15],
   aprender: [2, -4, -8],
 };
@@ -203,6 +217,10 @@ export function pensarODia(mundo) {
     p.atividade = dia.atividade;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
+    p.carga = dia.carga ?? null;
+    p.entregaX = dia.entrega?.x ?? null;
+    p.entregaY = dia.entrega?.y ?? null;
+    p.ritmo = (AO_AR_LIVRE.has(dia.atividade) ? diaUtil(mundo, p) : 1) * efeitoDaFerramenta(p);
     if (p.profissao) praticar(p);
     const [cansaco, solidao, tedio] = EFEITOS[dia.atividade] ?? [7, 3, 4];
     p.cansaco = entre(p.cansaco + cansaco, 0, 100);
@@ -215,7 +233,8 @@ export function pensarODia(mundo) {
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar']);
+const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar']);
 
 export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
 
@@ -243,7 +262,8 @@ export function ensinarFilhos(mundo) {
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return (0.7 + p.tracos.diligente / 200) * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) * (0.7 + p.humor / 200);
+  return (0.7 + p.tracos.diligente / 200) * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) *
+    (0.7 + p.humor / 200) * p.ritmo;
 }
 
 /** Uma vez por ano: experiência no ofício e sonhos que se realizam. */

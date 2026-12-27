@@ -77,6 +77,16 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
     if (d.historia.length) memorias('O que aconteceu aqui', d.historia);
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ casa: id }); return true;
   }
+  /** O mercador nao mora na vila: a janela so diz quem e e o que negocia. */
+  function abrirMercador(m) {
+    const { tela, t } = comecar(), c = tela.getContext('2d'), P = (cor, x, y, l, h) => { c.fillStyle = cor; c.fillRect(x, y, l, h); };
+    P('#5d8f7a', 0, 0, 24, 24); P('#6d3b7a', 4, 18, 16, 6); P('#e3a273', 7, 8, 10, 10); P('#8a4a22', 7, 14, 10, 4); P('#8a3f36', 10, 15, 4, 1); P('#2a1c1c', 9, 11, 1, 2); P('#2a1c1c', 14, 11, 1, 2); P('#3f6f5a', 2, 7, 20, 2); P('#3f6f5a', 7, 2, 10, 5); P('#f0c24c', 16, 2, 1, 4);
+    t.append(el('h2', '', m.nome || 'Mercador'), el('p', '', 'Mercador de passagem'));
+    caixa.append(el('p', 'resumo', m.partida ? 'Já desmontou a banca e segue viagem.' : 'Veio a pé, com o cavalo de carga, para trocar o que sobra na vila.'));
+    if (m.traz?.length) secao('O que traz', maiuscula(m.traz.join(', ')));
+    if (m.leva?.length) secao('O que leva', maiuscula(m.leva.join(', ')));
+    caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({}); return true;
+  }
   function abrir(id) {
     const f = buscar(id); if (!f) return false;
     const { tela, t } = comecar(); retrato(tela, aparencia(f), f);
@@ -91,6 +101,7 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);
       }
     }
+    if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
     if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
     if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
     if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
@@ -106,5 +117,5 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ pessoa: id }); return true;
   }
   addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
-  return { abrir, abrirCasa, fechar };
+  return { abrir, abrirCasa, abrirMercador, fechar };
 }

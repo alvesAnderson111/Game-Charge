@@ -19,7 +19,7 @@ export function criarPlantas(terreno) {
     colhido: juntar([peca(new THREE.ConeGeometry(0.13, 0.3, 7), '#dcb04a', 0, 0.15, 0), caixa(0.14, 0.03, 0.14, '#9a6a30', 0, 0.15, 0)]),
   };
   for (const [n, g] of Object.entries(formas)) {
-    const m = malhas[n] = new THREE.InstancedMesh(g, materialNeve({ vertexColors: true }, { neve: 0.8 }), MAX);
+    const m = malhas[n] = new THREE.InstancedMesh(g, materialNeve({ vertexColors: true }, { neve: 0.8, vento: true }), MAX);
     m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; grupo.add(m);
   }
   let marca = '';

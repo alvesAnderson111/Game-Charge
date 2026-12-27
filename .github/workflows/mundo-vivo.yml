@@ -50,6 +50,19 @@ jobs:
             exit "$codigo"
           fi
 
+      # Numa atualização, os dias desde o último retrato já foram vistos na tela com
+      # as regras antigas. São vividos com elas, para nada do que aconteceu mudar.
+      - name: Fechar o passado com as regras antigas
+        if: github.event_name == 'push'
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          test -s estado/mundo.json || exit 0
+          git fetch --depth 1 origin "$ANTES"
+          mkdir "$RUNNER_TEMP/antes"
+          git archive FETCH_HEAD logica mundo package.json | tar -x -C "$RUNNER_TEMP/antes"
+          node "$RUNNER_TEMP/antes/logica/guardar.js" estado
+
       - name: Viver até agora
         run: node logica/guardar.js estado
 
@@ -68,6 +81,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html cronica.html logica mundo visual estado _site/
+          node logica/publicar.js _site
 
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -9,11 +9,11 @@ import {
   TERRA_NUA, abrirCampo, cuidarDasCasas, faseDaObra, iniciarObra, planejarObras, trabalharNasObras,
 } from './construcao.js';
 import {
-  abandonarIlhados, cuidarDaMadeira, distribuirTrabalho, planejarCampos, posicionar,
+  abandonarIlhados, cuidarDaMadeira, distribuirTrabalho, escalarCacadores, planejarCampos, posicionar,
   rebrotar, sortearInverno,
 } from './economia.js';
-import { completarLivro,
-  cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fundarLinhagem,
+import {
+  completarLivro, cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fundarLinhagem,
 } from './escriba.js';
 import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
 import { cuidarDaLideranca, festejar } from './tradicoes.js';
@@ -21,11 +21,16 @@ import { comer, comidaTotal } from './despensa.js';
 import { passarDoencas, talvezComeceSurto } from './doencas.js';
 import { cuidarDosCampos, escalarLavradores } from './lavoura.js';
 import { cuidarDoRebanho } from './rebanho.js';
+import { escalarCarregadores, levarMaterial } from './carga.js';
+import { receberMercador } from './comercio.js';
+import { cuidarDaFauna, povoarMata } from './fauna.js';
+import { cuidarDasFerramentas } from './ferramentas.js';
+import { mudarTempo, tempoInicial } from './tempo.js';
 import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 3;
+const VERSAO = 4;
 const MAXIMO_HISTORICO = 1000;
 
 export const PORTES = [
@@ -53,8 +58,14 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     campos: [],
     caminhos: [],
     madeira: Uint8Array.from(terreno.madeira),
-    recursos: { comida: 1800, madeira: 60 },
-    rebanho: { vacas: 2, ovelhas: 6 },
+    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0 },
+    cortes: {}, // célula -> m³ já cortados da árvore que ainda está de pé
+    rebanho: { vacas: 2, ovelhas: 6, filhotes: { vacas: 0, ovelhas: 0 } },
+    fauna: [], // os bandos da mata
+    mercador: null, // quem está de visita
+    ultimoMercador: 0, // dia da última chegada
+    tempo: tempoInicial(), // o que faz hoje: { tipo, forca, ate }
+    umidade: 0.5, // da terra, 0..1
     pasto: null,
     ultimoAbateDeFome: null,
     ultimaColheita: 0,
@@ -90,10 +101,13 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     familias.push(`${nomeCompleto(esposa)} e ${nomeCompleto(marido)}`);
   }
   fundarLinhagem(mundo);
+  povoarMata(mundo);
   registrar(mundo, 'fundacao', `Tudo começou com ${familias.join(', e ')}.`, { marco: true });
   planejarCampos(mundo);
   distribuirTrabalho(mundo);
   escalarLavradores(mundo);
+  escalarCacadores(mundo);
+  escalarCarregadores(mundo);
   pensarODia(mundo);
   escreverODia(mundo);
   return mundo;
@@ -127,8 +141,13 @@ function viverUmDia(mundo) {
   if (dia === 230) partirDaVila(mundo);
   if (dia === 270) sortearInverno(mundo);
 
+  mudarTempo(mundo);
+  cuidarDaFauna(mundo);
+  receberMercador(mundo);
   festejar(mundo);
   escalarLavradores(mundo);
+  escalarCacadores(mundo);
+  escalarCarregadores(mundo);
   pensarODia(mundo);
   passarDoencas(mundo);
   viverODia(mundo);
@@ -144,8 +163,10 @@ function viverUmDia(mundo) {
     posicionar(mundo);
   }
   cuidarDosCampos(mundo);
+  levarMaterial(mundo);
   trabalharNasObras(mundo);
   cuidarDaMadeira(mundo);
+  cuidarDasFerramentas(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
   conferirPorte(mundo);
   escreverODia(mundo);
@@ -225,6 +246,20 @@ function atualizarParaVersao2(mundo) {
   for (const p of mundo.pessoas) Object.assign(p, { atividade: 'em_casa', trabalhoX: p.x, trabalhoY: p.y });
 }
 
+/** Versão 4: tempo, bichos, mercador, ferramentas e madeira carregada. Só acrescenta, então vem antes das outras. */
+function acrescentarVersao4(mundo) {
+  Object.assign(mundo, { cortes: {}, mercador: null, ultimoMercador: mundo.diaTotal, tempo: tempoInicial(), umidade: 0.5 });
+  mundo.tempo.ate = mundo.diaTotal;
+  Object.assign(mundo.recursos, { ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0 });
+  mundo.rebanho.filhotes = { vacas: 0, ovelhas: 0 };
+  for (const obra of mundo.construcoes) obra.material = 0;
+  for (const campo of mundo.campos) Object.assign(campo, { saude: 1, semente: false });
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) {
+    // Cada um tem a ferramenta já usada por um tempo diferente.
+    Object.assign(p, { ferramenta: 40 + ((p.id * 37) % 61), ritmo: 1, cacaId: null, carga: null, entregaX: null, entregaY: null });
+  }
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -233,10 +268,15 @@ export function carregar(texto, terreno) {
   const mundo = { ...resto, terreno, madeira };
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
+  if (mundo.versao < 4) acrescentarVersao4(mundo);
   if (mundo.versao < 2) atualizarParaVersao2(mundo);
   if (mundo.versao < 3) {
     completarLivro(mundo);
     mundo.versao = 3;
+  }
+  if (mundo.versao < 4) {
+    povoarMata(mundo);
+    mundo.versao = 4;
   }
   return mundo;
 }

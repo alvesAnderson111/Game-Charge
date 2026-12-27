@@ -34,13 +34,21 @@ export function cuidarDoRebanho(mundo) {
     const cuidado = Math.max(0.35, Math.min(1, trabalho / (necessarios * 0.75)));
     leite = leitePorDia(mundo) * LEITE[mundo.estacao] * cuidado;
   }
-  if (mundo.dia === 0) mundo.pasto = null; // a cada primavera procuram o melhor pasto
+  // O capim acaba: de tempos em tempos o rebanho muda de pasto.
+  if (mundo.dia === 0) mundo.pasto = null;
+  if (mundo.dia === 60 || mundo.dia === 120 || mundo.dia === 180) {
+    const usado = mundo.pasto;
+    mundo.pasto = null;
+    pasto(mundo, usado);
+  }
   if (mundo.dia === DIA_CRIAS) {
     for (const [especie, taxa] of Object.entries(CRIAS)) {
-      if (rebanho[especie] >= 2) rebanho[especie] += Math.floor(rebanho[especie] * taxa + sortear(mundo));
+      rebanho.filhotes[especie] = rebanho[especie] >= 2 ? Math.floor(rebanho[especie] * taxa + sortear(mundo)) : 0;
+      rebanho[especie] += rebanho.filhotes[especie];
     }
   }
   if (mundo.dia === DIA_ABATE) {
+    rebanho.filhotes = { vacas: 0, ovelhas: 0 }; // já cresceram
     const regras = configuracao.rebanho;
     const vagas = 2 + Math.floor(casasProntas(mundo).length * regras.vacasPorCasa) +
       prontas(mundo, 'celeiro').length * regras.vacasPorCeleiro;
@@ -64,12 +72,14 @@ export function cuidarDoRebanho(mundo) {
 function abater(mundo, especie, quantos) {
   if (quantos <= 0) return;
   const { carneVaca, carneOvelha } = mundo.configuracao.rebanho;
-  mundo.rebanho[especie] -= quantos;
+  const { rebanho } = mundo;
+  rebanho[especie] -= quantos;
+  rebanho.filhotes[especie] = Math.min(rebanho.filhotes[especie], rebanho[especie]);
   mundo.recursos.comida += quantos * (especie === 'vacas' ? carneVaca : carneOvelha);
 }
 
-/** Um descampado livre perto da vila. */
-export function pasto(mundo) {
+/** Um descampado livre perto da vila, longe do que acabou de ser usado. */
+export function pasto(mundo, usado = null) {
   if (mundo.pasto) return mundo.pasto;
   const { largura, altura, construivel } = mundo.terreno;
   const { ocupacao } = indice(mundo);
@@ -77,11 +87,12 @@ export function pasto(mundo) {
   const aqui = regiaoDoCentro(mundo);
   const { x: cx, y: cy } = mundo.centro;
   let menor = Infinity;
-  mundo.pasto = { x: cx + 0.5, y: cy + 0.5 };
+  mundo.pasto = usado ?? { x: cx + 0.5, y: cy + 0.5 };
   for (let y = Math.max(2, cy - 50); y < Math.min(altura - 2, cy + 50); y++) {
     for (let x = Math.max(2, cx - 50); x < Math.min(largura - 2, cx + 50); x++) {
       const distancia = Math.hypot(x - cx, y - cy);
       if (distancia < 10 || distancia >= menor) continue;
+      if (usado && Math.hypot(x - usado.x, y - usado.y) < 9) continue;
       let aberto = true;
       for (let j = -2; j <= 2 && aberto; j++) {
         for (let i = -2; i <= 2 && aberto; i++) {

@@ -1,10 +1,11 @@
 // Trabalho, comida e madeira.
-import { chance, sortear } from './aleatorio.js';
+import { chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { TERRA_NUA, abrirCampo } from './construcao.js';
 import { bonusOficina, cultivados } from './lavoura.js';
 import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes } from './passagem.js';
 import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
+import { procurarCaca } from './fauna.js';
 import { habilidade, produtividade } from './mente.js';
 import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
@@ -15,6 +16,7 @@ import {
 const PESCADORES_POR_PIER = 4;
 const MATA_MINIMA = 40; // só corta onde há árvores de verdade
 const MATA_RESTANTE = 8;
+const PERDA_COM_O_TEMPO = 0.92; // seca e tempestade sempre levam um pouco
 const RENDIMENTO_MEDIO = 0.75; // ninguém trabalha todos os dias
 
 const adultoAtivo = (mundo, pessoa) => {
@@ -45,7 +47,7 @@ export function planejarCampos(mundo) {
   const mediaFertil = mundo.campos.length
     ? mundo.campos.reduce((s, c) => s + c.fertilidade, 0) / mundo.campos.length
     : 65;
-  const porCampo = comida.producaoPorCampo * (mediaFertil / 100) * bonusOficina(mundo) * (2 / 3);
+  const porCampo = comida.producaoPorCampo * (mediaFertil / 100) * bonusOficina(mundo) * (2 / 3) * PERDA_COM_O_TEMPO;
   const maximo = Math.floor(adultos * 0.6 * comida.camposPorLavrador * 1.5);
   const desejados = Math.max(2, Math.min(maximo, Math.ceil(necessario / porCampo)));
 
@@ -176,7 +178,7 @@ export function posicionar(mundo) {
         local = meio(proximo('fabricar', prontas(mundo, 'oficina')));
         break;
       case 'coletor': {
-        atividade = inverno ? 'cacar' : 'coletar';
+        atividade = 'coletar'; // se há caça, escalarCacadores muda
         const angulo = (p.id * 2.399) % (2 * Math.PI);
         const raio = 14 + (p.id % 9);
         local = terraFirme(mundo, mundo.centro.x + Math.cos(angulo) * raio, mundo.centro.y + Math.sin(angulo) * raio);
@@ -195,7 +197,27 @@ export function posicionar(mundo) {
     p.isolado = Boolean(casa) && !ligadaAoCentro(mundo, casa);
     if (p.isolado) [atividade, local] = ['em_casa', lar];
     p.descanso = { x: local.x, y: local.y };
+    p.cacaId = null;
     Object.assign(p, { x: lar.x, y: lar.y, rotina: { atividade, x: local.x, y: local.y } });
+  }
+}
+
+/**
+ * De manhã: no inverno todo coletor caça; no resto do ano, um em cada três.
+ * Os lavradores mais corajosos também vão, quando a terra está gelada.
+ */
+export function escalarCacadores(mundo) {
+  const inverno = mundo.estacao === 'inverno';
+  for (const p of mundo.pessoas) {
+    if (p.isolado || !p.rotina) continue;
+    const coletor = p.profissao === 'coletor';
+    const lavrador = p.profissao === 'lavrador' && inverno && p.campoId == null && p.tracos.coragem >= 45;
+    p.cacaId = null;
+    if (!coletor && !lavrador) continue;
+    const bando = lavrador || inverno || p.id % 3 === 0 ? procurarCaca(mundo, p) : null;
+    if (!bando && lavrador) continue;
+    p.cacaId = bando?.id ?? null;
+    p.rotina = bando ? { atividade: 'cacar', x: bando.x, y: bando.y } : { atividade: 'coletar', ...p.descanso };
   }
 }
 
@@ -232,10 +254,13 @@ export function cuidarDaMadeira(mundo) {
     const volume = madeira.cortePorLenhador * bonusOficina(mundo) * produtividade(p);
     if (!volume) continue;
     guardarLenha(mundo, buscarConstrucao(mundo, p.casaId), volume);
-    // A mata é contada em pontos inteiros; a fração que sobra vira sorteio.
-    const pontos = volume / madeira.porPonto;
-    const cortados = Math.floor(pontos) + (sortear(mundo) < pontos % 1 ? 1 : 0);
-    mundo.madeira[p.alvoCorte] = Math.max(0, mundo.madeira[p.alvoCorte] - cortados);
+    // O machado trabalha por dias no mesmo lugar, até a árvore cair de uma vez.
+    const { cortes } = mundo;
+    cortes[p.alvoCorte] = (cortes[p.alvoCorte] ?? 0) + volume;
+    if (cortes[p.alvoCorte] >= mundo.madeira[p.alvoCorte] * madeira.porPonto) {
+      mundo.madeira[p.alvoCorte] = 0;
+      delete cortes[p.alvoCorte];
+    }
   }
   aquecer(mundo);
 }
@@ -247,9 +272,9 @@ function procurarArvores(mundo) {
   let melhor = null;
   let menor = Infinity;
   for (const { celula, distancia } of matasPorDistancia) {
-    if (distancia - 5 >= menor) break; // mata cheia vale no máximo 5 células de caminhada
+    if (distancia - 8 >= menor) break; // mata cheia e já começada vale no máximo 8 células de caminhada
     if (mundo.madeira[celula] < MATA_MINIMA || mapa[celula] !== aqui || ocupacao[celula] !== LIVRE) continue;
-    const custo = distancia - mundo.madeira[celula] * 0.05;
+    const custo = distancia - mundo.madeira[celula] * 0.05 - (celula in mundo.cortes ? 3 : 0); // termina a que começou
     if (custo < menor) {
       menor = custo;
       melhor = celula;

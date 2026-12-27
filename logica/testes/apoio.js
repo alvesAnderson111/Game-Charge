@@ -55,7 +55,7 @@ export function conferir(mundo) {
       assert.ok(idadeDaMae >= 16 && idadeDaMae <= 42, `mãe com ${idadeDaMae} anos`);
     }
   }
-  for (const valor of [...Object.values(mundo.recursos), ...Object.values(mundo.rebanho)]) {
+  for (const valor of [...Object.values(mundo.recursos), mundo.rebanho.vacas, mundo.rebanho.ovelhas]) {
     assert.ok(Number.isFinite(valor) && valor >= 0);
   }
 }

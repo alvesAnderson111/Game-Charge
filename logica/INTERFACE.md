@@ -38,7 +38,9 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 |---|---|
 | `ano`, `dia`, `estacao`, `progressoAno` | ano começa em 1; dia 0 a 359; `primavera`, `verao`, `outono`, `inverno`; 0..1 |
 | `mes`, `diaDoMes` | `março` a `fevereiro`; 1 a 30. O ano começa em 1º de março, com a primavera. `dataDoDia(dia)` dá o texto |
-| `clima` | 1 = ano normal; menos, frio; mais, fartura |
+| `clima` | número: 1 = ano normal; menos, frio; mais, fartura |
+| `tempo` | `{tipo, forca, ate}`: `sol`, `nublado`, `chuva`, `tempestade`, `neve`, `neblina`; força 0..1; dura de 5 a 14 dias. `passoDoTempo(mundo)` dá a velocidade de quem anda (1 = tempo bom) |
+| `umidade` | da terra, 0..1; seca ou encharcada demais, a planta cresce menos |
 | `porte` | `sítio`, `aldeia` (15), `vila` (50), `cidade` (120) |
 | `centro` | `{x, y}` da praça |
 | `pessoas` | os vivos, ver abaixo |
@@ -46,9 +48,12 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `campos` | `{id, x, y, largura, altura, estagio, fase, crescimento}` |
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
-| `recursos` | `{comida, madeira}` do depósito comum; cada casa tem ainda `despensa` e `lenha` |
+| `cortes` | célula -> m³ já cortados da árvore ainda de pé; no fim ela cai de uma vez e `madeira[celula]` vira 0 |
+| `fauna` | bandos: `{id, especie, x, y, quantidade, filhotes, destino}`; `veado`, `javali`, `lebre`, `lobo`, `urso`. `quantidade` inclui os filhotes |
+| `mercador` | `null` ou `{nome, chegada {x, y}, x, y, partida, traz [textos], leva [textos]}`; fica 34 dias, `partida` por mais 14 |
+| `recursos` | `{comida, madeira, ferro, ferramentas, sal, sementes, peles}` do depósito comum; cada casa tem ainda `despensa` e `lenha` |
 | `surto` | `null` ou `{nome, desde, casos, mortes}` |
-| `rebanho` | `{vacas, ovelhas}` (cabeças; pastam em volta de `pasto`, `{x, y}`) |
+| `rebanho` | `{vacas, ovelhas, filhotes {vacas, ovelhas}}` (cabeças, filhotes incluídos; pastam em volta de `pasto`, `{x, y}`) |
 | `fome` | 0..1 |
 | `festa` | `null` ou `{nome, ate}` |
 | `chefe`, `chefes` | `null` ou `{id, nome, desde, votos}`; lista de todos |
@@ -74,6 +79,8 @@ O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da faze
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
 `profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
 As atividades e seus textos estão em `ATIVIDADES`.
+`carga` (`'madeira'`, `'comida'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`.
+`ferramenta`: vida de 0 a 100; na ficha vem como `ferramenta {nome, estado}`, com `nova`, `boa`, `gasta` ou `quebrada`.
 
 ## Por onde se anda
 
