@@ -17,33 +17,56 @@ export function criarArvores(t, terreno) {
       lista[tipo].push({ k, limiar, px, py, h: terreno.altura(px, py), g: sorte(k, i * 7 + 5) * 6.3, e: 0.78 + sorte(k, i * 7 + 6) * 0.55 });
     }
   }
-  // cone sem fundo, com poucos triangulos: sao dezenas de milhares de arvores
-  const cone = (r, a, y, cor) => {
-    const g = new THREE.CylinderGeometry(0, r, a, 7, 1, true), i = g.index.array, bons = [];
-    for (let k = 0; k < i.length; k += 6) bons.push(i[k + 3], i[k + 4], i[k + 5]);
-    g.setIndex(bons); return peca(g, cor, 0, y + a / 2, 0, y * 9);
+  /** Junta triangulos com cor e normal por vertice: [[ponto, cor, normal] x 3, ...]. */
+  const malhar = (faces) => {
+    const g = new THREE.BufferGeometry(), v = faces.flat(), col = new THREE.Color();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((q) => q[0]), 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(v.flatMap((q) => new THREE.Vector3(...q[2]).normalize().toArray()), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(v.flatMap((q) => col.set(q[1]).toArray()), 3)); return g;
   };
-  const tubo = (r0, r1, a) => new THREE.CylinderGeometry(r0, r1, a, 4, 1, true);
-  const gPinus = juntar([peca(tubo(0.05, 0.08, 0.5), '#8a4f2c', 0, 0.2, 0),
-    cone(0.52, 0.95, 0.3, '#2a6a50'), cone(0.41, 0.85, 0.82, '#35805a'), cone(0.27, 0.78, 1.32, '#4c9a5e')]);
-  const galho = (a, r) => peca(new THREE.CylinderGeometry(0.012, 0.03, 0.75, 3, 1, true), '#8d857b', Math.sin(a) * 0.17, 1.15, Math.cos(a) * 0.17, a, r);
-  const gTronco = juntar([peca(tubo(0.03, 0.06, 1.6), '#d3cdc0', 0, 0.75, 0),
-    galho(0, 0.5), galho(2.1, 0.55), galho(4.2, 0.45)]);
-  const bola = (r, x, y, z, d) => {
-    const g = new THREE.IcosahedronGeometry(r, d); g.setAttribute('normal', new THREE.BufferAttribute(g.attributes.position.array.map((v) => v / r), 3));
-    g.scale(1, 1.25, 1); return peca(g, '#ffffff', x, y, z, x * 9);
+  /** Uma saia de ramos: pontas caidas e vaos entre elas; escura junto do tronco, clara na ponta. */
+  function saia(raio, topo, queda, n, giro, [dentro, meio, ponta]) {
+    const f = [], em = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], para = (a, y) => [Math.cos(a), y, Math.sin(a)];
+    for (let i = 0; i < n; i++) {
+      const a = giro + i / n * 6.2832, m = 3.1416 / n, r = raio * (0.86 + sorte(i, giro * 50 | 0) * 0.28), y = topo - queda * (0.92 + sorte(i, 9 + giro * 50 | 0) * 0.16);
+      const alto = [em(a, 0.02, topo), dentro, para(a, 1.1)], bico = [em(a, r, y), ponta, para(a, 0.75)];
+      for (const d of [-1, 1]) { const vao = [em(a + d * m, raio * 0.6, topo - queda * 0.66), meio, para(a + d * m, 0.6)]; f.push(d < 0 ? [alto, bico, vao] : [alto, vao, bico]); }
+    }
+    return malhar(f);
+  }
+  const tubo = (r0, r1, a, l = 5) => new THREE.CylinderGeometry(r0, r1, a, l, 1, true);
+  const VERDES = [['#17463d', '#22624a', '#35835a'], ['#1b5244', '#297251', '#43965f'], ['#22634b', '#348358', '#5cab66']];
+  /** Pinheiro: `n` saias que diminuem ate a ponta. */
+  const pinheiro = (n, pontas) => juntar([peca(tubo(0.045, 0.085, 0.6), '#7d4a2e', 0, 0.26, 0), ...Array.from({ length: n }, (_, i) => {
+    const k = i / (n - 1); return saia(0.56 - k * 0.4, 0.86 + k * 1.24 + (1 - k) * 0.12, 0.52 - k * 0.16 + (n < 5 ? 0.2 : 0), Math.round(pontas - k * 3), i * 0.73, VERDES[Math.min(2, (k * 3) | 0)]);
+  })]);
+  const gPinus = pinheiro(6, 9), gPinusLonge = pinheiro(3, 6);
+  // betula: casca branca com manchas escuras e galhos que sobem
+  const galho = (a, y, l, r) => peca(new THREE.CylinderGeometry(0.008, 0.022, l, 3, 1, true).translate(0, l / 2, 0).rotateX(r).rotateY(a), '#a39a8e', 0, y, 0);
+  const casca = (y) => new THREE.CylinderGeometry(0.058 - y * 0.018, 0.062 - y * 0.018, 0.035, 6, 1, true);
+  const gTronco = juntar([peca(tubo(0.024, 0.062, 1.55, 6), '#e4ded0', 0, 0.75, 0), ...[0.22, 0.45, 0.62, 0.86].map((y) => peca(casca(y), '#4c463f', 0, y, 0)),
+    ...[[0.3, 0.78, 0.6, 0.75], [2.5, 0.9, 0.62, 0.7], [4.4, 1, 0.55, 0.65], [1.4, 1.14, 0.5, 0.55], [3.5, 1.26, 0.45, 0.5], [5.4, 1.36, 0.4, 0.45]].map((g) => galho(...g))]);
+  const gTroncoLonge = juntar([peca(tubo(0.024, 0.062, 1.55, 4), '#d3cdc0', 0, 0.75, 0)]);
+  /** Tufo de folhas: esfera macia, mais escura embaixo e do lado de dentro da copa. */
+  const tufo = (r, x, y, z, d) => {
+    const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position.array, f = [], col = new THREE.Color(), ponto = (i) => {
+      const n = [p[i] / r, p[i + 1] / r, p[i + 2] / r], q = [p[i] + x, p[i + 1] * 0.86 + y, p[i + 2] + z], luz = 0.6 + 0.24 * (n[1] + 1) / 2 + 0.22 * Math.min(1, Math.max(0, (q[1] - 0.75) / 0.95));
+      return [q, col.setRGB(luz, luz, luz * 0.96).clone(), [n[0] + x * 0.8, n[1] + 0.15, n[2] + z * 0.8]];
+    };
+    for (let i = 0; i < p.length; i += 9) f.push([ponto(i), ponto(i + 3), ponto(i + 6)]); return malhar(f);
   };
-  const gCopa = juntar([bola(0.42, 0, 1.25, 0, 1), bola(0.3, 0.2, 0.98, 0.12, 0), bola(0.27, -0.17, 1.6, -0.07, 0)]);
+  const TUFOS = [[0.36, 0, 1.22, 0], [0.27, 0.27, 1.02, 0.1], [0.26, -0.24, 1.06, 0.16], [0.25, 0.02, 0.98, -0.28], [0.25, 0.14, 1.52, 0.04], [0.21, -0.17, 1.46, -0.1], [0.19, 0.02, 1.1, 0.33]];
+  const gCopa = juntar(TUFOS.map((q, i) => tufo(...q, i < 5 && i !== 3 ? 1 : 0))), gCopaLonge = juntar([tufo(0.45, 0, 1.18, 0, 1), tufo(0.28, 0.06, 1.55, 0, 0)]);
 
-  const mPinus = materialNeve({ vertexColors: true }, { neve: 0.8, vento: true });
+  const mPinus = materialNeve({ vertexColors: true }, { neve: 0.72, vento: true, ramos: 1 });
   const mTronco = materialNeve({ vertexColors: true }, { neve: 0.4, vento: true });
-  const mCopa = materialNeve({ vertexColors: true }, { folha: true, neve: 0.7, vento: true });
+  const mCopa = materialNeve({ vertexColors: true }, { folha: true, neve: 0.7, vento: true, ramos: 2 });
   const grupo = new THREE.Group(), copas = [], blocos = [], c = new THREE.Color();
   const malha = (g, m, l, esfera) => {
     const i = new THREE.InstancedMesh(g, m, l.length); i.castShadow = i.receiveShadow = true; i.boundingSphere = esfera; grupo.add(i); return i;
   };
-  // blocos de 32 celulas: o que esta fora da tela nao e desenhado
-  const B = 32, porBloco = (l) => {
+  // blocos pequenos: o que esta fora da tela nao e desenhado
+  const B = 16, porBloco = (l) => {
     const r = new Map();
     for (const a of l) { const k = ((a.py / B) | 0) * 99 + ((a.px / B) | 0); if (!r.has(k)) r.set(k, []); r.get(k).push(a); }
     return r.values();
@@ -51,12 +74,12 @@ export function criarArvores(t, terreno) {
   const esfera = (l) => new THREE.Box3().setFromPoints(l.map((a) => new THREE.Vector3(a.px - N / 2, a.h + 1, a.py - N / 2))).expandByScalar(2).getBoundingSphere(new THREE.Sphere());
   for (const l of porBloco(lista.p)) {
     const mp = malha(gPinus, mPinus, l, esfera(l));
-    l.forEach((a, i) => mp.setColorAt(i, c.setHSL(0.28 + sorte(a.k, 40) * 0.05, 0.3, 0.78 + sorte(a.k, 41) * 0.2)));
+    l.forEach((a, i) => mp.setColorAt(i, c.setRGB(0.9 + sorte(a.k, 40) * 0.35, 0.92 + sorte(a.k, 41) * 0.22, 0.85 + sorte(a.k, 42) * 0.2)));
     blocos.push({ l, malhas: [mp] });
   }
   for (const l of porBloco(lista.b)) {
     const e = esfera(l), mt = malha(gTronco, mTronco, l, e), mc = malha(gCopa, mCopa, l, e); copas.push(mc);
-    l.forEach((a, i) => mc.setColorAt(i, c.setRGB(0.85 + sorte(a.k, 42) * 0.35, 0.8 + sorte(a.k, 43) * 0.3, 0.8)));
+    l.forEach((a, i) => mc.setColorAt(i, c.setRGB(0.92 + sorte(a.k, 42) * 0.36, 0.94 + sorte(a.k, 43) * 0.32, 0.95)));
     blocos.push({ l, malhas: [mt, mc] });
   }
 
@@ -91,7 +114,7 @@ export function criarArvores(t, terreno) {
       const antes = atual.get(a); atual.set(a, s); mudou = true;
       // cortada de uma vez: tomba e deixa o toco. Limpeza para casa ou campo nao deixa nada
       if (!s && !bloqueio.has(a.k) && t.madeira[a.k] > a.limiar) { cortadas.add(a); if (antes > 0.4 && !estreia) tombar(a, malhas.length === 1, antes); } else cortadas.delete(a);
-      o.position.set(a.px - N / 2, a.h - 0.04, a.py - N / 2); o.rotation.y = a.g; o.scale.setScalar(s || 1e-5); o.updateMatrix();
+      o.position.set(a.px - N / 2, a.h - 0.04, a.py - N / 2); o.rotation.y = a.g; const gordo = s * (0.88 + sorte(a.k, 44 + (a.limiar | 0)) * 0.3); o.scale.set(gordo || 1e-5, s || 1e-5, gordo || 1e-5); o.updateMatrix();
       for (const m of malhas) m.setMatrixAt(i, o.matrix);
     });
     if (mudou) for (const m of malhas) m.instanceMatrix.needsUpdate = true;
@@ -128,7 +151,13 @@ export function criarArvores(t, terreno) {
     },
     /** Alguem pos uma tora do tronco caido nas costas. */
     recolher(x, y) { const q = this.caida(x, y, 1.6); if (q) q.toras.remove(q.toras.children.at(-1)); return !!q; },
-    quadro(dt) {
+    /** `vao`: celulas visiveis na altura da tela; `centro`: para onde se olha. De longe as arvores usam menos triangulos. */
+    quadro(dt, vao = 10, centro = null) {
+for (const b of blocos) {
+        const q = b.malhas[0].boundingSphere.center, longe = vao > (b.longe ? 30 : 34) || (centro && Math.max(Math.abs(q.x - centro.x), Math.abs(q.z - centro.z)) > vao * 1.1 + 9);
+        if (longe === b.longe) continue; b.longe = longe;
+        const formas = b.malhas.length === 1 ? [longe ? gPinusLonge : gPinus] : longe ? [gTroncoLonge, gCopaLonge] : [gTronco, gCopa]; b.malhas.forEach((m, k) => { m.geometry = formas[k]; });
+      }
       for (let i = quedas.length - 1; i >= 0; i--) {
         const q = quedas[i]; q.t += dt;
         const k = Math.min(1, Math.max(0, (q.t - 0.5) / 1.3)); q.corpo.rotation.x = k * k * 1.5 + (q.t < 0.5 ? Math.sin(q.t * 40) * 0.02 : 0);

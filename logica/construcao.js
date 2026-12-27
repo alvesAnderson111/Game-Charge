@@ -264,7 +264,7 @@ export function abrirPatio(mundo) {
 }
 
 /** O que um campo tem antes de ser semeado. */
-export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, diasPlantado: 0, saude: 1, semente: false };
+export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, diasPlantado: 0, saude: 1, semente: false, colheita: 0, feixes: 0 };
 
 export function abrirCampo(mundo) {
   const { fertilidade } = mundo.terreno;

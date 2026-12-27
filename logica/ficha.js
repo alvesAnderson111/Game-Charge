@@ -26,7 +26,7 @@ export const ATIVIDADES = {
   passear: 'passeando', brincar: 'brincando', aprender: 'aprendendo', festejar: 'na festa',
   lavrar: 'na lavoura', cuidar_animais: 'cuidando dos animais', cortar_lenha: 'cortando lenha',
   pastorear: 'pastoreando', construir: 'construindo', pescar: 'pescando', fabricar: 'na oficina', coletar: 'coletando na mata',
-  cacar: 'caçando', carregar: 'levando madeira para a obra', guardar: 'guardando no armazém',
+  cacar: 'caçando', carregar: 'levando madeira para a obra', guardar: 'guardando no armazém', recolher: 'recolhendo os feixes',
   buscar_agua: 'buscando água', buscar_lenha: 'buscando lenha', buscar_comida: 'buscando comida',
   banho: 'na casa de banhos', ouvir_historias: 'ouvindo histórias no salão', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
 };

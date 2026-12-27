@@ -27,13 +27,15 @@ float neveEm(vec3 w, float cima){
   return smoothstep(uNeve-25., uNeve+45., a) * smoothstep(.35,.7,cima);
 }`;
 
-/** Material fosco com neve; `folha` faz a copa encolher no inverno. */
-export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = false } = {}) {
+/** Material fosco com neve; `folha` faz a copa encolher no inverno. `ramos` pinta folhagem miuda em tres tons e tira
+    os riscos entre as faces; com valor 2 tambem recorta a beira da copa, folha por folha.
+    `liso` so tira os riscos. */
+export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = false, ramos = 0, liso = ramos > 0 } = {}) {
   const m = new THREE.MeshLambertMaterial(opcoes);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, comum);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vCima; uniform float uFolha, uTempo, uVento;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vCima; varying vec3 vFolha; uniform float uFolha, uTempo, uVento;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${folha ? 'transformed = mix(vec3(0.,1.1,0.), transformed, uFolha);' : ''}
         ${vento ? `{
@@ -49,14 +51,24 @@ export function materialNeve(opcoes = {}, { folha = false, neve = 1, vento = fal
         #ifdef USE_INSTANCING
           pm = instanceMatrix*pm; nm = mat3(instanceMatrix)*nm;
         #endif
-        vMundo = (modelMatrix*pm).xyz; vCima = mat3(modelMatrix)*nm;`);
+        vFolha = position; vMundo = (modelMatrix*pm).xyz; vCima = mat3(modelMatrix)*nm;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vCima;\n${RUIDO}\n${NEVE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vCima; varying vec3 vFolha;\n${RUIDO}\n${NEVE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= .92 + .16*step(.5,ruido(vMundo.xz*4.+vMundo.y*6.));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.02,1.08,1.16), ${neve.toFixed(2)}*neveEm(vMundo, normalize(vCima).y));
+        float segura = 1.;                                      // quanto a neve pega aqui; nos vaos dos ramos o verde aparece
+        ${ramos ? `{
+          // manchas do tamanho de um tufo de folhas, presas a arvore: claras por cima, escuras nos vaos
+          vec3 q = vFolha*vec3(${ramos === 2 ? '15.,17.,15.' : '13.,17.,13.'}); vec3 i = floor(q + .35*sin(q.yzx*2.3));
+          float a = aleat(i.xz + i.y*17.31), cima = normalize(vCima).y;
+          diffuseColor.rgb *= a < .3 - cima*.12 ? .7 : a > .76 - cima*.18 ? 1.28 : 1.;
+          segura = a < .33 ? .2 : 1.;
+          ${ramos === 2 ? 'if (abs(normalize(vNormal).z) < .1 + .5*aleat(i.zx*1.7 + i.y*5.13)) discard;' : ''}
+        }` : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.02,1.08,1.16), ${neve.toFixed(2)}*segura*neveEm(vMundo, normalize(vCima).y));
         diffuseColor.rgb *= nuvens(vMundo) * (1.-.13*uMolhado);`);
+    if (liso) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.;');
   };
-  m.customProgramCacheKey = () => `neve${folha}${neve}${vento}`;
+  m.customProgramCacheKey = () => `neve${folha}${neve}${vento}${ramos}${liso}`;
   return m;
 }

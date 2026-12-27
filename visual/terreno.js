@@ -1,6 +1,7 @@
 // Chao: malha do relevo real a 5 m, com textura procedural (nao usa imagens).
 import * as THREE from './lib/three.module.js';
 import { comum, RUIDO, NEVE } from './neve.js';
+import { sorte } from './geometria.js';
 import { criarCorrente } from './rio.js';
 
 const bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
@@ -259,8 +260,8 @@ export function criarTerreno(t, fino) {
   const grupo = new THREE.Group(); grupo.add(chao, laterais);
 
   // --- pintura de campos e caminhos
-  const TERRA = { preparo: ['#6b4a2f', '#58391f'], broto: ['#6b4f30', '#8fae4a'], verde: ['#6b5a36', '#7fae3f'],
-    maduro: ['#b98f38', '#e0bd5c'], colhido: ['#a48a55', '#8d7443'], pousio: ['#7d7c4a', '#8b8a55'] };
+  const TERRA = { preparo: ['#5a3c26', '#6d4a2e', '#48301f'], broto: ['#5f4029', '#71502f', '#4c3420'], verde: ['#5c4429', '#6b5a30', '#4a3820'],
+    maduro: ['#a47c34', '#c29a45', '#8a6530'], colhido: ['#a08048', '#b79757', '#8a6c3c'], pousio: ['#87954a', '#99a653', '#767f42'] };
   let marca = '';
   function pintarUso(mundo) {
     const nova = `${mundo.campos.map((f) => `${f.x},${f.y},${f.estagio}`).join(';')}|${mundo.caminhos.reduce((s, p) => (s * 31 + p.x * 7 + p.y * 193 + p.uso) % 1e9, mundo.caminhos.length)}`;
@@ -288,12 +289,14 @@ export function criarTerreno(t, fino) {
     for (const [k, u] of uso) if (u === 3) { cp.beginPath(); cp.arc((k % N + 0.5) * L, (((k / N) | 0) + 0.5) * L, L * 0.62, 0, 7); cp.fill(); }
     texPedra.needsUpdate = true;
     for (const f of mundo.campos) {
-      const [a, b] = TERRA[f.estagio] || TERRA.pousio, x = f.x * L + 2, y = f.y * L + 2, w = f.largura * L - 4, h = f.altura * L - 4;
-      cu.save(); cu.beginPath(); cu.roundRect(x, y, w, h, 3); cu.clip();
-      cu.fillStyle = a; cu.fillRect(x, y, w, h); cu.fillStyle = b;
-      const deitado = (f.id ?? f.x) % 2;
-      for (let i = 0; i < (deitado ? h : w); i += 3) deitado ? cu.fillRect(x, y + i, w, 1.6) : cu.fillRect(x + i, y, 1.6, h);
-      cu.restore();
+      const [a, claro, escuro] = TERRA[f.estagio] || TERRA.pousio, w = f.largura * L, h = f.altura * L, quieto = !TERRA[f.estagio] || f.estagio === 'pousio';
+      // beirada irregular: a terra avanca e recua um pouco no capim
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+        const s = sorte(f.x * L + x, f.y * L + y), g = sorte((f.x * L + x) >> 1, (f.y * L + y) >> 1), borda = Math.min(x, y, w - 1 - x, h - 1 - y);
+        if (borda < 3 && g < (3 - borda) * 0.32) continue;
+        cu.globalAlpha = quieto ? 0.55 : 1; cu.fillStyle = s > 0.84 ? claro : s < 0.18 ? escuro : a; cu.fillRect(f.x * L + x, f.y * L + y, 1, 1);
+      }
+      cu.globalAlpha = 1;
     }
     texUso.needsUpdate = true;
   }

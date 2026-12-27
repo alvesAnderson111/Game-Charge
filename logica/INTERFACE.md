@@ -46,7 +46,7 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `pessoas` | os vivos, ver abaixo |
 | `construcoes` | `{id, tipo, x, y, largura, altura, rotacao, estado, progresso, fase, entrada, familia, donos}` |
 | `patio` | `{x, y, largura, altura, guarda {madeira, comida}}`: chão perto da praça onde se empilha o que não tem telhado; anda-se nele |
-| `campos` | `{id, x, y, largura, altura, estagio, fase, crescimento}` |
+| `campos` | `{id, x, y, largura, altura, estagio, fase, crescimento, colheita, feixes}`; `colheita`: rações colhidas este ano; `feixes`: as que ainda estão no chão, até alguém levar |
 | `caminhos` | `{x, y, uso}`, uso 1 a 3 |
 | `madeira` | `Uint8Array`, 0 a 100 por célula, muda com corte e rebrota |
 | `cortes` | célula -> m³ já cortados da árvore ainda de pé; no fim ela cai de uma vez e `madeira[celula]` vira 0 |

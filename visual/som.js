@@ -99,7 +99,7 @@ export function criarSom(ouvir, estacao) {
   async function carregar() {
     try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
     if (comMusica) seguirMusica();
-    for (const n in lista) if (n !== 'musica') for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
+    for (const n in lista) if (n !== 'musica' && n !== 'voltas') for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
       .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
   }
   function passo() {
@@ -121,18 +121,30 @@ export function criarSom(ouvir, estacao) {
     if (sim) ctx.resume(); else setTimeout(() => { if (!ligado && !comMusica) ctx.suspend(); }, 700);
     return true;
   }
-  // a cancao vem do servidor aos poucos, sem ocupar memoria com ela inteira
-  let faixa = null, maestro = 0;
-  function seguirMusica() {
-    const arquivo = lista.musica?.[estacao()]; if (!arquivo || !comMusica) return;
-    if (faixa?.arquivo !== arquivo) {                       // virou a estacao: uma some enquanto a outra entra
-      if (faixa) { const velha = faixa; velha.g.gain.setTargetAtTime(0, agora(), 1.5); setTimeout(() => { velha.som.pause(); velha.g.disconnect(); }, 8000); }
-      const som = new Audio(`./som/${arquivo}`), g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, agora(), faixa ? 2.5 : 0.3);
-      ctx.createMediaElementSource(som).connect(g).connect(mesa); faixa = { arquivo, som, g, volta: 0 };
+  /**
+   * Prepara a cancao para repetir sem parar. Ao chegar em `volta` (segundos) ela segue do ponto `para`, no mesmo
+   * compasso; durante `funde` segundos o fim some enquanto a volta entra. Com `cauda`, a volta entra inteira por
+   * cima das ultimas notas, que acabam de soar.
+   */
+  function emLoop(b, { volta, para = 0, funde = 1.5, cauda = 0 } = {}) {
+    const hz = b.sampleRate, T = Math.floor((cauda || funde) * hz), fim = Math.floor(Math.min(volta ?? Infinity, b.duration - funde) * hz), de = Math.floor(para * hz), r = ctx.createBuffer(b.numberOfChannels, fim + T, hz);
+    for (let c = 0; c < b.numberOfChannels; c++) {
+      const x = b.getChannelData(c), y = r.getChannelData(c); y.set(x.subarray(0, fim));
+      for (let i = 0; i < T; i++) { const k = i / T; y[fim + i] = (x[de + i] || 0) * (cauda ? 1 : k) + (x[fim + i] || 0) * (1 - (cauda ? k * k : k)); }
     }
-    const { som } = faixa;
-    if (som.ended && !faixa.volta) faixa.volta = agora() + 25;   // descansa antes de recomecar
-    if (som.paused && (!faixa.volta || agora() > faixa.volta)) { faixa.volta = 0; som.play().catch(() => {}); }
+    const s = ctx.createBufferSource(); s.buffer = r; s.loop = true; s.loopStart = (de + T) / hz; s.loopEnd = (fim + T) / hz; return s;
+  }
+  let faixa = null, pedida = null, maestro = 0;
+  function seguirMusica() {
+    const arquivo = lista.musica?.[estacao()]; if (!arquivo || !comMusica || pedida === arquivo) return;
+    pedida = arquivo;
+    fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => {
+      if (pedida !== arquivo) return;                       // a estacao virou de novo enquanto a cancao chegava
+      const som = emLoop(b, lista.voltas?.[arquivo]), g = ctx.createGain(), velha = faixa; g.gain.value = 0; g.gain.setTargetAtTime(1, agora(), velha ? 2.5 : 0.3); som.connect(g).connect(mesa); som.start();
+      // virou a estacao: uma some enquanto a outra entra
+      if (velha) { velha.g.gain.setTargetAtTime(0, agora(), 1.5); velha.som.stop(agora() + 8); velha.som.onended = () => velha.g.disconnect(); }
+      faixa = { arquivo, som, g };
+    }).catch(() => setTimeout(() => { if (pedida === arquivo) pedida = faixa?.arquivo ?? null; }, 15000));
   }
   return {
     /** qual: 'efeitos' ou 'musica'; v de 0 (mudo) a 1. So toca depois de um toque da pessoa, regra dos navegadores. */
@@ -144,12 +156,12 @@ export function criarSom(ouvir, estacao) {
         mestre.gain.setTargetAtTime(ganho, agora(), 0.1);
       } else {
         comMusica = sim; if (!acordar(sim)) return;
-        clearInterval(maestro); if (sim) { seguirMusica(); maestro = setInterval(seguirMusica, 1000); } else setTimeout(() => { if (!comMusica) faixa?.som.pause(); }, 700);
+        clearInterval(maestro); if (sim) { seguirMusica(); maestro = setInterval(seguirMusica, 1000); }
         mesa.gain.setTargetAtTime(ganho, agora(), 0.1);
       }
     },
-    get faixa() { return faixa && { arquivo: faixa.arquivo, tocando: !faixa.som.paused, em: faixa.som.currentTime }; },
+    get faixa() { return faixa && { arquivo: faixa.arquivo, tocando: ctx.state === 'running' && comMusica }; },
     get ganhos() { return ctx && [mestre.gain.value, mesa.gain.value]; },
-    evento, passada, canais, gravados,
+    evento, passada, emLoop, canais, gravados,
   };
 }
