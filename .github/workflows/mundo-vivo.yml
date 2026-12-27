@@ -68,6 +68,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html cronica.html logica mundo visual estado _site/
+          node logica/publicar.js _site
 
       - uses: actions/upload-pages-artifact@v5
         with:
