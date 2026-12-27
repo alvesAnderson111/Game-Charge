@@ -99,7 +99,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const sc = luz.shadow.camera;
     if (Math.abs((sc.right || 0) - raio) > 0.5) { sc.left = sc.bottom = -raio; sc.right = sc.top = raio; sc.near = 1; sc.far = 480; sc.updateProjectionMatrix(); }
 
-    pessoas.quadro(s.hora, s.tempo, dt * clima.passo); animais.quadro(dt, s.tempo, noite); mercador.quadro(dt, s.tempo, clima.passo); arvores.quadro(dt); estoque.quadro(dt); enfeites.quadro(s.tempo, s.hora, noite, camera, Math.max(clima.estado.chuva, clima.estado.neve) * 1.5);
+    pessoas.quadro(s.hora, s.tempo, dt * clima.passo); animais.quadro(dt, s.tempo, noite); mercador.quadro(dt, s.tempo, clima.passo); arvores.quadro(dt, camera.vao, camera.centro); estoque.quadro(dt); enfeites.quadro(s.tempo, s.hora, noite, camera, Math.max(clima.estado.chuva, clima.estado.neve) * 1.5);
     construcoes.quadro(s.hora, Math.min(1, noite + cinza * 0.25), pa / camera.vao);
     rio.quadro(dt, s.tempo, ano, s.cheia, noite);
     r.shadowMap.needsUpdate = n++ % s.sombraACada === 0;   // so as maquinas lentas pulam quadros

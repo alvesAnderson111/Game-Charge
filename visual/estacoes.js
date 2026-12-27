@@ -20,7 +20,7 @@ const cor = (h) => new THREE.Color(h);
 
 const GRAMA = [[0, cor('#8c9650')], [0.12, cor('#8aa650')], [0.3, cor('#7a9c4c')], [0.48, cor('#a9ac45')],
   [0.62, cor('#a08a50')], [0.8, cor('#8f8560')], [1, cor('#8c9650')]];
-const BETULA = [[0, cor('#93a552')], [0.12, cor('#b2c53a')], [0.3, cor('#8fb52e')], [0.46, cor('#b3ae30')],
+const BETULA = [[0, cor('#93a552')], [0.12, cor('#9cc243')], [0.3, cor('#74a63a')], [0.46, cor('#a5a838')],
   [0.55, cor('#f0ac2c')], [0.66, cor('#dd6f2c')], [1, cor('#93a552')]];
 const FOLHA = [[0, 0.1], [0.1, 0.8], [0.18, 1], [0.6, 1], [0.7, 0.05], [0.95, 0], [1, 0.1]];
 // altitude (m) a partir da qual ha neve
