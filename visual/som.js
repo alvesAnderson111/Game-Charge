@@ -2,17 +2,21 @@
 // ha onde a camera olha; os outros tocam no instante em que a coisa acontece.
 // Usa os arquivos de som/lista.json; o que faltar la toca uma versao simples,
 // feita aqui com ruido e osciladores.
+import { criarMusica } from './musica.js';
+
+const MUSICA = 0.15;   // bem baixinha, atras dos sons do vale
 const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3 };
 const EVENTO = { trovao: 0.8, martelo: 0.5, machado: 0.5, arvore: 0.7, ovelha: 0.35, vaca: 0.4 };
 const grampo = (v) => Math.min(1, Math.max(0, v));
 
 /** ouvir() devolve quanto cada som continuo deve soar agora, de 0 a 1. */
 export function criarSom(ouvir) {
-  let ctx = null, mestre, ruido, volume = 0.7, ligado = false, lista = {}, relogio = 0;
+  let ctx = null, mestre, mesa, cancao, comMusica = false, ruido, volume = 0.7, ligado = false, lista = {}, relogio = 0;
   const canais = {}, gravados = {};
 
   function preparar() {
     ctx = new AudioContext(); mestre = ctx.createGain(); mestre.gain.value = 0; mestre.connect(ctx.destination);
+    mesa = ctx.createGain(); mesa.gain.value = 0; mesa.connect(ctx.destination); cancao = criarMusica(ctx, filtro('lowpass', 3200, 0.3, mesa));
     ruido = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
     const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const f = ctx.sampleRate / 4; for (let i = 0; i < f; i++) d[i] = d[i] * Math.sqrt(i / f) + d[d.length - f + i] * Math.sqrt(1 - i / f);   // emenda sem estalo
@@ -65,6 +69,22 @@ export function criarSom(ouvir) {
     if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = nome === 'trovao' ? 1 : 0.94 + Math.random() * 0.12; s.connect(g); s.start(agora() + atraso); } else imitar[nome](g, atraso);
     return true;
   }
+  /** O pe tocando o chao: [tom, largura, duracao, forca] do atrito e do baque. */
+  const CHAO = {
+    grama: [[1100, 0.7, 0.07, 0.5], [170, 1, 0.05, 0.9]], pedra: [[2100, 1.6, 0.035, 0.9], [420, 2, 0.04, 0.8]], madeira: [[520, 3, 0.06, 1.3], [210, 3, 0.09, 1.8]],
+    neve: [[2600, 0.6, 0.13, 0.55], [900, 0.8, 0.09, 0.4]], agua: [[800, 0.8, 0.14, 1], [1900, 1, 0.09, 0.5]],
+  };
+  let passos = 0;
+  /** peso: 1 para gente; bicho leve fica mais agudo e baixo, bicho pesado mais grave. */
+  function passada(chao, peso = 1, forca = 1, lado = 0) {
+    if (!ligado || ctx.state !== 'running' || forca < 0.05 || passos > 7) return false;
+    const g = ctx.createGain(), p = ctx.createStereoPanner(), tom = (0.9 + Math.random() * 0.2) / Math.sqrt(peso); g.gain.value = forca * 0.3 * Math.min(1.5, Math.sqrt(peso)); p.pan.value = Math.max(-0.8, Math.min(0.8, lado)); g.connect(p).connect(mestre);
+    passos++; setTimeout(() => { passos--; }, 90); setTimeout(() => { g.disconnect(); p.disconnect(); }, 400);
+    const gravado = gravados[`passo_${chao}`];
+    if (gravado) { const s = ctx.createBufferSource(); s.buffer = gravado[Math.random() * gravado.length | 0]; s.playbackRate.value = tom; g.gain.value *= 1.6; s.connect(g); s.start(); return true; }
+    for (const [hz, q, dura, v] of CHAO[chao] || CHAO.grama) batida(g, hz * tom, dura, v * (0.8 + Math.random() * 0.4), 0, q);
+    return true;
+  }
   /** Funde o fim no comeco, para a repeticao nao ter emenda nem o silencio que o MP3 acrescenta. */
   function emendar(b) {
     const n = b.numberOfChannels, d0 = b.getChannelData(0); let i0 = 0, i1 = d0.length - 1;
@@ -77,7 +97,7 @@ export function criarSom(ouvir) {
   async function carregar() {
     try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
     for (const n in lista) for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
-      .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
+      .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (n === 'musica' && comMusica) { cancao.parar(); tocarGravacao(); } if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
   }
   function passo() {
     if (ctx.state !== 'running') return;
@@ -91,16 +111,32 @@ export function criarSom(ouvir) {
       if (c.alvo <= 0.004 && c.fonte && c.g.gain.value < 0.002) { c.fonte.forEach((s) => s.stop()); c.fonte = null; }
     }
   }
+  /** Prepara ou descansa a mesa de som; ela so para quando nada mais toca. */
+  function acordar(sim) {
+    if (sim && !ctx) { preparar(); carregar(); }
+    if (!ctx) return false;
+    if (sim) ctx.resume(); else setTimeout(() => { if (!ligado && !comMusica) ctx.suspend(); }, 700);
+    return true;
+  }
+  let gravacao = null;
+  function tocarGravacao() {
+    if (!gravados.musica || gravacao) return !!gravacao;
+    gravacao = ctx.createBufferSource(); gravacao.buffer = gravados.musica[0]; gravacao.loop = true; gravacao.connect(mesa); gravacao.start(); return true;
+  }
   return {
     get ligado() { return ligado; },
     /** So funciona a partir de um toque da pessoa: o navegador nao deixa o som comecar sozinho. */
     ligar(sim) {
-      ligado = sim; if (sim && !ctx) { preparar(); carregar(); }
-      if (!ctx) return;
-      if (sim) { ctx.resume(); clearInterval(relogio); relogio = setInterval(passo, 250); }
-      else { clearInterval(relogio); setTimeout(() => { if (!ligado) ctx.suspend(); }, 700); }
+      ligado = sim; if (!acordar(sim)) return;
+      clearInterval(relogio); if (sim) relogio = setInterval(passo, 250);
       mestre.gain.setTargetAtTime(sim ? volume : 0, agora(), 0.2);
     },
-    evento, canais, gravados,
+    get musica() { return comMusica; },
+    ligarMusica(sim) {
+      comMusica = sim; if (!acordar(sim)) return;
+      if (!sim) { cancao.parar(); gravacao?.stop(); gravacao = null; } else if (!tocarGravacao()) cancao.tocar();
+      mesa.gain.cancelScheduledValues(agora()); mesa.gain.setTargetAtTime(sim ? MUSICA : 0, agora(), sim ? 1.2 : 0.15);
+    },
+    evento, passada, canais, gravados,
   };
 }

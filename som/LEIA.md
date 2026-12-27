@@ -11,6 +11,11 @@ De uma vez só, na hora do acontecimento: `trovao` (depois do clarão), `martelo
 batida de quem constrói ou fabrica), `machado` (cada golpe de quem corta lenha), `arvore`
 (árvore que cai), `ovelha` e `vaca` (só quando há o bicho na tela).
 
+Os passos de pessoas e animais soam a cada pé no chão, conforme o piso (`passo_grama`,
+`passo_pedra`, `passo_madeira`, `passo_neve`, `passo_agua`) e o peso de quem pisa.
+
+`musica`, se houver arquivo, toca no lugar da canção escrita em `visual/musica.js`.
+
 Sem arquivo, `ovelha` e `vaca` ficam mudos; os outros tocam uma versão simples feita em
 `visual/som.js`. Para trocar um som, ponha o arquivo aqui e cite-o na
 lista. Um acontecimento pode ter vários arquivos, em `[ ]`: a cada vez toca um deles.

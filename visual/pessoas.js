@@ -105,6 +105,8 @@ export function criarPessoas(terreno, caminhos) {
         o.rotation.set(0, v.giro, andando ? Math.sin(tempo * 7 + s * 9) * 0.08 : 0); o.scale.setScalar(t); o.updateMatrix();
         por('pernas', c.set(B)); por(a.mulher ? 'vestido' : 'tunica', a.roupa); por('rosto', a.pele); por(a.mulher ? 'longo' : 'curto', p.idade > 58 ? c.set('#dcdcd4') : a.cabelo);
         onde.set(p.id, o.position.clone());
+        // o pe toca o chao cada vez que o corpo desce
+        const pe = Math.floor((tempo * 7 + s * 9) / Math.PI); if (andando && pe !== v.pe) this.aoPisar?.(o.position, 0.45 + 0.55 * Math.min(1, p.idade / 15)); v.pe = pe;
         if (v.carga && CARGA[v.carga]) por(CARGA[v.carga], c.set(B));
         else if ((trabalhando || OFICIO[p.profissao]) && v.nome !== 'festa' && v.nome !== 'casa') {
           if (trabalhando) {

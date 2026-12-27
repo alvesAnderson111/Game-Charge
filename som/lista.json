@@ -13,5 +13,22 @@
     "martelo4.mp3"
   ],
   "ovelha": "ovelha.mp3",
-  "vaca": "vaca.mp3"
+  "vaca": "vaca.mp3",
+  "passo_neve": [
+    "passo-neve1.mp3",
+    "passo-neve2.mp3",
+    "passo-neve3.mp3"
+  ],
+  "passo_madeira": [
+    "passo-madeira1.mp3",
+    "passo-madeira2.mp3",
+    "passo-madeira3.mp3",
+    "passo-madeira4.mp3"
+  ],
+  "passo_grama": [
+    "passo-grama1.mp3",
+    "passo-grama2.mp3",
+    "passo-grama3.mp3",
+    "passo-grama4.mp3"
+  ]
 }

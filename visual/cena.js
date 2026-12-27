@@ -35,6 +35,14 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     if (!s.aoSoar) return; const v = new THREE.Vector3(p.x, p.y, p.z).project(camera.camera), d = Math.hypot(v.x, v.y);
     s.aoSoar(nome, grampo(1.25 - d * 0.85) * grampo(1.35 - camera.vao / 40), v.x);
   };
+  // passo de quem anda, com o som do chao em que pisou; so se ouve de perto
+  const pisar = (p, peso) => {
+    if (!s.aoPisar || camera.vao > 20) return;
+    const v = new THREE.Vector3(p.x, p.y, p.z).project(camera.camera), forca = grampo(1.15 - Math.hypot(v.x, v.y)) * grampo(1.35 - camera.vao / 15); if (forca < 0.05) return;
+    const x = p.x + 96, y = p.z + 96, chao = caminhos.piso(x, y) > 0.05 ? 'madeira' : caminhos.emRiacho(x, y) ? 'agua' : p.y * 10 > comum.uNeve.value + 10 ? 'neve' : calcada.has((y | 0) * 192 + (x | 0)) ? 'pedra' : 'grama';
+    s.aoPisar(chao, peso, forca, v.x);
+  };
+  pessoas.aoPisar = animais.aoPisar = mercador.aoPisar = pisar;
   pessoas.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
   cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, pranchas.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
@@ -43,12 +51,12 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const camera = criarCamera(tela, terreno);
   camera.ir({ x: dadosTerreno.inicio.x - 96, z: dadosTerreno.inicio.y - 96 }, true);
 
-  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null, cheia: 0, sombraACada: 1, aoSoar: null };
+  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null, cheia: 0, sombraACada: 1, aoSoar: null, aoPisar: null };
   const grampo = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-  let predios = [], madeiraEm = () => 0;
+  let predios = [], calcada = new Set(), madeiraEm = () => 0;
   function atualizar(mundo) {
-    predios = mundo.construcoes; madeiraEm = (x, y) => (mundo.madeira || dadosTerreno.madeira)[(y | 0) * 192 + (x | 0)];
+    predios = mundo.construcoes; calcada = new Set(mundo.caminhos.filter((c) => c.uso === 3).map((c) => c.y * 192 + c.x)); madeiraEm = (x, y) => (mundo.madeira || dadosTerreno.madeira)[(y | 0) * 192 + (x | 0)];
     s.progresso = mundo.progressoAno;
     terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo);
     const mudou = caminhos.atualizar(mundo); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();

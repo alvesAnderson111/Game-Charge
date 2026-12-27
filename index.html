@@ -16,7 +16,7 @@
   a { color: var(--musgo); }
   #info { max-width: 290px; } #info nav { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; }
   #info a[hidden] { display: none; }
-  #som { font: inherit; font-size: 14px; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; } #som:hover { background: #d6cda9; }
+  #info nav button { font: inherit; font-size: 14px; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; } #info nav button:hover { background: #d6cda9; }
   #eventos > * { display: block; width: 100%; margin: 6px 0 0; padding: 6px 0 0; border: 0; border-top: 1px solid #d3c9ab; background: none; font: inherit; font-size: 14px; color: inherit; text-align: left; }
   #eventos button { cursor: pointer; } #eventos button:hover { color: #8a4a26; }
   #credito { position: fixed; left: 14px; bottom: 10px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
@@ -39,7 +39,7 @@
 </head>
 <body>
 <canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
-<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><nav><a href="cronica.html" hidden>Ler a crônica do escriba</a><a href="arvore.html" hidden>Árvore das famílias</a><a href="graficos.html" hidden>Gráficos</a><button id="som" type="button" aria-pressed="false">Ligar o som</button></nav></div>
+<div class="placa" id="info"><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span><div id="eventos"></div><nav><a href="cronica.html" hidden>Ler a crônica do escriba</a><a href="arvore.html" hidden>Árvore das famílias</a><a href="graficos.html" hidden>Gráficos</a><button id="som" type="button" aria-pressed="false">Ligar o som</button><button id="musica" type="button" aria-pressed="false">Ligar a música</button></nav></div>
 <small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
 <aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>
 <script type="module">
@@ -66,12 +66,13 @@ try {
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
   // so mostra o link da pagina que existe nesta publicacao
   for (const a of document.querySelectorAll('#info nav a')) fetch(a.href, { method: 'HEAD' }).then((r) => { a.hidden = !r.ok; if (r.ok && a.href.includes('arvore')) temArvore = true; }).catch(() => {});
-  const som = criarSom(cena.ouvir); cena.estado.aoSoar = som.evento;
-  const lembrar = (v) => { try { localStorage.setItem('som', v); } catch { /* sem memoria no navegador */ } };
-  const alternar = (sim) => { som.ligar(sim); $('som').textContent = sim ? 'Desligar o som' : 'Ligar o som'; $('som').setAttribute('aria-pressed', sim); };
-  $('som').onclick = () => { const sim = !som.ligado; alternar(sim); lembrar(sim ? '1' : ''); };
-  // quem deixou ligado ouve de novo no primeiro toque
-  try { if (localStorage.getItem('som')) addEventListener('pointerup', (e) => { if (e.target !== $('som') && !som.ligado) alternar(true); }, { once: true }); } catch { /* idem */ }
+  const som = criarSom(cena.ouvir); cena.estado.aoSoar = som.evento; cena.estado.aoPisar = som.passada;
+  // cada botao lembra a escolha; quem nunca escolheu ouve os dois a partir do primeiro toque
+  const SONS = { som: ['o som', (sim) => som.ligar(sim), () => som.ligado], musica: ['a música', (sim) => som.ligarMusica(sim), () => som.musica] };
+  const alternar = (id, sim) => { SONS[id][1](sim); $(id).textContent = `${sim ? 'Desligar' : 'Ligar'} ${SONS[id][0]}`; $(id).setAttribute('aria-pressed', sim); };
+  const escolha = (id, v) => { try { if (v === undefined) return localStorage.getItem(id); localStorage.setItem(id, v); } catch { /* navegador sem memoria */ } return null; };
+  for (const id in SONS) $(id).onclick = () => { const sim = !SONS[id][2](); alternar(id, sim); escolha(id, sim ? '1' : '0'); };
+  addEventListener('pointerup', (e) => { for (const id in SONS) if (e.target !== $(id) && escolha(id) !== '0' && !SONS[id][2]()) alternar(id, true); }, { once: true, capture: true });
 
   const ficha = criarFicha($('ficha'), {
     buscar: (id) => fichaDe(mundo, id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia, arvore: () => temArvore,
