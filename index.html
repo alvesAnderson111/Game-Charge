@@ -48,6 +48,7 @@ import { criarFicha } from './visual/ficha.js';
 import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe } from './logica/index.js';
 const $ = (id) => document.getElementById(id);
 const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+const TEMPO = { sol: 'sol', nublado: 'céu nublado', chuva: 'chuva', tempestade: 'tempestade', neve: 'neve caindo', neblina: 'neblina' };
 const ESTACAO = { primavera: 'Primavera', verao: 'Verão', outono: 'Outono', inverno: 'Inverno' };
 try {
   const [terreno, fino, estado] = await Promise.all([ler('./mundo/terreno.json'), ler('./mundo/relevo-fino.json'),
@@ -69,7 +70,7 @@ try {
     cena.atualizar(mundo);
     const n = mundo.pessoas.length, porte = mundo.porte.charAt(0).toUpperCase() + mundo.porte.slice(1);
     $('titulo').textContent = mundo.mes ? `${mundo.diaDoMes === 1 ? '1º' : mundo.diaDoMes} de ${mundo.mes} do ano ${mundo.ano}` : `Ano ${mundo.ano}`;
-    $('detalhe').textContent = [ESTACAO[mundo.estacao], `${porte.toLowerCase()} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`, mundo.chefe && `chefe: ${mundo.chefe.nome}`, mundo.festa?.nome].filter(Boolean).join(', ');
+    $('detalhe').textContent = [ESTACAO[mundo.estacao], TEMPO[mundo.tempo?.tipo], `${porte.toLowerCase()} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`, mundo.chefe && `chefe: ${mundo.chefe.nome}`, mundo.festa?.nome].filter(Boolean).join(', ');
     $('eventos').replaceChildren(...mundo.eventos.slice(-3).reverse().map((e) => {
       const quem = (e.pessoas || []).find((id) => fichaDe(mundo, id)), b = document.createElement(quem == null ? 'p' : 'button');
       b.textContent = e.texto; if (quem != null) { b.type = 'button'; b.onclick = () => ficha.abrir(quem); }
@@ -83,7 +84,7 @@ try {
   $('tela').addEventListener('pointerup', (e) => {
     if (!toque || Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) > 6) return;
     const o = cena.alvoEm(e.clientX, e.clientY);
-    if (!o) ficha.fechar(); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
+    if (!o) ficha.fechar(); else if (o.mercador) ficha.abrirMercador(o.mercador); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
   });
   $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
   window.cidade = { cena, mundo, mostrar, parado: false };

@@ -1,0 +1,66 @@
+// Rebanho e bichos do mato. Cada um passeia sozinho em volta do bando, sem
+// entrar na agua nem atravessar paredes; quando o bando muda de lugar, vai junto.
+import * as THREE from './lib/three.module.js';
+import { materialNeve } from './neve.js';
+import { caixa, juntar, sorte } from './geometria.js';
+
+const B = '#ffffff';
+const patas = (x, z, a, cor, l = 0.04) => [[-x, -z], [x, -z], [-x, z], [x, z]].map(([i, j]) => caixa(l, a, l, cor, i, 0, j));
+const olhos = (x, y, z) => [-x, x].map((i) => caixa(0.02, 0.025, 0.02, '#1c1414', i, y, z));
+const ESPECIES = {
+  vacas: { max: 60, cores: ['#a4562e', '#7a4028', '#c98a4b', '#54413a'], passo: 0.25, forma: () => [...patas(0.07, 0.15, 0.13, '#4a3328'), caixa(0.2, 0.19, 0.44, B, 0, 0.12, 0), caixa(0.21, 0.1, 0.13, '#f3ead2', 0, 0.19, -0.06), caixa(0.14, 0.14, 0.15, B, 0, 0.24, 0.27), caixa(0.1, 0.07, 0.05, '#e8b49a', 0, 0.24, 0.35), caixa(0.24, 0.035, 0.035, '#f3ead2', 0, 0.38, 0.25), caixa(0.03, 0.17, 0.03, '#4a3328', 0, 0.13, -0.235)] },
+  ovelhas: { max: 90, cores: ['#f2ead6', '#e2d8c0', '#cfc6b2'], passo: 0.3, forma: () => [...patas(0.05, 0.08, 0.09, '#3a3030'), caixa(0.19, 0.17, 0.28, B, 0, 0.08, 0), caixa(0.14, 0.05, 0.2, B, 0, 0.24, 0), caixa(0.1, 0.11, 0.1, '#3a3030', 0, 0.15, 0.18), caixa(0.11, 0.05, 0.07, B, 0, 0.25, 0.17)] },
+  veado: { max: 40, cores: ['#b0703c', '#9a5f35', '#c08348'], passo: 0.7, forma: () => [...patas(0.05, 0.12, 0.2, '#6b4128', 0.032), caixa(0.14, 0.15, 0.36, B, 0, 0.19, 0), caixa(0.09, 0.05, 0.05, '#f6ecd4', 0, 0.28, -0.18), caixa(0.07, 0.2, 0.08, B, 0, 0.3, 0.17, 0, 0.3), caixa(0.09, 0.09, 0.15, B, 0, 0.45, 0.25), caixa(0.05, 0.04, 0.03, '#2a1c1c', 0, 0.46, 0.33), ...[-1, 1].flatMap((d) => [caixa(0.022, 0.2, 0.022, '#e6d3a8', d * 0.05, 0.53, 0.2, 0, 0, -d * 0.45), caixa(0.02, 0.09, 0.02, '#e6d3a8', d * 0.13, 0.6, 0.23, 0, 0.7, 0)])] },
+  javali: { max: 40, cores: ['#5a4334', '#4a382d', '#6b5140'], passo: 0.5, forma: () => [...patas(0.06, 0.1, 0.08, '#2e2420'), caixa(0.18, 0.18, 0.32, B, 0, 0.07, 0), caixa(0.06, 0.05, 0.3, '#33271f', 0, 0.24, 0), caixa(0.13, 0.12, 0.14, B, 0, 0.08, 0.21), caixa(0.07, 0.06, 0.06, '#c08a78', 0, 0.09, 0.3), ...[-1, 1].map((d) => caixa(0.02, 0.05, 0.02, '#f3ead2', d * 0.05, 0.13, 0.31))] },
+  lobo: { max: 20, cores: ['#7d8286', '#686e74', '#94979a'], passo: 0.8, forma: () => [...patas(0.045, 0.11, 0.13, '#5a5e63', 0.034), caixa(0.12, 0.13, 0.32, B, 0, 0.12, 0), caixa(0.13, 0.15, 0.12, B, 0, 0.13, 0.1), caixa(0.11, 0.1, 0.11, B, 0, 0.23, 0.21), caixa(0.05, 0.05, 0.08, '#d8d6cf', 0, 0.24, 0.29), ...[-1, 1].map((d) => caixa(0.03, 0.05, 0.03, '#4a4e53', d * 0.035, 0.33, 0.19)), caixa(0.05, 0.05, 0.18, B, 0, 0.15, -0.23, 0, 0.5)] },
+  lebre: { max: 40, cores: ['#b08c62', '#c9a97a', '#94744f'], passo: 0.9, salta: true, forma: () => [caixa(0.08, 0.08, 0.14, B, 0, 0.02, 0), caixa(0.07, 0.07, 0.07, B, 0, 0.08, 0.08), ...[-1, 1].map((d) => caixa(0.018, 0.09, 0.02, B, d * 0.02, 0.14, 0.07)), caixa(0.04, 0.04, 0.03, '#f6f0e2', 0, 0.06, -0.08)] },
+  urso: { max: 10, cores: ['#5b3b28', '#6b482f', '#4a3022'], passo: 0.35, forma: () => [...patas(0.09, 0.15, 0.14, '#3a261b', 0.08), caixa(0.28, 0.26, 0.46, B, 0, 0.12, 0), caixa(0.2, 0.19, 0.18, B, 0, 0.25, 0.28), caixa(0.1, 0.08, 0.08, '#b08c62', 0, 0.26, 0.39), ...[-1, 1].map((d) => caixa(0.05, 0.05, 0.03, B, d * 0.08, 0.43, 0.28)), ...olhos(0.05, 0.37, 0.375)] },
+};
+
+export function criarAnimais(terreno, caminhos) {
+  const N = terreno.N, grupo = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color(), malhas = {}, bichos = new Map();
+  for (const [n, e] of Object.entries(ESPECIES)) {
+    const m = malhas[n] = new THREE.InstancedMesh(juntar(e.forma()), materialNeve({ vertexColors: true }, { neve: 0 }), e.max);
+    m.castShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, c); grupo.add(m);
+  }
+  let bandos = [];
+  const lugar = (b, raio) => { const a = Math.random() * 6.283, r = raio * Math.sqrt(Math.random()); return { x: b.x + 0.5 + Math.cos(a) * r, y: b.y + 0.5 + Math.sin(a) * r }; };
+  return {
+    grupo,
+    atualizar(mundo) {
+      bandos = [];
+      const p = mundo.pasto;
+      if (p) for (const n of ['vacas', 'ovelhas']) bandos.push({ chave: n, especie: n, x: p.x, y: p.y, quantidade: Math.round(mundo.rebanho?.[n] || 0), filhotes: Math.round(mundo.rebanho?.filhotes?.[n] || 0) });
+      (mundo.fauna || []).forEach((f, i) => { if (ESPECIES[f.especie]) bandos.push({ ...f, chave: `f${f.id ?? i}${f.especie}`, filhotes: f.filhotes || 0 }); });
+    },
+    quadro(dt, tempo, escuro) {
+      for (const m of Object.values(malhas)) m.count = 0;
+      const vistos = new Set();
+      for (const b of bandos) {
+        const e = ESPECIES[b.especie], m = malhas[b.especie], raio = 1.4 + Math.sqrt(b.quantidade) * 0.75;
+        for (let i = 0; i < b.quantidade && m.count < e.max; i++) {
+          const k = `${b.chave}.${i}`; vistos.add(k); let v = bichos.get(k);
+          if (!v) {
+            const l = lugar(b, raio), q = caminhos.livre(l.x, l.y); if (!q) continue;
+            v = { x: q.x, y: q.y, giro: Math.random() * 6.283, espera: Math.random() * 6, alvo: null }; bichos.set(k, v);
+          }
+          let anda = false;
+          if (caminhos.bloqueado(v.x, v.y)) Object.assign(v, caminhos.livre(v.x, v.y), { alvo: null });   // nasceu uma casa aqui
+          if (v.alvo) {
+            const dx = v.alvo.x - v.x, dy = v.alvo.y - v.y, d = Math.hypot(dx, dy), passo = e.passo * (d > raio * 2 ? 2 : 1) * dt, nx = v.x + dx / (d || 1) * passo, ny = v.y + dy / (d || 1) * passo;
+            if (d < passo + 0.02 || caminhos.bloqueado(nx + dx / (d || 1) * 0.2, ny + dy / (d || 1) * 0.2) || caminhos.bloqueado(nx, ny)) { v.alvo = null; v.espera = 1 + Math.random() * 7; }
+            else { v.x = nx; v.y = ny; anda = true; const g = Math.atan2(dx, dy); v.giro += Math.atan2(Math.sin(g - v.giro), Math.cos(g - v.giro)) * Math.min(1, dt * 5); }
+          } else if ((v.espera -= dt * (escuro > 0.6 ? 0.25 : 1)) < 0) v.alvo = lugar(b, raio);
+          const filhote = i >= b.quantidade - b.filhotes, s = sorte(i, b.chave.length + 3), f = tempo * (e.salta ? 9 : 6) + s * 9;
+          o.position.set(v.x - N / 2, terreno.altura(v.x, v.y) + (anda ? Math.abs(Math.sin(f)) * (e.salta ? 0.09 : 0.018) : 0), v.y - N / 2);
+          // parado, abaixa de vez em quando para pastar
+          o.rotation.set(!anda && Math.sin(tempo * 0.4 + s * 20) > 0.3 ? 0.13 : 0, v.giro, 0, 'YXZ'); o.scale.setScalar((filhote ? 0.62 : 1.05 + s * 0.2)); o.updateMatrix();
+          m.setColorAt(m.count, c.set(e.cores[Math.floor(s * e.cores.length)])); m.setMatrixAt(m.count++, o.matrix);
+        }
+      }
+      for (const k of bichos.keys()) if (!vistos.has(k)) bichos.delete(k);
+      for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    },
+    bichos,
+  };
+}
