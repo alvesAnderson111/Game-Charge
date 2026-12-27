@@ -60,9 +60,9 @@ export function criarSom(ouvir) {
   /** Algo aconteceu agora: `forca` de 0 a 1 pela distancia, `lado` de -1 (esquerda) a 1. */
   function evento(nome, forca = 1, lado = 0, atraso = 0) {
     if (!ligado || ctx.state !== 'running' || forca < 0.03 || tocando > 14 || !(gravados[nome] || imitar[nome])) return false;
-    const g = ctx.createGain(), p = ctx.createStereoPanner(); g.gain.value = forca * EVENTO[nome]; p.pan.value = Math.max(-0.8, Math.min(0.8, lado)); g.connect(p).connect(mestre);
-    tocando++; const dura = (gravados[nome]?.duration || 6.5) + atraso; setTimeout(() => { tocando--; g.disconnect(); p.disconnect(); }, dura * 1000 + 200);
-    if (gravados[nome]) { const s = ctx.createBufferSource(); s.buffer = gravados[nome]; s.playbackRate.value = nome === 'trovao' ? 1 : 0.94 + Math.random() * 0.12; s.connect(g); s.start(agora() + atraso); } else imitar[nome](g, atraso);
+    const b = gravados[nome]?.[Math.random() * gravados[nome].length | 0], g = ctx.createGain(), p = ctx.createStereoPanner(); g.gain.value = forca * EVENTO[nome]; p.pan.value = Math.max(-0.8, Math.min(0.8, lado)); g.connect(p).connect(mestre);
+    tocando++; const dura = (b?.duration || 6.5) + atraso; setTimeout(() => { tocando--; g.disconnect(); p.disconnect(); }, dura * 1000 + 200);
+    if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = nome === 'trovao' ? 1 : 0.94 + Math.random() * 0.12; s.connect(g); s.start(agora() + atraso); } else imitar[nome](g, atraso);
     return true;
   }
   /** Funde o fim no comeco, para a repeticao nao ter emenda nem o silencio que o MP3 acrescenta. */
@@ -76,8 +76,8 @@ export function criarSom(ouvir) {
 
   async function carregar() {
     try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
-    for (const n in lista) fetch(`./som/${lista[n]}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
-      .then((b) => { gravados[n] = FORCA[n] ? emendar(b) : b; if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
+    for (const n in lista) for (const arquivo of [lista[n]].flat()) fetch(`./som/${arquivo}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
+      .then((b) => { if (FORCA[n]) gravados[n] = emendar(b); else (gravados[n] ??= []).push(b); if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
   }
   function passo() {
     if (ctx.state !== 'running') return;

@@ -12,4 +12,5 @@ batida de quem constrói ou fabrica), `machado` (cada golpe de quem corta lenha)
 (árvore que cai), `ovelha` e `vaca` (só quando há o bicho na tela).
 
 Sem arquivo, `ovelha` e `vaca` ficam mudos; os outros tocam uma versão simples feita em
-`visual/som.js`. Para trocar um som, ponha o arquivo aqui e cite-o na lista.
+`visual/som.js`. Para trocar um som, ponha o arquivo aqui e cite-o na
+lista. Um acontecimento pode ter vários arquivos, em `[ ]`: a cada vez toca um deles.

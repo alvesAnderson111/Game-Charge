@@ -5,5 +5,13 @@
   "vento": "vento.mp3",
   "fogo": "fogo.mp3",
   "noite": "noite.mp3",
-  "trovao": "trovao.mp3"
+  "trovao": "trovao.mp3",
+  "martelo": [
+    "martelo1.mp3",
+    "martelo2.mp3",
+    "martelo3.mp3",
+    "martelo4.mp3"
+  ],
+  "ovelha": "ovelha.mp3",
+  "vaca": "vaca.mp3"
 }
