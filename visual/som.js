@@ -1,0 +1,83 @@
+// Som ambiente: cada som sobe e desce conforme o lugar que a camera olha, a
+// hora, a estacao e o tempo. Usa os arquivos de som/lista.json; o que faltar
+// la toca uma versao simples, feita aqui com ruido e osciladores.
+const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3, vila: 0.4 };
+const grampo = (v) => Math.min(1, Math.max(0, v));
+
+/** ouvir() devolve quanto cada som deve soar agora, de 0 a 1, e `raios` se ha tempestade. */
+export function criarSom(ouvir) {
+  let ctx = null, mestre, ruido, volume = 0.7, ligado = false, lista = {}, relogio = 0;
+  const canais = {}, gravados = {};
+
+  function preparar() {
+    ctx = new AudioContext(); mestre = ctx.createGain(); mestre.gain.value = 0; mestre.connect(ctx.destination);
+    ruido = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
+    const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const f = ctx.sampleRate / 4; for (let i = 0; i < f; i++) d[i] = d[i] * Math.sqrt(i / f) + d[d.length - f + i] * Math.sqrt(1 - i / f);   // emenda sem estalo
+    for (const n in FORCA) { const g = ctx.createGain(); g.gain.value = 0; g.connect(mestre); canais[n] = { g, alvo: 0, fonte: null }; }
+  }
+  const filtro = (tipo, hz, q, para) => { const f = ctx.createBiquadFilter(); f.type = tipo; f.frequency.value = hz; f.Q.value = q; f.connect(para); return f; };
+  const chiado = (para, taxa = 1) => { const s = ctx.createBufferSource(); s.buffer = ruido; s.loop = true; s.loopEnd = 3.75; s.playbackRate.value = taxa; s.connect(para); s.start(0, Math.random() * 3); return s; };
+  /** Balanca um parametro devagar, para o som nao ficar parado. */
+  const balanco = (param, hz, quanto) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.value = quanto; o.connect(g).connect(param); o.start(); return o; };
+  const feitos = {
+    rio: (g) => { const a = filtro('bandpass', 520, 0.6, g), b = ctx.createGain(); b.gain.value = 0.25; b.connect(g); const c = filtro('bandpass', 1900, 1.4, b); return [chiado(a, 0.8), chiado(c), balanco(a.frequency, 0.23, 120), balanco(c.frequency, 0.61, 500)]; },
+    chuva: (g) => { const b = ctx.createGain(); b.gain.value = 0.35; b.connect(g); return [chiado(filtro('highpass', 1500, 0.3, b))]; },
+    vento: (g) => { const a = filtro('bandpass', 320, 2.2, g); return [chiado(a, 0.7), balanco(a.frequency, 0.09, 150), balanco(a.frequency, 0.23, 60)]; },
+    fogo: (g) => { const b = ctx.createGain(); b.gain.value = 0.5; b.connect(g); return [chiado(filtro('lowpass', 210, 0.4, b), 0.6)]; },
+  };
+  const agora = () => ctx.currentTime;
+  function nota(para, hz0, hz1, dura, forca, atraso = 0, tipo = 'sine') {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = agora() + atraso; o.type = tipo;
+    o.frequency.setValueAtTime(hz0, t); o.frequency.exponentialRampToValueAtTime(hz1, t + dura);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(forca, t + dura * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    o.connect(g).connect(para); o.start(t); o.stop(t + dura + 0.02);
+  }
+  function batida(para, hz, dura, forca, atraso = 0, q = 3) {
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = agora() + atraso; s.buffer = ruido;
+    g.gain.setValueAtTime(forca, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dura); g.connect(para); s.connect(filtro('bandpass', hz, q, g)); s.start(t, Math.random() * 3, dura);
+  }
+  /** Sons soltos, sorteados a cada passo de um quarto de segundo. */
+  const soltos = {
+    passaros: (g) => { if (Math.random() > 0.13) return; const b = 2300 + Math.random() * 2200, n = 2 + Math.random() * 5 | 0, sobe = Math.random() < 0.5 ? 1.25 : 0.8; for (let i = 0; i < n; i++) nota(g, b * (1 + Math.random() * 0.1), b * sobe, 0.08, 0.12, i * 0.12); },
+    noite: (g) => { if (Math.random() < 0.5) for (let i = 0; i < 3; i++) nota(g, 4300, 4350, 0.03, 0.16, i * 0.045); if (Math.random() < 0.006) { nota(g, 420, 360, 0.35, 0.25); nota(g, 400, 330, 0.8, 0.25, 0.55); } },
+    fogo: (g) => { if (Math.random() < 0.6) batida(g, 1500 + Math.random() * 2500, 0.03, 0.5 + Math.random(), Math.random() * 0.2); },
+    vila: (g) => { if (Math.random() < 0.05) for (let i = 0; i < 4; i++) batida(g, 850, 0.07, 1.1, i * 0.42, 7); },
+  };
+  function trovao() {
+    if (gravados.trovao) { const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 0.5 + Math.random() * 0.4; s.buffer = gravados.trovao; s.connect(g).connect(mestre); s.start(); return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = agora(), f = filtro('lowpass', 130, 0.5, g); s.buffer = ruido; s.loop = true; s.loopEnd = 3.75;
+    g.connect(mestre); g.gain.setValueAtTime(0.0001, t); for (const [a, v] of [[0.15, 1.6], [0.6, 0.6], [1.1, 1.3], [2.4, 0.5], [6, 0.0001]]) g.gain.exponentialRampToValueAtTime(v, t + a); s.connect(f); s.start(t); s.stop(t + 6.1);
+  }
+
+  async function carregar() {
+    try { const r = await fetch('./som/lista.json'); if (r.ok) lista = await r.json(); } catch { /* fica com os sons feitos aqui */ }
+    for (const n in lista) fetch(`./som/${lista[n]}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b))
+      .then((b) => { gravados[n] = b; if (canais[n]?.fonte) { canais[n].fonte.forEach((s) => s.stop()); canais[n].fonte = null; } }).catch(() => {});
+  }
+  function passo() {
+    if (ctx.state !== 'running') return;
+    const e = ouvir();
+    for (const n in canais) {
+      const c = canais[n]; c.alvo = grampo(e[n] || 0) * FORCA[n]; c.g.gain.setTargetAtTime(c.alvo, agora(), 0.8);
+      if (c.alvo > 0.004 && !c.fonte) {
+        if (gravados[n]) { const s = ctx.createBufferSource(); s.buffer = gravados[n]; s.loop = true; s.connect(c.g); s.start(0, Math.random() * gravados[n].duration); c.fonte = [s]; } else if (feitos[n]) c.fonte = feitos[n](c.g);
+      }
+      if (c.alvo > 0.004 && !gravados[n]) soltos[n]?.(c.g);
+      if (c.alvo <= 0.004 && c.fonte && c.g.gain.value < 0.002) { c.fonte.forEach((s) => s.stop()); c.fonte = null; }
+    }
+    if (e.raios > 0.6 && Math.random() < 0.02) trovao();
+  }
+  return {
+    get ligado() { return ligado; },
+    /** So funciona a partir de um toque da pessoa: o navegador nao deixa o som comecar sozinho. */
+    ligar(sim) {
+      ligado = sim; if (sim && !ctx) { preparar(); carregar(); }
+      if (!ctx) return;
+      if (sim) { ctx.resume(); clearInterval(relogio); relogio = setInterval(passo, 250); }
+      else { clearInterval(relogio); setTimeout(() => { if (!ligado) ctx.suspend(); }, 700); }
+      mestre.gain.setTargetAtTime(sim ? volume : 0, agora(), 0.2);
+    },
+    canais, gravados,
+  };
+}

@@ -33,7 +33,7 @@ function fachada(tela, cores, tipo, abandonada) {
   P('#4a2a1c', 7, 14, 4, 6); if (tipo !== 'celeiro') P(abandonada ? '#3c4a5c' : '#ffcf6b', 13, 14, 3, 3);
 }
 
-export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAbrir, aoFechar }) {
+export function criarFicha(caixa, { buscar, buscarCasa, arvore, aparencia, telhado, aoAbrir, aoFechar }) {
   const parente = (p) => {
     const b = el('button', !p.vivo ? 'morta' : '', !p.vivo ? `${p.nome} (†)` : p.nome); b.type = 'button';
     b.onclick = () => abrir(p.id); return b;
@@ -106,6 +106,7 @@ export function criarFicha(caixa, { buscar, buscarCasa, aparencia, telhado, aoAb
     if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
     if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
       const s = secao('Família');
+      if (arvore?.()) { const a = el('a', '', 'Ver na árvore'); a.href = `arvore.html#${f.id}`; s.append(a); }
       grupo(s, 'Pais', f.pais); grupo(s, 'Casamento', [f.conjuge]); grupo(s, 'Filhos', f.filhos); grupo(s, 'Irmãos', f.irmaos);
     }
     if (f.vivo && f.casa?.id != null) {

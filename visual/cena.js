@@ -10,6 +10,7 @@ import { criarAnimais } from './animais.js';
 import { criarClima } from './clima.js';
 import { criarMercador } from './mercador.js';
 import { criarEnfeites } from './enfeites.js';
+import { criarRio } from './rio.js';
 import { criarCaminhos } from './caminho.js';
 import { criarPlantas } from './plantas.js';
 import { criarPranchas } from './pranchas.js';
@@ -17,38 +18,41 @@ import { criarPixel } from './pixel.js';
 import { criarCamera } from './camera.js';
 
 const SEGUNDOS_POR_DIA = 240;   // duracao de um dia no desenho: 12 por ano da vila
+const LINHAS = 620;             // altura da imagem em pixels de arte, antes de ampliar
 const LUA = new THREE.Color('#a9bbdf'), NUBLADO = new THREE.Color('#c9d6df'), FUNDO_CINZA = new THREE.Color('#8b9aa3');
 
 export function criarCena(tela, dadosTerreno, relevoFino) {
   const r = new THREE.WebGLRenderer({ canvas: tela, antialias: false });
-  r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.BasicShadowMap;
+  r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap;
   const pixel = criarPixel(r), cena = new THREE.Scene(); cena.background = new THREE.Color();
   const terreno = criarTerreno(dadosTerreno, relevoFino);
   const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), pranchas = criarPranchas(terreno, caminhos);
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), animais = criarAnimais(terreno, caminhos);
-  const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno);
+  const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), rio = criarRio(terreno);
   pessoas.aoTracar = pranchas.cruzar;
-  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, plantas.grupo, pranchas.grupo);
+  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, pranchas.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
   cena.add(ceu, luz, luz.target);
   const camera = criarCamera(tela, terreno);
   camera.ir({ x: dadosTerreno.inicio.x - 96, z: dadosTerreno.inicio.y - 96 }, true);
 
-  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null };
+  const s = { hora: 9, tempo: 0, progresso: 0.25, horaFixa: null, cheia: 0, sombraACada: 1 };
+  const grampo = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+  let predios = [], madeiraEm = () => 0;
   function atualizar(mundo) {
+    predios = mundo.construcoes; madeiraEm = (x, y) => (mundo.madeira || dadosTerreno.madeira)[(y | 0) * 192 + (x | 0)];
     s.progresso = mundo.progressoAno;
     terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo);
-    const mudou = caminhos.atualizar(mundo); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); if (mudou) pranchas.limpar();
+    const mudou = caminhos.atualizar(mundo); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();
   }
 
-  let n = 0, visto = '';
+  let n = 0;
   function quadro(dt) {
-    const l = tela.clientWidth, a = tela.clientHeight, px = Math.max(1, Math.round((a > 1000 ? 3 : 2)));   // tamanho do pixel de arte na tela
-    const pl = Math.ceil(l / px), pa = Math.ceil(a / px);
-    if (tela.width !== pl || tela.height !== pa) r.setSize(pl, pa, false);
-    pixel.tamanho(pl, pa);
+    const l = tela.clientWidth, a = tela.clientHeight, nitidez = Math.min(2, devicePixelRatio || 1), tl = Math.round(l * nitidez), ta = Math.round(a * nitidez);
+    if (tela.width !== tl || tela.height !== ta) r.setSize(tl, ta, false);
+    const pa = Math.round(Math.min(a, LINHAS)), pl = Math.round(pa * l / a); pixel.tamanho(pl, pa);
     s.tempo += dt; s.hora = s.horaFixa ?? (Date.now() / 1000 / SEGUNDOS_POR_DIA % 1) * 24;   // hora real: igual para todos que olham
     const ano = aparenciaDoAno(s.progresso), d = sol(s.progresso, s.hora);
     const lz = luzDoDia(d.y, s.hora), noite = lz.noite, dia = 1 - noite;
@@ -56,6 +60,10 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     comum.uGrama.value.copy(ano.grama); comum.uNoite.value = noite; comum.uFlor.value = s.progresso > 0.08 && s.progresso < 0.5 ? 1 : 0; arvores.estacao(ano);
 
     camera.quadro(dt, pa); clima.quadro(dt, camera, l / a);
+    // chuva e degelo enchem o rio: mais largo, mais rapido e barrento; no inverno ele gela pelas beiras
+    const degelo = grampo(1 - Math.abs(s.progresso - 0.1) / 0.1) * 0.6, frio = s.progresso > 0.7 ? grampo((s.progresso - 0.7) / 0.1) : grampo(1 - s.progresso / 0.05);
+    s.cheia += (Math.max(clima.estado.chuva, degelo) - s.cheia) * (1 - Math.exp(-dt * 0.08));
+    comum.uCheia.value = s.cheia; comum.uCorre.value += dt * (1 + s.cheia * 0.6); comum.uGelo.value = frio; comum.uOlhar.value.copy(camera.olhar);
     const cinza = clima.estado.cinza;
     // o sol baixo do norte e erguido um pouco para nao cobrir o vale todo de sombra;
     // a lua so assume quando ele ja nao ilumina nada, e por isso a troca nao se ve
@@ -66,18 +74,38 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     luz.color.lerp(NUBLADO, cinza * 0.7 * dia);
     ceu.color.copy(lz.ceu); ceu.groundColor.copy(lz.chao); ceu.intensity = lz.forcaCeu * (1 + 0.12 * cinza * dia);
     cena.background.copy(lz.fundo).lerp(FUNDO_CINZA, cinza * 0.6 * dia);
+    comum.uCeu.value.copy(cena.background).multiplyScalar(0.55 * (0.35 + 0.65 * dia)); comum.uSolVisivel.value = (comSol ? Math.min(1, lz.forca) : lz.lua * 0.25) * (1 - cinza);
     const raio = Math.min(150, camera.vao * 0.95 + 8);
-    // anda em passos de um pixel de sombra, para a borda nao tremer
-    luz.target.position.copy(camera.centro); luz.position.copy(camera.centro).addScaledVector(dir, 220);
+    // a luz anda em passos de um pixel de sombra, para a borda nao tremer quando a camera se move
+    const lado = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), cima = dir.clone().cross(lado), foco = camera.centro.clone(), passo = raio * 2 / 2048;
+    for (const v of [lado, cima]) { const q = foco.dot(v); foco.addScaledVector(v, Math.round(q / passo) * passo - q); }
+    luz.target.position.copy(foco); luz.position.copy(foco).addScaledVector(dir, 220);
     const sc = luz.shadow.camera;
     if (Math.abs((sc.right || 0) - raio) > 0.5) { sc.left = sc.bottom = -raio; sc.right = sc.top = raio; sc.near = 1; sc.far = 480; sc.updateProjectionMatrix(); }
 
     pessoas.quadro(s.hora, s.tempo, dt * clima.passo, dt); animais.quadro(dt, s.tempo, noite); mercador.quadro(dt, s.tempo, clima.passo); arvores.quadro(dt); enfeites.quadro(s.tempo, s.hora, noite, camera, Math.max(clima.estado.chuva, clima.estado.neve) * 1.5);
     construcoes.quadro(s.hora, Math.min(1, noite + cinza * 0.25), pa / camera.vao);
-    // sombras sao a parte cara: refaz a cada 6 quadros, ou quando a vista muda
-    const vista = [camera.centro.x, camera.centro.z, camera.vao].map((v) => v.toFixed(1)).join();
-    r.shadowMap.needsUpdate = n++ % 6 === 0 || vista !== visto; visto = vista;
-    pixel.desenhar(cena, camera.camera, camera.vao, clima.estado.nevoa);
+    rio.quadro(dt, s.tempo, ano, s.cheia, noite);
+    r.shadowMap.needsUpdate = n++ % s.sombraACada === 0;   // so as maquinas lentas pulam quadros
+    pixel.desenhar(cena, camera.camera, camera.vao, clima.estado.nevoa, camera.sobra);
+  }
+  /** O que se ouve de onde a camera esta: cada som de 0 a 1. */
+  function ouvir() {
+    const cx = camera.centro.x + 96, cy = camera.centro.z + 96, perto = grampo(1.25 - camera.vao / 60, 0.12, 1), raio = 3 + camera.vao * 0.5, e = clima.estado;
+    let agua = 0, mata = 0, casas = 0;
+    for (let i = 0; i < 90; i++) {
+      const r = raio * Math.sqrt(i / 90), g = i * 2.4, x = cx + Math.cos(g) * r, y = cy + Math.sin(g) * r; if (x < 0 || y < 0 || x >= 192 || y >= 192) continue;
+      const v = terreno.corrente.em(x, y), f = 1 - r / raio * 0.6; agua = Math.max(agua, grampo(Math.hypot(v.x, v.y) * 1.8 + (terreno.molhado(x, y).agua ? 0.15 : 0)) * f);
+      if (madeiraEm(x, y) > 30) mata += 1 / 40;
+    }
+    for (const b of predios) if (b.estado === 'pronta' && b.tipo !== 'ponte' && b.tipo !== 'pier' && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) < raio) casas++;
+    const noite = comum.uNoite.value, quente = 1 - comum.uGelo.value, calma = 1 - Math.max(e.chuva, e.neve);
+    return {
+      rio: agua * perto * (1 + s.cheia * 0.4) * (1 - 0.5 * comum.uGelo.value), chuva: e.chuva, raios: e.chuva > 0.7 ? e.vento : 0,
+      vento: 0.12 + e.vento * 0.45 + e.neve * 0.5 + (1 - perto) * 0.35, passaros: (0.25 + grampo(mata)) * (1 - noite) * quente * calma * perto,
+      noite: noite * quente * calma * (0.4 + 0.6 * perto), fogo: Math.min(1, casas / 3) * grampo(1.3 - camera.vao / 14) * Math.max(noite, 0.35 * comum.uGelo.value, 0.1),
+      vila: Math.min(1, casas / 8) * (1 - noite) * perto * (1 - 0.6 * e.chuva),
+    };
   }
   /** Pessoa mais perto do ponto da tela (em pixels da pagina), ou null. */
   function pessoaEm(px, py, raio = 26) {
@@ -106,5 +134,5 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     const longe = pessoaEm(px, py); return longe != null ? { pessoa: longe } : null;
   }
   function escolher({ pessoa = null, casa = null } = {}) { pessoas.escolhida = pessoa; construcoes.escolher(casa); }
-  return { atualizar, quadro, pessoaEm, casaEm, alvoEm, escolher, pessoas, caminhos, animais, clima, mercador, camera, estado: s, info: r.info, arvores: arvores.quantidade };
+  return { atualizar, quadro, ouvir, corrente: terreno.corrente, pessoaEm, casaEm, alvoEm, escolher, pessoas, caminhos, animais, clima, mercador, rio, camera, estado: s, info: r.info, arvores: arvores.quantidade };
 }

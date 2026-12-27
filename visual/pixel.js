@@ -16,7 +16,7 @@ export function criarPixel(r) {
       ivec2 c; float prof(int x,int y){ return texelFetch(tProf, clamp(c+ivec2(x,y), ivec2(0), ivec2(uTam)-1), 0).r*uAlcance; }
       float bayer(ivec2 p){ int x=p.x&3, y=p.y&3; int v=((x^y)&1)*8+((y&1))*4+(((x^y)>>1)&1)*2+((y>>1)&1); return (float(v)+.5)/16.-.5; }
       void main(){
-        c = ivec2(floor(vUv*uTam)); vec3 cor = texelFetch(tCor, c, 0).rgb;
+        c = ivec2(floor(vUv*uTam)); vec4 lido = texelFetch(tCor, c, 0); vec3 cor = lido.rgb;
         float d=prof(0,0), e=prof(-1,0), f=prof(1,0), g=prof(0,1), h=prof(0,-1);
         // curva da profundidade: zero em qualquer plano, forte nas quinas
         float lx=e+f-2.*d, ly=g+h-2.*d;
@@ -26,6 +26,7 @@ export function criarPixel(r) {
         float silhueta = step(limite, max(max(d-e,d-f),max(d-g,d-h))) * step(.0, max(lx*-1.,ly*-1.));
         float quina = smoothstep(uPx*.35, uPx*1.1, max(lx,ly)) * (1.-step(limite,borda));
         float dobra = smoothstep(uPx*.35, uPx*1.1, max(-lx,-ly)) * (1.-silhueta);
+        quina *= lido.a; dobra *= lido.a;                            // a agua e lisa: nada de quinas nela
         cor = cor*(2.51*cor+.03)/(cor*(2.43*cor+.59)+.14);          // contraste de filme
         cor = pow(clamp(cor,0.,1.), vec3(1./2.2));
         float L = dot(cor, vec3(.3,.59,.11));
@@ -46,14 +47,27 @@ export function criarPixel(r) {
         gl_FragColor = vec4(clamp(cor,0.,1.),1.);
       }`,
   });
+  // a imagem pequena vai para a tela em qualquer proporcao sem pixels tortos:
+  // cada pixel de arte fica chapado e so a emenda entre dois e misturada
+  const arte = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  const ua = { tArte: { value: arte.texture }, uTam: u.uTam, uTela: { value: new THREE.Vector2() }, uSobra: { value: new THREE.Vector2() } };
+  const ampliar = new THREE.ShaderMaterial({
+    uniforms: ua, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tArte; uniform vec2 uTam,uTela,uSobra;
+      void main(){ vec2 e=uTela/uTam, p=vUv*uTam+uSobra-.5, i=floor(p), f=clamp((fract(p)-.5)*e+.5,0.,1.);
+        gl_FragColor=vec4(texture2D(tArte,(i+f+.5)/uTam).rgb,1.); }`,
+  });
   const cena = new THREE.Scene(), cam = new THREE.Camera();
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; cena.add(q);
   return {
-    tamanho(l, a) { if (alvo.width !== l || alvo.height !== a) alvo.setSize(l, a); u.uTam.value.set(l, a); },
-    desenhar(mundo, camera, vao, nevoa = 0) {
+    tamanho(l, a) { if (alvo.width !== l || alvo.height !== a) { alvo.setSize(l, a); arte.setSize(l, a); } u.uTam.value.set(l, a); },
+    /** sobra: quanto a camera ficou entre dois pixels de arte, para o movimento sair liso. */
+    desenhar(mundo, camera, vao, nevoa, sobra) {
       u.uNevoa.value = nevoa;
       u.uAlcance.value = camera.far - camera.near; u.uPx.value = vao / alvo.height;
-      r.setRenderTarget(alvo); r.render(mundo, camera); r.setRenderTarget(null); r.render(cena, cam);
+      r.setRenderTarget(alvo); r.render(mundo, camera); r.setRenderTarget(arte); q.material = mat; r.render(cena, cam);
+      ua.uSobra.value.copy(sobra); r.getDrawingBufferSize(ua.uTela.value); r.setRenderTarget(null); q.material = ampliar; r.render(cena, cam);
     },
   };
 }
