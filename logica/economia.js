@@ -1,12 +1,15 @@
 // Trabalho, comida e madeira.
 import { chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
-import { TERRA_NUA, abrirCampo } from './construcao.js';
+import { TERRA_NUA, aumentarTerra, encolherCampo, juntarCampos, tamanhoDoCampo, terraLavrada } from './construcao.js';
+import { curandeirasNecessarias } from './ervas.js';
+import { ferramentasQueFaltam } from './ferramentas.js';
 import { bonusOficina, cultivados, recolherSobras } from './lavoura.js';
 import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes } from './passagem.js';
 import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
 import { procurarCaca } from './fauna.js';
 import { habilidade, produtividade } from './mente.js';
+import { pedraReservada, pedreirosNecessarios } from './pedreira.js';
 import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
 import {
@@ -47,23 +50,28 @@ export function planejarCampos(mundo) {
   const margem = comida.margemDePlantio + influenciaDoChefe(mundo, 'diligente') * 0.08;
   const necessario = consumoDiario(mundo) * DIAS_POR_ANO * margem - pesca - leiteDoAno(mundo) - reservaExtra * 0.7;
   const mediaFertil = mundo.campos.length
-    ? mundo.campos.reduce((s, c) => s + c.fertilidade, 0) / mundo.campos.length
+    ? mundo.campos.reduce((s, c) => s + c.fertilidade * tamanhoDoCampo(c), 0) / terraLavrada(mundo)
     : 65;
   const porCampo = comida.producaoPorCampo * (mediaFertil / 100) * bonusOficina(mundo) * (2 / 3) * PERDA_COM_O_TEMPO;
   const maximo = Math.floor(adultos * 0.6 * comida.camposPorLavrador * 1.5);
   const desejados = Math.max(2, Math.min(maximo, Math.ceil(necessario / porCampo)));
 
-  let novos = Math.min(desejados - mundo.campos.length, 1 + Math.floor(adultos / 4));
-  while (novos-- > 0 && abrirCampo(mundo));
+  // Falta terra: os campos de sempre avançam sobre o mato; só os primeiros são abertos do nada.
+  let folego = 1 + Math.floor(adultos / 4);
+  let aumentos = 0;
+  while (folego > 0 && desejados - terraLavrada(mundo) > 0.25) {
+    const feito = aumentarTerra(mundo);
+    if (!feito) break;
+    folego -= feito.cresceu;
+    if (!feito.novo) aumentos += feito.cresceu;
+  }
+  if (juntarCampos(mundo)) {
+    registrar(mundo, 'lavoura', 'Aumentamos um dos campos e deixamos o menor voltar ao mato: menos caminhada e mais terra junta.');
+  } else if (aumentos >= 1) registrar(mundo, 'lavoura', 'A comida pedia mais terra: na primavera aumentamos os campos que já tínhamos.');
 
-  // Campos que sobram por muitos anos voltam a ser mato, dos mais longes para os mais perto.
-  const distancia = (c) => Math.hypot(c.x - mundo.centro.x, c.y - mundo.centro.y);
-  const sobrando = new Set(
-    mundo.campos.toSorted((a, b) => distancia(a) - distancia(b)).slice(desejados + 2));
-  for (const campo of mundo.campos) campo.anosSobrando = sobrando.has(campo) ? campo.anosSobrando + 1 : 0;
-  const antes = mundo.campos.length;
-  mundo.campos = mundo.campos.filter((c) => c.anosSobrando < 8);
-  if (mundo.campos.length !== antes) refazerOcupacao(mundo);
+  // Terra que sobra por muitos anos volta a ser mato aos poucos, a começar pela mais longe.
+  mundo.anosDeSobra = terraLavrada(mundo) > desejados + 2 ? (mundo.anosDeSobra ?? 0) + 1 : 0;
+  if (mundo.anosDeSobra >= 8) encolherCampo(mundo);
 
   // Rodízio de três anos: dois plantando, um descansando.
   for (const campo of mundo.campos) {
@@ -74,6 +82,13 @@ export function planejarCampos(mundo) {
   }
 }
 
+/** O temperamento também empurra para um ofício. */
+const JEITO_PARA = {
+  curandeira: ['empatia', 'curioso'], coletor: ['coragem', 'curioso'], pastor: ['empatia', 'devoto'], artesao: ['diligente', 'curioso'],
+  construtor: ['diligente', 'ambicao'], pedreiro: ['diligente', 'coragem'], sacerdote: ['devoto', 'devoto'],
+};
+const inclinacao = (p, oficio) => (JEITO_PARA[oficio] ?? []).reduce((s, t) => s + (p.tracos[t] - 50) / 200, 0);
+
 /** Uma vez por mês: reparte as pessoas entre os ofícios, mexendo o mínimo possível. */
 export function distribuirTrabalho(mundo) {
   const { comida, madeira } = mundo.configuracao;
@@ -82,18 +97,24 @@ export function distribuirTrabalho(mundo) {
   const casas = casasProntas(mundo).length;
   const lenhaAno = casas * 90 * (madeira.lenhaInverno + 3 * madeira.lenhaResto);
   // Quer sempre lenha para um ano e meio e material para as obras; com o depósito cheio, corta menos.
-  const metaMadeira = lenhaAno * 1.5 + 60 + obras.length * 40;
+  const metaMadeira = lenhaAno * 1.5 + 60 + obras.length * 40 + (mundo.plano?.madeira ?? 0) * 0.5;
   const cortarNoAno = Math.max(0, lenhaAno + metaMadeira - mundo.recursos.madeira);
+
+  // Com oficina há sempre artesãos; sem ela, alguém lasca pedra quando faltam ferramentas.
+  const fazerDePedra = adultos.length >= 4 && ferramentasQueFaltam(mundo) > 0 && mundo.recursos.pedra - pedraReservada(mundo) >= 1;
+  const artesaos = Math.min(prontas(mundo, 'oficina').length * 6, 1 + Math.ceil(ferramentasQueFaltam(mundo) / 2) + Math.floor(adultos.length / 25)) * (prontas(mundo, 'oficina').length ? 1 : 0) || (fazerDePedra ? 1 : 0);
 
   const vagas = [
     ['escriba', mundo.escriba.titularId == null ? 0 : 1],
-    ['lavrador', Math.ceil(cultivados(mundo).length / comida.camposPorLavrador)],
+    ['lavrador', Math.ceil(cultivados(mundo) / comida.camposPorLavrador)],
     ['lenhador', Math.ceil(cortarNoAno / (madeira.cortePorLenhador * DIAS_POR_ANO * RENDIMENTO_MEDIO))],
+    ['curandeira', curandeirasNecessarias(mundo)],
     ['pastor', pastoresNecessarios(mundo)],
     ['construtor', obras.length ? Math.min(6, 1 + Math.floor(adultos.length / 8)) : 0],
+    ['pedreiro', adultos.length >= 4 ? pedreirosNecessarios(mundo) : 0],
+    ['artesao', artesaos],
     ['pescador', prontas(mundo, 'pier').length * PESCADORES_POR_PIER],
     ['sacerdote', prontas(mundo, 'igreja').length],
-    ['artesao', prontas(mundo, 'oficina').length * 6],
     ['coletor', Infinity],
   ];
   // Numa vila minúscula ninguém pode fazer só uma coisa: a lavoura não toma todo mundo.
@@ -104,7 +125,7 @@ export function distribuirTrabalho(mundo) {
   const novos = new Map();
   for (const [oficio, quantas] of vagas) {
     let restam = quantas;
-    const preferencia = (p) => (p.profissao === oficio ? 2 : 0) + (p.talento === oficio ? 0.5 : 0) + habilidade(p, oficio) / 100;
+    const preferencia = (p) => (p.profissao === oficio ? 2 : 0) + (p.talento === oficio ? 0.5 : 0) + inclinacao(p, oficio) + habilidade(p, oficio) / 100;
     const candidatos = oficio === 'escriba'
       ? [...livres].filter((p) => p.id === mundo.escriba.titularId)
       : [...livres].toSorted((a, b) => preferencia(b) - preferencia(a) || a.id - b.id);
@@ -177,7 +198,11 @@ export function posicionar(mundo) {
         break;
       case 'artesao':
         atividade = 'fabricar';
-        local = meio(proximo('fabricar', prontas(mundo, 'oficina')));
+        local = meio(proximo('fabricar', prontas(mundo, 'oficina'))); // sem oficina, na porta de casa
+        break;
+      case 'pedreiro':
+      case 'curandeira':
+        // O destino de cada dia é escolhido em pedreira.js e em ervas.js.
         break;
       case 'coletor': {
         atividade = 'coletar'; // se há caça, escalarCacadores muda

@@ -7,7 +7,7 @@ export const MADEIRA_NO_PATIO = 120; // m³; acima disso a pilha transborda e a 
 const CABE = { armazem: { madeira: 400, comida: 9000 }, celeiro: { madeira: 0, comida: 6000 } };
 const COISAS = ['madeira', 'comida'];
 
-export const guardaVazia = () => ({ madeira: 0, comida: 0 });
+export const guardaVazia = () => ({ madeira: 0, comida: 0, pedra: 0 });
 export const comidaNoPatio = (mundo) => 1800 + casasProntas(mundo).length * 150;
 
 /** Armazéns e celeiros prontos. */
@@ -36,6 +36,7 @@ export const acesso = (mundo, lugar) =>
 
 /** No fim do dia, cada lugar fica com o que de fato entrou e saiu dele. */
 export function acertarGuarda(mundo) {
+  mundo.patio.guarda.pedra = mundo.recursos.pedra; // chuva não estraga pedra: fica sempre ao relento
   for (const coisa of COISAS) {
     const lugares = [mundo.patio, ...cobertos(mundo)];
     let falta = mundo.recursos[coisa] - lugares.reduce((soma, l) => soma + l.guarda[coisa], 0);

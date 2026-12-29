@@ -2,7 +2,7 @@
 // fases (broto, verde, maduro) e colher. Cada campo tem o seu próprio ritmo,
 // conforme o clima do ano, a terra e o cuidado de quem trabalha nele.
 import { normal } from './aleatorio.js';
-import { TERRA_NUA } from './construcao.js';
+import { TERRA_NUA, tamanhoDoCampo } from './construcao.js';
 import { repartirColheita } from './despensa.js';
 import { prontas, registrar } from './estado.js';
 import { produtividade } from './mente.js';
@@ -12,7 +12,7 @@ export const SEMENTE_POR_CAMPO = 0.25; // sacos
 const DIA_SEMEAR = 25; // antes disso a terra está gelada
 const ULTIMO_DIA_SEMEAR = 105;
 const DIA_GEADA = 260;
-const TRABALHO_SEMEAR = 6; // dias de trabalho por campo
+const TRABALHO_SEMEAR = 6; // dias de trabalho por campo de 4 por 4
 const TRABALHO_COLHER = 6;
 const FEIXES_POR_DIA = 220; // rações que uma pessoa leva do campo por dia
 const DIAS_PARA_CRESCER = 145;
@@ -20,7 +20,8 @@ const CALOR = { primavera: 0.8, verao: 1.1, outono: 0.6, inverno: 0 };
 const RENDIMENTO_MEDIO = 0.75;
 
 export const bonusOficina = (mundo) => (prontas(mundo, 'oficina').length ? 1.12 : 1);
-export const cultivados = (mundo) => mundo.campos.filter((c) => c.estagio !== 'pousio');
+/** Terra em cultivo, em campos de 4 por 4. */
+export const cultivados = (mundo) => mundo.campos.reduce((s, c) => s + (c.estagio === 'pousio' ? 0 : tamanhoDoCampo(c)), 0);
 
 const URGENCIA = { maduro: 3, preparo: 2, broto: 1, verde: 1 };
 const urgencia = (mundo, campo) =>
@@ -35,7 +36,7 @@ export function escalarLavradores(mundo) {
   const soltos = [];
   for (const p of lavradores) {
     const campo = porId.get(p.campoId);
-    const cheio = campo && gente.get(campo.id) >= 2;
+    const cheio = campo && gente.get(campo.id) >= Math.round(2 * tamanhoDoCampo(campo));
     if (campo && !cheio && urgencia(mundo, campo) > 0 && (maior === 1 || urgencia(mundo, campo) > 1)) {
       gente.set(campo.id, gente.get(campo.id) + 1);
     } else soltos.push(p);
@@ -45,7 +46,7 @@ export function escalarLavradores(mundo) {
     let nota = 0;
     for (const campo of mundo.campos) {
       const urgente = urgencia(mundo, campo);
-      const valor = urgente / (1 + gente.get(campo.id));
+      const valor = urgente / (1 + gente.get(campo.id)) * tamanhoDoCampo(campo);
       if (valor > nota) [nota, melhor] = [valor, campo];
     }
     p.campoId = melhor?.id ?? null;
@@ -91,7 +92,7 @@ export function cuidarDosCampos(mundo) {
   for (const campo of mundo.campos) {
     if (campo.estagio === 'preparo') semear(mundo, campo);
     else if (campo.estagio === 'broto' || campo.estagio === 'verde') crescer(mundo, campo);
-    else if (campo.estagio === 'maduro' && campo.trabalho >= TRABALHO_COLHER) {
+    else if (campo.estagio === 'maduro' && campo.trabalho >= TRABALHO_COLHER * tamanhoDoCampo(campo)) {
       colher(mundo, campo);
       colhidos++;
     }
@@ -102,15 +103,16 @@ export function cuidarDosCampos(mundo) {
 }
 
 function semear(mundo, campo) {
-  if (campo.trabalho < TRABALHO_SEMEAR || mundo.dia < DIA_SEMEAR || mundo.dia > ULTIMO_DIA_SEMEAR) return;
+  if (campo.trabalho < TRABALHO_SEMEAR * tamanhoDoCampo(campo) || mundo.dia < DIA_SEMEAR || mundo.dia > ULTIMO_DIA_SEMEAR) return;
   // Semente boa, trazida pelo mercador, rende mais.
-  const semente = mundo.recursos.sementes >= SEMENTE_POR_CAMPO;
-  if (semente) mundo.recursos.sementes -= SEMENTE_POR_CAMPO;
+  const sacos = SEMENTE_POR_CAMPO * tamanhoDoCampo(campo);
+  const semente = mundo.recursos.sementes >= sacos;
+  if (semente) mundo.recursos.sementes -= sacos;
   Object.assign(campo, TERRA_NUA, { estagio: 'broto', fase: 1, semente });
 }
 
 const cuidadoRelativo = (mundo, campo) => {
-  const esperado = RENDIMENTO_MEDIO / mundo.configuracao.comida.camposPorLavrador;
+  const esperado = (tamanhoDoCampo(campo) * RENDIMENTO_MEDIO) / mundo.configuracao.comida.camposPorLavrador;
   return campo.diasPlantado ? campo.cuidado / campo.diasPlantado / esperado : 1;
 };
 
@@ -126,7 +128,7 @@ function crescer(mundo, campo) {
 }
 
 function colher(mundo, campo, parte = 1) {
-  const colhido = mundo.configuracao.comida.producaoPorCampo * (campo.fertilidade / 100) * parte *
+  const colhido = mundo.configuracao.comida.producaoPorCampo * tamanhoDoCampo(campo) * (campo.fertilidade / 100) * parte *
     Math.min(1.15, cuidadoRelativo(mundo, campo)) * mundo.clima * bonusOficina(mundo) *
     campo.saude * (campo.semente ? 1.1 : 1);
   // Os feixes ficam no chão até alguém levar.

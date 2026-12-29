@@ -2,6 +2,7 @@
 // e troca o que sobra na vila por ferro, sal, sementes e ferramentas.
 import { chance, escolher, sortear } from './aleatorio.js';
 import { capacidadeComum } from './armazem.js';
+import { terraLavrada } from './construcao.js';
 import { SAL_POR_ANO, consumoDiario, reservaDeLenha } from './despensa.js';
 import { CAMINHO, LIVRE, indice, prontas, registrar } from './estado.js';
 import { FERRO_POR_FERRAMENTA, ferramentasNecessarias } from './ferramentas.js';
@@ -55,14 +56,14 @@ function lugarDaBanca(mundo) {
 
 /** O que a vila quer, do mais urgente ao menos, e quanto o mercador consegue trazer. */
 function pedidos(mundo) {
-  const { recursos, pessoas, campos } = mundo;
+  const { recursos, pessoas } = mundo;
   const faltam = Math.max(0, ferramentasNecessarias(mundo) - recursos.ferramentas);
   const ferreiro = prontas(mundo, 'oficina').length > 0;
   return [
     ['ferro', ferreiro ? Math.max(0, (faltam + ferramentasNecessarias(mundo)) * FERRO_POR_FERRAMENTA + 2 - recursos.ferro) : 0],
-    ['ferramentas', ferreiro ? 0 : faltam],
+    ['ferramentas', ferreiro ? 0 : Math.min(2, faltam)],
     ['sal', Math.max(0, pessoas.length * SAL_POR_ANO * 1.2 - recursos.sal)],
-    ['sementes', Math.max(0, campos.length * SEMENTE_POR_CAMPO - recursos.sementes)],
+    ['sementes', Math.max(0, terraLavrada(mundo) * SEMENTE_POR_CAMPO - recursos.sementes)],
   ].map(([nome, quanto]) => [nome, Math.ceil(quanto)]);
 }
 

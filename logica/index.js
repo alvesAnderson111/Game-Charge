@@ -2,7 +2,11 @@ export { criarMundo, avancarDias, avancarAnos, salvar, carregar, PORTES } from '
 export { abrirMundo, criarRelogio, diasAtrasados, sincronizar } from './relogio.js';
 export { SEGUNDOS_POR_DIA_DE_LUZ, horaDaVila, msPorDia, trabalhandoNaObra, turnoDeObra } from './turno.js';
 export { CONFIGURACAO_PADRAO, DIAS_POR_ANO, ESTACOES, MESES, dataDoDia } from './configuracao.js';
-export { OFICIOS, TRACOS, textoDoSonho } from './mente.js';
+export { OFICIOS, textoDoDesejo, textoDoSonho } from './sonhos.js';
+export { TEMPERAMENTO, TRACOS, temperamento } from './tracos.js';
+export { fraseDaMorte, grupoDaMorte } from './mortes.js';
+export { ERVAS } from './ervas.js';
+export { JAZIDAS } from './pedreira.js';
 export { pilhaDaObra } from './carga.js';
 export { faltasDaVila } from './necessidades.js';
 export { passoDoTempo } from './tempo.js';

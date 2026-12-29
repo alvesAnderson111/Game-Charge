@@ -2,7 +2,10 @@
 // primeiro dia, e tudo o que importa na vila é escrito com a voz de quem segura a pena.
 import { chance, escolher } from './aleatorio.js';
 import { buscarPessoa, nomeCompleto, registrar } from './estado.js';
-import { TRACOS, lembrar, sentimento } from './mente.js';
+import { textoDoMotivo } from './brigas.js';
+import { lembrar, sentimento } from './mente.js';
+import { fraseDaMorte } from './mortes.js';
+import { TRACOS } from './tracos.js';
 
 const IDADE_TITULAR = 14;
 const IDADE_APRENDIZ = 8;
@@ -140,6 +143,8 @@ const COMENTARIOS = {
     diligente: ['Mais duas mãos para o trabalho, um dia.', 'Já há berço pronto.'],
     coragem: ['Chorou alto. Bom sinal.', 'Nasceu forte.'],
     genioso: ['Chorou a noite toda e ninguém dormiu.', 'Mais uma boca para alimentar.'],
+    empatia: ['A mãe chorou de alívio, e eu com ela.', 'Levei um caldo quente à casa.'],
+    ambicao: ['Que faça mais do que nós fizemos.', 'A vila cresce, e isso é bom.'],
   },
   morte: {
     devoto: ['Que os antepassados abram a porta.', 'O fogo ficou aceso até a manhã.'],
@@ -148,14 +153,18 @@ const COMENTARIOS = {
     diligente: ['O trabalho que deixou, outros terminarão.', 'Cavamos a terra ao amanhecer.'],
     coragem: ['Partiu sem medo.', 'Não se queixou nenhuma vez.'],
     genioso: ['A vida aqui é injusta, e escrevo isto com raiva.', 'Tínhamos contas a acertar, e ficaram.'],
+    empatia: ['Fiquei com a família até o fogo apagar.', 'Dói ver os que ficam.'],
+    ambicao: ['O que fez continua de pé.', 'Que o nome fique neste livro.'],
   },
   bebe: {
     devoto: ['Que descanse em paz.', 'Freya cuida dos pequenos que partem cedo.'],
-    curioso: ['Nem deu tempo de conhecer a sua voz.', 'Ninguém soube dizer a causa.'],
+    curioso: ['Nem deu tempo de conhecer a sua voz.', 'Pergunto-me quem teria sido.'],
     sociavel: ['As vizinhas não deixaram a mãe sozinha.', 'Choramos todos juntos.'],
     diligente: ['O berço voltou para o canto da casa.', 'Ninguém trabalhou naquele dia.'],
     coragem: ['Lutou até onde pôde.', 'Os pais estão de pé, não sei como.'],
     genioso: ['A vida aqui é injusta, e escrevo isto com raiva.', 'Não há palavra que sirva.'],
+    empatia: ['Segurei a mão da mãe. Não havia mais o que fazer.', 'A casa ficou muito quieta.'],
+    ambicao: ['Podia ter sido tanta coisa.', 'Ao menos o nome fica escrito.'],
   },
   casamento: {
     devoto: ['O martelo de Thor abençoou a noiva, como manda o costume.', 'Que Frigg lhes dê paz em casa.'],
@@ -164,6 +173,8 @@ const COMENTARIOS = {
     diligente: ['No dia seguinte já estavam trabalhando.', 'Vão precisar de casa.'],
     coragem: ['É preciso coragem, e os dois têm.', 'Não hesitaram no sim.'],
     genioso: ['Veremos quanto dura a paciência.', 'A cerveja acabou cedo demais.'],
+    empatia: ['Olhavam-se como se não houvesse mais ninguém.', 'Alegrei-me por eles.'],
+    ambicao: ['Duas boas famílias ficam mais fortes.', 'Falaram logo em aumentar a casa.'],
   },
 };
 
@@ -178,7 +189,6 @@ function contar(mundo, escriba, evento) {
     const traco = chance(mundo, 0.7) ? tracoForte(escriba) : escolher(mundo, TRACOS);
     return ` ${escolher(mundo, COMENTARIOS[tipo][traco])}`;
   };
-  const como = { acidente: ' num acidente', fome: ' de fome', frio: ' de frio', 'complicações do parto': ' depois do parto' };
   const comVinculo = (pessoa) => {
     const laco = vinculo(mundo, escriba, pessoa);
     return laco && laco !== 'eu' ? `${pessoa.nome}, ${laco}` : nomeCompleto(pessoa);
@@ -196,12 +206,12 @@ function contar(mundo, escriba, evento) {
   if (evento.tipo === 'morte' && p) {
     const anos = p.idade === 1 ? '1 ano' : `${p.idade} anos`;
     const antigo = mundo.escriba.lista.find((e) => e.id === p.id && !e.interino);
-    if (antigo) return `Morreu ${nomeCompleto(p)}, aos ${anos}, escriba desde o ano ${antigo.de}. Escrevo agora no mesmo livro, com a mesma pena.`;
+    if (antigo) return `Morreu ${nomeCompleto(p)}, aos ${anos}, ${fraseDaMorte(p)}. Era escriba desde o ano ${antigo.de}. Escrevo agora no mesmo livro, com a mesma pena.`;
     if (p.idade < 1) {
       const laco = vinculo(mundo, escriba, p);
-      return `${laco ? `${p.nome}, ${laco},` : nomeCompleto(p)} não chegou a completar um ano.${comentario('bebe')}`;
+      return `${laco ? `${p.nome}, ${laco},` : nomeCompleto(p)} não chegou a completar um ano: morreu ${fraseDaMorte(p)}.${comentario('bebe')}`;
     }
-    return `Morreu${como[p.causa] ?? ''} ${comVinculo(p)}, aos ${anos}.${comentario()}`;
+    return `Morreu ${comVinculo(p)}, aos ${anos}, ${fraseDaMorte(p)}.${comentario()}`;
   }
   if (evento.tipo === 'casamento' && p && q) {
     if (p.id === escriba.id || q.id === escriba.id) {
@@ -213,6 +223,12 @@ function contar(mundo, escriba, evento) {
   }
   if (evento.tipo === 'rixa' && p && q && (p.id === escriba.id || q.id === escriba.id)) {
     return `Rompi com ${nomeCompleto(p.id === escriba.id ? q : p)}. Escrevo só isto, para ser justo.`;
+  }
+  if (['briga', 'pazes'].includes(evento.tipo) && p && q && (p.id === escriba.id || q.id === escriba.id)) {
+    const outro = p.id === escriba.id ? q : p;
+    if (evento.tipo === 'pazes') return `Fiz as pazes com ${nomeCompleto(outro)}. Escrevo isto com a mão mais leve.`;
+    const rixa = mundo.rixas.find((r) => [r.a, r.b].includes(p.id) && [r.a, r.b].includes(q.id));
+    return `Briguei com ${nomeCompleto(outro)}${rixa ? ` ${textoDoMotivo(rixa.motivo)}` : ''}. Escrevo só isto, para ser justo.`;
   }
   return evento.texto;
 }

@@ -20,7 +20,12 @@ import { cuidarDaLideranca, festejar } from './tradicoes.js';
 import { comer, comidaTotal } from './despensa.js';
 import { passarDoencas, talvezComeceSurto } from './doencas.js';
 import { cuidarDosCampos, escalarLavradores } from './lavoura.js';
-import { cuidarDoRebanho, escalarPastores } from './rebanho.js';
+import { cuidarDoRebanho, escalarPastores, recolherAoCurral } from './rebanho.js';
+import { cuidarDasRixas, reconhecerRixas } from './brigas.js';
+import { cuidarDasErvas, escalarCurandeiras, semearErvas } from './ervas.js';
+import { acharJazidas, escalarPedreiros, extrair } from './pedreira.js';
+import { cuidarDosSonhos } from './sonhos.js';
+import { realcarTracos } from './tracos.js';
 import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
 import { cumprirRecados, escalarRecados } from './necessidades.js';
@@ -32,7 +37,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 8;
+const VERSAO = 9;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -61,9 +66,14 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     campos: [],
     caminhos: [],
     madeira: Uint8Array.from(terreno.madeira),
-    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0 },
+    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0, pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0 },
     cortes: {}, // célula -> m³ já cortados da árvore que ainda está de pé
-    rebanho: { vacas: 2, ovelhas: 6, filhotes: { vacas: 0, ovelhas: 0 } },
+    rebanho: { vacas: 2, ovelhas: 6, filhotes: { vacas: 0, ovelhas: 0 }, noCurral: { vacas: 0, ovelhas: 0 } },
+    ervas: [], // canteiros de ervas medicinais: { id, x, y, especie, quantidade 0..1 }
+    jazidas: [], // { id, x, y, tipo: 'pedra' | 'ferro', resta, total }
+    plano: null, // a próxima obra, enquanto se junta o material
+    rixas: [], // as brigas da vila, ver brigas.js
+    anosDeSobra: 0,
     fauna: [], // os bandos da mata
     mercador: null, // quem está de visita
     ultimoMercador: 0, // dia da última chegada
@@ -110,8 +120,10 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
   acertarGuarda(mundo);
   fundarLinhagem(mundo);
   povoarMata(mundo);
+  acharJazidas(mundo);
   registrar(mundo, 'fundacao', `Tudo começou com ${familias.join(', e ')}.`, { marco: true });
   planejarCampos(mundo);
+  semearErvas(mundo);
   distribuirTrabalho(mundo);
   escalarODia(mundo);
   pensarODia(mundo);
@@ -134,6 +146,8 @@ function escalarODia(mundo) {
   escalarLavradores(mundo);
   escalarPastores(mundo);
   escalarCacadores(mundo);
+  escalarPedreiros(mundo);
+  escalarCurandeiras(mundo);
   escalarCarregadores(mundo);
   escalarRecados(mundo);
 }
@@ -146,6 +160,7 @@ function viverUmDia(mundo) {
   if (dia === 0) {
     fecharAno(mundo);
     envelhecerMentes(mundo);
+    cuidarDosSonhos(mundo);
     ensinarHerdeiros(mundo);
     rebrotar(mundo);
     esquecerAntigos(mundo);
@@ -162,6 +177,7 @@ function viverUmDia(mundo) {
   festejar(mundo);
   escalarODia(mundo);
   pensarODia(mundo);
+  cuidarDasRixas(mundo);
   passarDoencas(mundo);
   viverODia(mundo);
   cuidarDaSucessao(mundo);
@@ -181,6 +197,8 @@ function viverUmDia(mundo) {
   levarMaterial(mundo);
   trabalharNasObras(mundo);
   cuidarDaMadeira(mundo);
+  extrair(mundo);
+  cuidarDasErvas(mundo);
   cuidarDasFerramentas(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
   acertarGuarda(mundo);
@@ -312,6 +330,29 @@ function acrescentarVersao6(mundo) {
   acertarGuarda(mundo);
 }
 
+/** Versão 9: traços novos, sonhos, rixas, ervas, pedra. Só acrescenta; o que já foi vivido fica como estava. */
+function acrescentarVersao9(mundo) {
+  Object.assign(mundo, { ervas: [], jazidas: [], plano: null, anosDeSobra: 0 });
+  Object.assign(mundo.recursos, { pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0 });
+  for (const obra of mundo.construcoes) Object.assign(obra, { pedraFalta: 0, pedra: 0 });
+  for (const campo of mundo.campos) delete campo.anosSobrando;
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) {
+    realcarTracos(mundo, p);
+    Object.assign(p, {
+      desejo: null, briga: null, luto: null, brigaCom: null, material: 'ferro', jazidaId: null, cuidado: null,
+      sonhosRealizados: p.sonho.realizadoNoAno == null ? [] : [{ tipo: p.sonho.tipo, ano: p.sonho.realizadoNoAno }],
+    });
+  }
+  reconhecerRixas(mundo);
+}
+
+function povoarVersao9(mundo) {
+  acharJazidas(mundo);
+  semearErvas(mundo);
+  recolherAoCurral(mundo);
+  acertarGuarda(mundo);
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -320,6 +361,7 @@ export function carregar(texto, terreno) {
   const mundo = { ...resto, terreno, madeira };
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
+  if (mundo.versao < 9) acrescentarVersao9(mundo);
   if (mundo.versao < 4) acrescentarVersao4(mundo);
   if (mundo.versao < 5) acrescentarVersao5(mundo);
   if (mundo.versao < 2) atualizarParaVersao2(mundo);
@@ -336,6 +378,7 @@ export function carregar(texto, terreno) {
   if (mundo.versao < 7) for (const campo of mundo.campos) Object.assign(campo, { colheita: 0, feixes: 0 });
   // Versão 8: a obra só anda com gente no canteiro.
   if (mundo.versao < 8) for (const p of [...mundo.pessoas, ...mundo.mortos]) p.naObra = 0;
+  if (resto.versao < 9) povoarVersao9(mundo);
   mundo.versao = VERSAO;
   return mundo;
 }
