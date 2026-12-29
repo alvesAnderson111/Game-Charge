@@ -36,10 +36,15 @@ export function dadosDaCasa(mundo, id) {
       if (b.agua != null) d.despensa.push(`Água: ${nivel(b.agua, 2, 6)}`);
     } else if (b.estado === 'abandonada') d.texto = b.familia ? `Foi da família ${b.familia}. Outra família ainda pode ocupá-la.` : 'Está vazia. Outra família ainda pode ocupá-la.';
   } else {
-    d.nome = lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
+    d.nome = b.ampliaId != null && b.estado === 'obra' ? `Ampliação do ${lugar.nome.toLowerCase()}` : lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
     if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
     d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila' }[b.tipo] : null;
     const consumo = consumoDiario(mundo);
+    if (b.tipo === 'curral' && b.estado === 'pronta' && mundo.rebanho?.noCurral) {
+      const { vacas = 0, ovelhas = 0 } = mundo.rebanho.noCurral, quantos = mundo.construcoes.filter((c) => c.tipo === 'curral' && c.estado === 'pronta').length;
+      const cont = (n, um, mais) => n && `${n} ${n === 1 ? um : mais}`; const l = [cont(Math.round(vacas), 'vaca', 'vacas'), cont(Math.round(ovelhas), 'ovelha', 'ovelhas')].filter(Boolean);
+      d.despensa.push(l.length ? `${quantos > 1 ? `Nos ${quantos} currais` : 'Dentro da cerca'}: ${l.join(' e ')}` : 'Vazio por enquanto', `Tamanho: ${b.largura} por ${b.altura} passos`);
+    }
     if (b.guarda && b.estado === 'pronta') {
       if (consumo) d.despensa.push(`Guarda aqui comida para ${dias((b.guarda.comida || 0) / consumo)} da vila`);
       if (b.guarda.madeira >= 1) d.despensa.push(`Madeira: ${Math.round(b.guarda.madeira)} m³`);

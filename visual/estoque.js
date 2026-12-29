@@ -84,7 +84,7 @@ export function criarEstoque(terreno) {
     /** Retangulos no chao por onde ninguem passa. */
     get solidos() { return solidos; },
     atualizar(mundo) {
-      const nova = `${mundo.construcoes.map((b) => b.id + b.estado[0]).join()}|${mundo.campos.length}|${mundo.caminhos.length}|${mundo.patio?.x},${mundo.patio?.y}`;
+      const nova = `${mundo.construcoes.map((b) => `${b.id}${b.estado[0]}${b.largura}x${b.altura}`).join()}|${mundo.campos.map((f) => f.x * 192 + f.y + f.largura * f.altura)}|${mundo.caminhos.length}|${mundo.patio?.x},${mundo.patio?.y}`;
       if (nova !== marca) { marca = nova; lugares(mundo); }
       usadas.clear(); const R = mundo.recursos;
       centro.forEach((g) => {

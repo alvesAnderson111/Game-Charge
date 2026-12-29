@@ -122,15 +122,6 @@ const MODELOS = {
       ...[-0.27, 0.27].map((x) => caixa(0.05, 0.68, 0.05, VIGA, x, 0, 0)), peca(new THREE.CylinderGeometry(0.035, 0.035, 0.52, 7), TABUA, 0, 0.5, 0, 0, 0, Math.PI / 2), caixa(0.012, 0.16, 0.012, '#e6d3a8', 0, 0.32, 0), peca(new THREE.CylinderGeometry(0.06, 0.048, 0.1, 8), '#c98f4e', 0, 0.28, 0),
       ...telhas(0.74, 0.6, 0.24, 0.68, TELHADOS[0], 23, VIGA)],
   }),
-  /** Cerca de 3x3 com a porteira aberta para a frente, cocho e palha. */
-  curral: () => ({
-    corpo: [...[[-1.4, -1.4, 1.4, -1.4], [-1.4, -1.4, -1.4, 1.4], [1.4, -1.4, 1.4, 1.4], [-1.4, 1.4, -0.52, 1.4], [0.52, 1.4, 1.4, 1.4]].flatMap(([x, z, x2, z2]) => {
-      const l = Math.hypot(x2 - x, z2 - z), n = Math.max(1, Math.round(l / 0.56)), deitada = x === x2;
-      return [...Array.from({ length: n + 1 }, (_, i) => caixa(0.065, 0.42, 0.065, VIGA, x + (x2 - x) * i / n, -0.04, z + (z2 - z) * i / n)), ...[0.13, 0.28].map((y) => caixa(deitada ? 0.035 : l, 0.05, deitada ? l : 0.035, TABUA, (x + x2) / 2, y, (z + z2) / 2))];
-    }), ...[-0.52, 0.52].map((x) => caixa(0.09, 0.56, 0.09, VIVA, x, -0.04, 1.4)),
-    caixa(0.9, 0.1, 0.24, VIGA2, 0, 0.05, -1.12), caixa(0.82, 0.05, 0.17, '#e9c45c', 0, 0.12, -1.12), ...[-0.36, 0.36].map((x) => caixa(0.06, 0.08, 0.2, VIGA, x, 0, -1.12)),
-    ...[[1.05, -1], [1.02, -0.72]].map(([x, z], i) => peca(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 9), i ? '#e9c45c' : '#d8ab43', x, 0.13, z, i, 0, Math.PI / 2))],
-  }),
   sauna: () => ({    // de toras, baixa, com chamine e tina ao lado
     corpo: [caixa(1.32, 0.56, 0.94, PEDRA2, 0, -0.5, 0), ...Array.from({ length: 5 }, (_, i) => caixa(1.24 + (i % 2) * 0.07, 0.09, 0.84 + ((i + 1) % 2) * 0.07, i % 2 ? '#96633a' : TABUA, 0, 0.06 + i * 0.09, 0)),
       ...telhas(1.44, 1.14, 0.42, 0.52, ['#6f9a45', '#5c8733', '#8fb53c'], 29, TABUA), caixa(0.19, 0.42, 0.19, PEDRA, -0.38, 0.72, -0.14), caixa(0.24, 0.05, 0.24, PEDRA2, -0.38, 1.13, -0.14),
@@ -148,6 +139,29 @@ const MODELOS = {
       ...barril(0.12, 0.7).map((g) => g.translate(0, 0.19, 0)), caixa(0.24, 0.1, 0.84, VIVA, 0.62, 0.01, 0.3), caixa(0.17, 0.02, 0.74, '#5a3524', 0.62, 0.11, 0.3), ...[0.1, 0.5].map((z) => caixa(0.24, 0.03, 0.08, '#e0b06a', 0.62, 0.11, z)), ...[0.74, -0.14].map((z) => caixa(0.07, 0.24, 0.08, VIGA, 0.62, 0.03, z))],
   }),
 };
+
+/** Cerca do curral, do tamanho que ele tiver, acompanhando o chao; porteira aberta para +z. `alt(x, z)` da a altura do
+    chao; `fase` 1 a 3 e a obra: estacas, uma volta de tabuas, cerca quase inteira. */
+function cercado(l, p, alt, fase = 0) {
+  const m = l / 2 - 0.1, n = p / 2 - 0.1, V = 0.52, r = [], alturas = fase === 1 ? [] : fase === 2 ? [0.13] : [0.13, 0.28];
+  const lados = [[-m, -n, m, -n], [-m, -n, -m, n], [m, -n, m, n], [-m, n, -V, n], [V, n, m, n]];
+  lados.forEach(([x, z, x2, z2], lado) => {
+    const c = Math.hypot(x2 - x, z2 - z), k = Math.max(1, Math.round(c / (fase === 1 ? 1.1 : 0.62)));
+    for (let i = 0; i <= k; i++) {
+      const a = x + (x2 - x) * i / k, b = z + (z2 - z) * i / k, h = alt(a, b); r.push(caixa(0.065, fase === 1 ? 0.34 : 0.44, 0.065, VIGA, a, h - 0.06, b));
+      if (!i || (fase === 3 && lado === 4)) continue;
+      const a0 = x + (x2 - x) * (i - 1) / k, b0 = z + (z2 - z) * (i - 1) / k, h0 = alt(a0, b0), d = Math.hypot(a - a0, b - b0);
+      for (const y of alturas) r.push(peca(new THREE.BoxGeometry(Math.hypot(d, h - h0) + 0.02, 0.05, 0.035), TABUA, (a + a0) / 2, (h + h0) / 2 + y + 0.025, (b + b0) / 2, -Math.atan2(b - b0, a - a0), 0, Math.atan2(h - h0, d)));
+    }
+  });
+  if (fase) { r.push(...[0, 1, 2].map((i) => caixa(0.56, 0.05, 0.09, '#e0b06a', 0.2, alt(0.2, 0) + (i >> 1) * 0.05, (i % 2) * 0.1))); return r; }
+  for (const x of [-V, V]) r.push(caixa(0.09, 0.58, 0.09, VIVA, x, alt(x, n) - 0.06, n));
+  // cochos no fundo, um a cada tres celulas; bebedouro e fardos quando ha espaco
+  const cocho = (x, z, dentro) => { const h = alt(x, z); r.push(caixa(0.9, 0.1, 0.24, VIGA2, x, h + 0.05, z), caixa(0.82, 0.05, 0.17, dentro, x, h + 0.12, z), ...[-0.36, 0.36].map((d) => caixa(0.06, 0.08, 0.2, VIGA, x + d, h, z))); };
+  const quantos = Math.max(1, Math.floor(l / 3.2)); for (let i = 0; i < quantos; i++) cocho((i + 0.5) / quantos * l - l / 2 - (l > 4 ? 0.3 : 0), 0.28 - n, l > 5 && i === quantos - 1 ? '#5fb7c4' : '#e9c45c');
+  const fardos = Math.min(6, 1 + Math.round(l * p / 14)); for (let i = 0; i <= fardos; i++) { const x = m - 0.35 - (i / 3 | 0) * 0.3, z = 0.4 - n + (i % 3) * 0.28; r.push(peca(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 9), i % 2 ? '#e9c45c' : '#d8ab43', x, alt(x, z) + 0.13, z, i, 0, Math.PI / 2)); }
+  return r;
+}
 
 const variante = (b) => (b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
@@ -170,10 +184,6 @@ export function criarConstrucoes(terreno) {
       const r = fase === 1 ? postes.filter((_, i) => i % 3 === 0) : [...postes, ...[-0.3, 0.3].map((x) => caixa(0.07, 0.08, c, VIGA2, x, 0.07, 0)), ...(fase === 3 ? Array.from({ length: Math.round(c / 0.3) }, (_, i) => caixa(0.6, 0.05, 0.13, TABUA, 0, 0.14, -c / 2 + 0.07 + i * 0.3)) : [])];
       return (obras[k] = juntar(r));
     }
-    if (tipo === 'curral') {           // so estacas; depois uma volta de tabuas; depois a cerca quase inteira
-      const m = 1.4, est = [-1, -0.33, 0.33, 1].flatMap((i) => [[i * m, -m], [i * m, m], [-m, i * m], [m, i * m]]), v = fase === 1 ? [] : fase === 2 ? [0.13] : [0.13, 0.28];
-      return (obras[k] = juntar([...est.map(([x, z]) => caixa(0.065, fase === 1 ? 0.3 : 0.38, 0.065, VIGA, x, 0, z)), ...v.flatMap((y) => [caixa(m * 2, 0.05, 0.035, TABUA, 0, y, -m), caixa(0.035, 0.05, m * 2, TABUA, -m, y, 0), ...(fase === 3 ? [caixa(0.035, 0.05, m * 2, TABUA, m, y, 0)] : [])]), ...pilha(0.3, 0.2, fase === 3 ? 3 : 9)]));
-    }
     if (tipo === 'poco') {
       const pedras = Array.from({ length: fase === 1 ? 5 : 10 }, (_, i) => peca(new THREE.BoxGeometry(0.17, fase === 1 ? 0.12 : 0.24, 0.09), i % 2 ? PEDRA : '#a4ab8c', Math.sin(i * 0.6283) * 0.24, fase === 1 ? 0.06 : 0.12, Math.cos(i * 0.6283) * 0.24, i * 0.6283));
       return (obras[k] = juntar([peca(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10), '#5a4030', 0, 0.02, 0), ...pedras, ...(fase === 3 ? [-0.27, 0.27].map((x) => caixa(0.05, 0.68, 0.05, VIGA, x, 0, 0)) : []), ...pilha(0.42, 0.05, 3)]));
@@ -193,6 +203,17 @@ export function criarConstrucoes(terreno) {
     return (obras[k] = juntar(r));
   }
   const compr = (b) => (b.tipo === 'ponte' ? Math.max(b.largura, b.altura) : 0);
+  /** Curral: cada um tem a sua forma, refeita quando ele cresce. */
+  const cercas = new Map();
+  function curral(b, h) {
+    const k = `${b.x},${b.y},${b.largura}x${b.altura},${b.rotacao}`; let c = cercas.get(b.id);
+    if (!c || c.k !== k) {
+      if (c) for (const g of Object.values(c.fases)) g.dispose();
+      const g = -(b.rotacao || 0) * Math.PI / 2, co = Math.cos(g), se = Math.sin(g), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
+      c = { k, fases: {}, medida: b.rotacao % 2 ? [b.altura, b.largura] : [b.largura, b.altura], alt: (x, z) => Math.max(0.02, terreno.altura(cx + x * co + z * se, cy - x * se + z * co)) - h }; cercas.set(b.id, c);
+    }
+    return (fase) => (c.fases[fase] ??= juntar(cercado(...c.medida, c.alt, fase)));
+  }
   const modelo = (b) => {
     const v = variante(b), k = b.tipo + v + '-' + compr(b);
     if (!modelos[k]) { const m = (MODELOS[b.tipo] || MODELOS.casa)(v || compr(b)); modelos[k] = { corpo: juntar(m.corpo), luz: m.luz && juntar(m.luz), fumaca: m.fumaca }; }
@@ -221,12 +242,17 @@ export function criarConstrucoes(terreno) {
     const vistos = new Set(), focos = [];
     for (const b of mundo.construcoes) {
       vistos.add(b.id);
-      const m = modelo(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
+      const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, eCurral = b.tipo === 'curral', m = eCurral ? {} : modelo(b);
       let v = vivas.get(b.id);
+      const medida = `${b.x},${b.y},${b.largura}x${b.altura}`; if (v && eCurral && v.medida !== medida) { grupo.remove(v); v.chao.geometry.dispose(); v = null; }
       if (!v) {
-        v = new THREE.Group(); v.tipo = b.tipo;
+        v = new THREE.Group(); v.tipo = b.tipo; v.medida = medida;
         let h = 0; for (const [i, j] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.4], [0, -0.4]]) h += terreno.altura(cx + i, cy + j) / 5;
         v.position.set(cx - N / 2, b.tipo === 'ponte' || b.tipo === 'pier' ? nivelDoTablado(terreno, b) : Math.max(h, 0.02), cy - N / 2); v.rotation.y = -(b.rotacao || 0) * Math.PI / 2;
+        if (eCurral) {
+          m.corpo = curral(b, v.position.y)(0);
+          v.chao = new THREE.Mesh(new THREE.PlaneGeometry(b.rotacao % 2 ? b.altura : b.largura, b.rotacao % 2 ? b.largura : b.altura).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false })); v.add(v.chao);   // so para o clique acertar dentro da cerca
+        }
         v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
         v.obra = new THREE.Mesh(m.corpo, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
         if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz.clone()); v.add(v.luz); }
@@ -234,13 +260,13 @@ export function criarConstrucoes(terreno) {
       }
       const obra = b.estado === 'obra', fase = b.fase || (b.progresso < 1 / 3 ? 1 : b.progresso < 2 / 3 ? 2 : 3);
       const deAgua = b.tipo === 'ponte' || b.tipo === 'pier';
-      v.obra.visible = obra; if (obra) v.obra.geometry = etapa(b.tipo, fase, compr(b));
+      v.obra.visible = obra; if (obra) v.obra.geometry = eCurral ? curral(b, v.position.y)(fase) : etapa(b.tipo, fase, compr(b));
       v.corpo.visible = !obra || (fase === 3 && !deAgua && b.tipo !== 'curral' && b.tipo !== 'poco');
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
       v.pronta = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));
     }
-    for (const [id, v] of vivas) if (!vistos.has(id)) { grupo.remove(v); vivas.delete(id); }
+    for (const [id, v] of vivas) if (!vistos.has(id)) { grupo.remove(v); vivas.delete(id); const c = cercas.get(id); if (c) { for (const g of Object.values(c.fases)) g.dispose(); cercas.delete(id); } }
     let n = 0;
     focos.forEach((f, i) => { for (let q = 0; q < 6 && n < MAX; q++, n++) { pf.set([f.x, f.y, f.z], n * 3); fases[n] = q / 6 + sorte(i, q) * 0.13; } });
     geoF.setDrawRange(0, n); geoF.attributes.position.needsUpdate = geoF.attributes.fase.needsUpdate = true;
@@ -251,8 +277,8 @@ export function criarConstrucoes(terreno) {
     /** Construcao atingida pelo raio, ou null. */
     em(raio) {
       let melhor = null, d = Infinity;
-      for (const [id, v] of vivas) for (const m of [v.corpo, v.obra]) {
-        if (!m.visible) continue;
+      for (const [id, v] of vivas) for (const m of [v.corpo, v.obra, v.chao]) {
+        if (!m?.visible) continue;
         const h = raio.intersectObject(m, false)[0]; if (h && h.distance < d) { d = h.distance; melhor = id; }
       }
       return melhor;

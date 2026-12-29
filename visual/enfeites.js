@@ -53,7 +53,7 @@ export function criarEnfeites(t, terreno) {
   return {
     grupo,
     atualizar(mundo) {
-      const cb = `${mundo.construcoes.length}|${mundo.construcoes.map((b) => b.estado[0]).join('')}|${mundo.campos.map((f) => f.id + f.estagio).join()}|${mundo.caminhos.length}`;
+      const cb = `${mundo.construcoes.length}|${mundo.construcoes.map((b) => b.estado[0] + b.largura * b.altura).join('')}|${mundo.campos.map((f) => `${f.id}${f.estagio}${f.x},${f.y},${f.largura}x${f.altura}`).join()}|${mundo.caminhos.length}`;
       if (cb === bloqueio) return; bloqueio = cb;
       const cheio = new Set(mundo.caminhos.map((p) => p.y * N + p.x));
       for (const l of [mundo.construcoes, mundo.campos]) for (const b of l) for (let y = -0; y < b.altura; y++) for (let x = 0; x < b.largura; x++) cheio.add((b.y + y) * N + b.x + x);

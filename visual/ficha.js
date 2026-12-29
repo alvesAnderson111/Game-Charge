@@ -74,7 +74,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       }
       s.append(l);
     }
-    if (d.despensa.length) { const s = secao(d.tipo === 'casa' ? 'Despensa' : 'Estoque'); for (const x of d.despensa) s.append(el('p', '', x)); }
+    if (d.despensa.length) { const s = secao(d.tipo === 'casa' ? 'Despensa' : d.tipo === 'curral' ? 'Rebanho' : 'Estoque'); for (const x of d.despensa) s.append(el('p', '', x)); }
     if (d.historia.length) memorias('O que aconteceu aqui', d.historia);
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ casa: id }); return true;
   }
