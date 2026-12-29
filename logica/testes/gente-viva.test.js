@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { avancarAnos, avancarDias, carregar, ficha, oQueAVilaLembra, salvar } from '../index.js';
 import { abalar, amadurecer } from '../mudanca.js';
 import { decidir, reputacao } from '../favores.js';
+import { cumprirMissoes, entregar } from '../trocas.js';
 import { conferir, novo, terreno } from './apoio.js';
 
 const vila = avancarAnos(novo(5), 60);
@@ -44,6 +45,26 @@ test('há dívidas pagas, reputação com motivo e planos com custo', () => {
     for (const d of f.decisoes) assert.ok(d.texto && d.porque, d.texto);
     if (p.idade >= 15 && !p.doenca) assert.ok(f.porque, f.nome);
   }
+});
+
+test('só se deve o que de fato se levou', () => {
+  const mundo = carregar(salvar(vila), terreno);
+  mundo.dividas = [];
+  mundo.recursos.roupas = 1;
+  const casas = [...Map.groupBy(mundo.pessoas.filter((p) => p.casaId != null), (p) => p.casaId).values()].map(([p]) => p);
+  const [dono, a, b] = casas;
+  for (const p of [a, b]) entregar(mundo, p, { coisa: 'roupa', quanto: 1, vale: 24, paraId: p.id, paga: 'fiado', donoId: dono.id });
+  assert.deepEqual(mundo.dividas.map((d) => [d.deId, d.paraId, d.valor]), [[a.id, dono.id, 24]]);
+});
+
+test('o cuidado de um vizinho não impede as ervas da curandeira', () => {
+  const mundo = carregar(salvar(vila), terreno);
+  const [doente, vizinho] = mundo.pessoas.filter((p) => p.idade >= 20);
+  doente.doenca = { nome: 'febre', ate: mundo.diaTotal + 20 };
+  Object.assign(vizinho, { atividade: 'cuidar_de_vizinho', missao: { cuidaDe: doente.id, comQuem: doente.id, ate: mundo.diaTotal + 3 } });
+  cumprirMissoes(mundo);
+  assert.ok(doente.doenca.amparo > 0);
+  assert.ok(!doente.doenca.tratado);
 });
 
 test('a vida muda um traço aos poucos e nunca faz o oposto de quem nasceu', () => {

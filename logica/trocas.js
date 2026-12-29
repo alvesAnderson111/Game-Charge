@@ -4,7 +4,7 @@ import { chance } from './aleatorio.js';
 import { consumoDaCasa } from './despensa.js';
 import { contato, doencaGrave } from './doencas.js';
 import { buscarConstrucao, buscarPessoa, casasProntas } from './estado.js';
-import { anotarDecisao, decidir, pedirFiado, responder } from './favores.js';
+import { anotarDecisao, decidir, endividar, pedirFiado, responder } from './favores.js';
 import { mudarLaco, sentimento } from './mente.js';
 import { porta } from './passagem.js';
 import { ROUPA_GASTA } from './tecelagem.js';
@@ -95,7 +95,7 @@ export function baterNaPorta(mundo) {
         aceito = responder(mundo, quem, dono, { pediu: { nome: 'comida', fez: 'me deu comida quando faltou', feito: `deu comida a ${quem.nome}` }, deu: `Deu comida a ${quem.nome}`, aperto, grave, valor: 10 });
       } else {
         trato.paga = 'fiado';
-        aceito = pedirFiado(mundo, quem, dono, { coisa: NOMES[coisa], valor: vale, aperto, grave });
+        aceito = pedirFiado(mundo, quem, dono, { coisa: NOMES[coisa], aperto, grave });
       }
     }
     if (!aceito) casa.voltaAPedir += 60; // depois de um não, leva tempo até pedir de novo
@@ -137,7 +137,7 @@ export function cumprirMissoes(mundo) {
     const outro = buscarPessoa(mundo, missao.comQuem);
     if (missao.cuidaDe != null && outro?.vivo && p.atividade === 'cuidar_de_vizinho') {
       contato(mundo, outro, p);
-      if (outro.doenca && !outro.doenca.tratado) outro.doenca.tratado = 0.15; // caldo, água e companhia já ajudam
+      if (outro.doenca) outro.doenca.amparo = 0.15; // caldo, água e companhia já ajudam; as ervas ainda podem vir
     }
     if (mundo.diaTotal < missao.ate && outro?.vivo) continue;
     if (missao.trato) entregar(mundo, p, missao.trato);
@@ -145,7 +145,7 @@ export function cumprirMissoes(mundo) {
   }
 }
 
-function entregar(mundo, p, { coisa, quanto, vale, paraId, paga, donoId }) {
+export function entregar(mundo, p, { coisa, quanto, vale, paraId, paga, donoId }) {
   const casa = casaDe(mundo, p);
   const la = casaDe(mundo, buscarPessoa(mundo, donoId));
   if (!casa || !la) return;
@@ -164,6 +164,7 @@ function entregar(mundo, p, { coisa, quanto, vale, paraId, paga, donoId }) {
     casa[cofre] += leva;
     veio = leva / quanto;
   }
+  if (paga === 'fiado') endividar(mundo, p, buscarPessoa(mundo, donoId), { coisa: NOMES[coisa], valor: vale * veio });
   if (paga === 'comida' || paga === 'lenha') {
     const cofre = paga === 'comida' ? 'despensa' : 'lenha';
     const pago = Math.min(casa[cofre], (vale * veio) / (paga === 'lenha' ? PRECO_DA_LENHA : 1));

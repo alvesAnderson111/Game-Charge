@@ -157,9 +157,11 @@ export function responder(mundo, quem, dono, { pediu, deu, aperto, risco, paga, 
 
 // --- Dívida --------------------------------------------------------------
 
-/** Levar hoje e pagar depois. Devolve se o dono aceitou. */
-export function pedirFiado(mundo, quem, dono, { coisa, valor, aperto = 0, grave = false }) {
-  const jaDeve = mundo.dividas.find((d) => d.deId === quem.id && d.paraId === dono.id);
+const dividaEntre = (mundo, quem, dono) => mundo.dividas.find((d) => d.deId === quem.id && d.paraId === dono.id);
+
+/** Pedir para levar hoje e pagar depois. Devolve se o dono aceitou; a dívida só nasce na entrega. */
+export function pedirFiado(mundo, quem, dono, { coisa, aperto = 0, grave = false }) {
+  const jaDeve = dividaEntre(mundo, quem, dono);
   const { sim, porque } = decidir(mundo, dono, quem, { aperto, jaDeve: Boolean(jaDeve) });
   if (!sim) {
     anotarDecisao(mundo, dono, `Não quis fiar ${coisa} a ${quem.nome}`, porque);
@@ -167,14 +169,20 @@ export function pedirFiado(mundo, quem, dono, { coisa, valor, aperto = 0, grave 
     return false;
   }
   anotarDecisao(mundo, dono, `Fiou ${coisa} a ${quem.nome}`, porque);
+  mudarLaco(quem, dono, 5);
+  return true;
+}
+
+/** Deve-se o que de fato se levou. */
+export function endividar(mundo, quem, dono, { coisa, valor }) {
+  if (valor <= 0) return;
+  const jaDeve = dividaEntre(mundo, quem, dono);
   if (jaDeve) {
     jaDeve.valor += valor;
     if (!jaDeve.coisas.includes(coisa)) jaDeve.coisas.push(coisa);
   } else {
     mundo.dividas.push({ id: novoId(mundo), deId: quem.id, paraId: dono.id, valor, coisas: [coisa], desde: mundo.diaTotal, vence: mundo.diaTotal + PRAZO, cobrou: false });
-    mudarLaco(quem, dono, 5);
   }
-  return true;
 }
 
 const casaDe = (mundo, p) => buscarConstrucao(mundo, p?.casaId);

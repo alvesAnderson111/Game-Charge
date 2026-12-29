@@ -123,6 +123,6 @@ export function riscoDaDoenca(p) {
   if (!p.doenca) return 0;
   const { risco, dias } = tipoDe(p.doenca.nome);
   const idade = p.idade < 5 || p.idade > 60 ? 2 : 0.7;
-  const remedio = 1 - (p.doenca.tratado ?? 0); // ervas da curandeira
+  const remedio = 1 - Math.max(p.doenca.tratado ?? 0, p.doenca.amparo ?? 0); // ervas da curandeira ou cuidado de vizinho
   return (risco * remedio * idade * (1 + p.fome + p.frio)) / (p.vigor * ((dias[0] + dias[1]) / 2));
 }
