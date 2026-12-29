@@ -51,10 +51,11 @@ function lista(titulo, pessoas) {
   return [criar('h3', { textContent: titulo }), criar('p', {}, ...nomes)];
 }
 
-const medida = (nome, valor) => {
+const medida = (nome, valor, detalhe = '') => {
   const barra = criar('b');
   barra.style.width = `${valor}%`;
-  return criar('div', { className: 'medida', title: `${valor} de 100` }, nome, criar('i', {}, barra));
+  return criar('div', { className: 'medida', title: detalhe || `${valor}%` }, nome, criar('i', {}, barra), criar('span', { textContent: `${valor}%` }),
+    ...(detalhe ? [criar('small', { className: 'fraco', textContent: detalhe })] : []));
 };
 
 export function abrirFicha(id) {
@@ -62,17 +63,19 @@ export function abrirFicha(id) {
   if (!f) return;
   const fechar = criar('button', { type: 'button', textContent: 'Fechar' });
   fechar.addEventListener('click', () => $('ficha').close());
-  const t = f.tracos;
   $('ficha').replaceChildren(
     criar('div', { className: 'topo' }, criar('h2', { textContent: f.nome }), fechar),
     criar('p', { className: 'fraco', textContent: [`Família ${f.familia}`, f.vivo ? `${f.idade} ano${f.idade === 1 ? '' : 's'}` : null, f.atividade, f.doenca && `com ${f.doenca}`, f.chefe && 'chefia a vila'].filter(Boolean).join(', ') }),
     criar('p', { textContent: f.resumo }),
     criar('p', {}, criar('a', { href: `arvore.html#${id}`, textContent: 'Ver na árvore das famílias', onclick: () => $('ficha').close() })),
     criar('h3', { textContent: 'Temperamento' }),
-    ...[['Coragem', t.coragem], ['Sociável', t.sociavel], ['Diligente', t.diligente], ['Curiosidade', t.curioso], ['Devoção', t.devoto], ['Pavio curto', t.genioso]].map((m) => medida(...m)),
+    ...f.temperamento.map((t) => medida(t.nome, t.valor, t.efeito)),
+    ...(f.desejo ? [criar('h3', { textContent: 'O que quer agora' }), criar('p', { textContent: `${f.desejo.texto[0].toUpperCase()}${f.desejo.texto.slice(1)}.` })] : []),
+    ...(f.sonhosRealizados.length ? [criar('h3', { textContent: 'Sonhos realizados' }), ...f.sonhosRealizados.map((s) => criar('p', { textContent: `Ano ${s.ano}: ${s.texto}` }))] : []),
     ...(f.habilidades.length ? [criar('h3', { textContent: 'O que sabe fazer' }), ...f.habilidades.map((h) => medida(h.oficio, h.nivel))] : []),
     ...lista('Par', [f.conjuge].filter(Boolean)), ...lista('Pais', f.pais), ...lista('Irmãos', f.irmaos),
     ...lista('Filhos', f.filhos), ...lista('Amizades', f.amigos), ...lista('Desafetos', f.desafetos),
+    ...(f.brigas.length ? [criar('h3', { textContent: 'Brigas' }), ...f.brigas.slice(0, 8).map((b) => criar('p', {}, `Ano ${b.ano}: ${b.gravidade} com `, botaoPessoa(b.com.id, b.com.nome), ` ${b.motivo}${b.aberta ? '' : ' (já passou)'}`))] : []),
     ...(f.lembrancas.length ? [criar('h3', { textContent: 'Lembranças' }), ...f.lembrancas.map((l) => criar('p', { textContent: `Ano ${l.ano}: ${l.texto}` }))] : []));
   if (!$('ficha').open) $('ficha').showModal();
   $('ficha').scrollTop = 0;

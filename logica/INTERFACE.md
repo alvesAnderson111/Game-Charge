@@ -52,9 +52,13 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `cortes` | célula -> m³ já cortados da árvore ainda de pé; no fim ela cai de uma vez e `madeira[celula]` vira 0 |
 | `fauna` | bandos: `{id, especie, x, y, quantidade, filhotes, destino}`; `veado`, `javali`, `lebre`, `lobo`, `urso`. `quantidade` inclui os filhotes |
 | `mercador` | `null` ou `{nome, chegada {x, y}, x, y, partida, traz [textos], leva [textos]}`; fica 34 dias, `partida` por mais 14 |
-| `recursos` | `{comida, madeira, ferro, ferramentas, sal, sementes, peles}` da vila toda. Comida (rações) e madeira (m³) estão repartidas entre `patio.guarda` e a `guarda` de cada `armazem` e `celeiro` pronto. Cada casa tem ainda `despensa`, `lenha` (0 a uns 15 m³) e `agua` (0 a 10 dias) |
+| `recursos` | `{comida, madeira, pedra, minerio, ferro, ferramentas, ferramentasPedra, ervas, sal, sementes, peles}` da vila toda. A pedra fica no pátio (`patio.guarda.pedra`). Comida (rações) e madeira (m³) estão repartidas entre `patio.guarda` e a `guarda` de cada `armazem` e `celeiro` pronto. Cada casa tem ainda `despensa`, `lenha` (0 a uns 15 m³) e `agua` (0 a 10 dias) |
 | `surto` | `null` ou `{nome, desde, casos, mortes}` |
-| `rebanho` | `{vacas, ovelhas, filhotes {vacas, ovelhas}}` (cabeças, filhotes incluídos; pastam em volta de `pasto`, `{x, y}`) |
+| `rebanho` | `{vacas, ovelhas, filhotes, noCurral}` (cabeças, filhotes incluídos). `noCurral {vacas, ovelhas}`: os que ficam dentro dos currais prontos; os outros, em volta de `pasto`, `{x, y}` |
+| `ervas` | canteiros `{id, x, y, especie, quantidade 0..1}`; espécies em `ERVAS`; somem no inverno |
+| `jazidas` | `{id, x, y, tipo: 'pedra' ou 'ferro', resta, total}`; quando uma acaba, acham outra |
+| `plano` | `null` ou `{tipo, nome, motivo, vontade 0..100, falta {madeira, pedra}}`: a próxima obra, enquanto se junta o material |
+| `rixas` | `{id, a, b, motivo, grau 1..3, desde, ultima, vezes, estado: 'aberta' ou 'resolvida', fim}` |
 | `fome` | 0..1 |
 | `festa` | `null` ou `{nome, ate}` |
 | `chefe`, `chefes` | `null` ou `{id, nome, desde, votos}`; lista de todos |
@@ -66,9 +70,13 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 | `esquecidos` | linhas da árvore que ainda não foram para `estado/linhagem.json` |
 
 - `x`, `y` são o canto noroeste, em células. Índice de célula = `y * largura + x`.
-- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`, `poco` (1x1), `curral` (3x3), `sauna`, `salao`.
+- `tipo`: `casa`, `armazem`, `celeiro`, `pier`, `oficina`, `igreja` (o templo), `ponte`, `poco` (1x1), `curral`, `cemiterio`, `sauna`, `salao`.
+- Curral e cemitério crescem. A ampliação é outra construção do mesmo tipo, em obra, com `ampliaId`; pronta, as duas viram um retângulo só. Rebanho grande demais ganha um curral novo, e o velho é desfeito.
+- `cemiterio.tumulos`: `{id da pessoa, nome, ano, x, y}`.
+- Campos vão de 4x4 a 10x10 e mudam de tamanho na primavera, com o mesmo `id`.
+- `pedraFalta`: blocos do alicerce por chegar; `pedra`: os que já estão no canteiro. A pedra vem antes da madeira.
 - `pilhaDaObra(obra)`: m³ de madeira no chão do canteiro; cresce com cada carga e baixa conforme a obra sobe.
-- `faltasDaVila(mundo)`: o que a vila precisa construir, do mais urgente ao menos, `{tipo, quantas, motivo}`.
+- `faltasDaVila(mundo)`: o que a vila precisa construir, do mais urgente ao menos, `{tipo, vontade, motivo, ampliaId, lado}`. A vontade, 0 a 100, nasce do incômodo real; de 50 para cima a vila junta material e constrói.
 - `ponte` cobre a travessia inteira, de uma célula de terra à outra; `entrada` `{x, y}` é a margem do lado da vila.
 - `fase` da construção: 1 tábuas no chão (até 1/3), 2 vigas e portas (até 2/3), 3 em pé. Leva ao menos 60 dias, e a madeira de cada fase chega antes de ela começar.
 - A obra só avança no turno, das 7h às 16h30 da hora do desenho (`horaDaVila(mundo)`, `turnoDeObra(mundo)`), sem festa, e com alguém que já teve tempo de chegar ao canteiro (`trabalhandoNaObra(pessoa)`). Quem começa o turno numa obra (`obraId`) fica nela até a tarde. Um dia de luz dura `SEGUNDOS_POR_DIA_DE_LUZ` segundos reais, uns 30 dias do calendário.
@@ -83,9 +91,10 @@ atividade, x, y, trabalhoX, trabalhoY, humor, tracos, talento, habilidades, fome
 
 O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da fazenda da linhagem.
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
-`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote` ou `null`.
+`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote`, `curandeira`, `pedreiro` ou `null`.
+`brigaCom`: com quem está discutindo, brigando ou fazendo as pazes hoje, ou `null`. `material`: `'pedra'` ou `'ferro'`, de que é a ferramenta.
 As atividades e seus textos estão em `ATIVIDADES`.
-`carga` (`'madeira'`, `'comida'`, `'agua'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`, o lugar onde fica guardado.
+`carga` (`'madeira'`, `'comida'`, `'agua'`, `'pedra'`, `'minerio'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`, o lugar onde fica guardado.
 `recado`: o que foi buscar hoje para casa (`buscar_agua`, `buscar_lenha`, `buscar_comida`), ou `null`. `sede`: 0..1.
 `ferramenta`: vida de 0 a 100; na ficha vem como `ferramenta {nome, estado}`, com `nova`, `boa`, `gasta` ou `quebrada`.
 
@@ -100,7 +109,8 @@ A simulação só dá casa, campo, trabalho e visita aonde se chega a pé. Quem 
 `ficha(mundo, id)` serve para vivos e mortos. Devolve `null` se a pessoa foi esquecida (130 anos após a morte).
 
 `id, nome (completo), familia, patronimico, sexo, idade, vivo, partiu, anoNascimento, anoMorte,
-morte {ano, dia, causa}, geracao, fundador, chefe, aprendizDeEscriba, resumo, jeito [textos], tracos {0..100},
+morte {ano, dia, causa, frase}, geracao, fundador, chefe, aprendizDeEscriba, resumo, jeito [textos], tracos {0..100}, temperamento [{chave, nome, valor, nivel, efeito}],
+desejo {texto} ou null, sonhosRealizados [{texto, ano}], brigas [{com, motivo, gravidade, ano, vezes, aberta}] recentes primeiro,
 profissao, talento, habilidades [{oficio, nivel}], atividade, doenca,
 necessidades {fome, sede, sono, frio, companhia: 0..100}, despensa {comida, lenha, agua}, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],
 irmaos [], filhos [], amigos [], desafetos [], vinculoComEscriba, lembrancas [{ano, idade, texto}] recentes primeiro,
