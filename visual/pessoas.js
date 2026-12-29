@@ -140,7 +140,10 @@ export function criarPessoas(terreno, caminhos) {
   function tarefa(v, p, eu) {
     const q = ajuda(p, eu), b = q && (perto(q.x, q.y, ['celeiro', 'armazem'], 60) || casas.get(p.casaId));
     if (b) { v.t = { atividade: 'recolher', x: q.x, y: q.y, carga: 'comida', ex: b.x + b.largura / 2, ey: b.y + b.altura / 2, campo: q.campo }; v.desde = 0; v.vez = 0; v.feito = 0; return; }
-    v.t = { atividade: p.atividade, x: meio(p.trabalhoX ?? p.x), y: meio(p.trabalhoY ?? p.y), carga: p.entregaX != null && LEVAR[p.carga] ? p.carga : null, ex: meio(p.entregaX ?? 0), ey: meio(p.entregaY ?? 0), obra: p.obraId, campo: p.campoId, quem: p.comQuem };
+    v.t = { atividade: p.atividade, x: meio(p.trabalhoX ?? p.x), y: meio(p.trabalhoY ?? p.y), carga: p.entregaX != null && LEVAR[p.carga] ? p.carga : null, ex: meio(p.entregaX ?? 0), ey: meio(p.entregaY ?? 0), obra: p.obraId, campo: p.campoId, quem: p.comQuem ?? p.missao?.comQuem };
+    // a simulacao so soma no estoque; aqui o pastor leva a la ao tear e o moleiro leva a farinha ao forno
+    const leva = !v.t.carga && { tosquiar: ['la', 'tecelagem'], moer: ['farinha', 'forno'] }[p.atividade], para = leva && lista.length && [...casas.values()].find((k) => k.tipo === leva[1] && k.estado === 'pronta');
+    if (para) { const m = caminhos.porta(para); Object.assign(v.t, { carga: leva[0], ex: m.x, ey: m.y }); }
     if (BRIGA.has(p.atividade) && p.brigaCom != null) { v.t.com = p.brigaCom; v.t.meio = encontro(p, v.t); v.juntos = 0; }
     v.desde = 0; v.vez = 0; v.feito = 0;
   }
@@ -314,6 +317,7 @@ export function criarPessoas(terreno, caminhos) {
           if (levando) Object.assign(pose, { d: levando.d, e: v.carga === 'madeira' ? balanco * 0.5 : levando.e, ad: levando.ad || 0, ae: levando.ae || 0, md: null });
         } else {
           v.tempo += dt; let gesto = 'parado';
+          if (v.espera && v.etapa !== 'larga') v.tempo = 0;            // o trabalho so conta depois de chegar
           if (v.etapa === 'larga') {                                    // abaixa, poe na pilha e so entao solta
             const k = v.tempo / LARGAR; Object.assign(pose, agachar(Math.sin(Math.min(1, k) * Math.PI))); if (v.carga === 'agua') { pose.ad = levando.ad; pose.ae = levando.ae; }
             if (k >= 0.5 && !v.largou) { v.largou = true; this.estoque?.mexer(v.carga, v.x, v.y, 1); if (v.carga === 'madeira') this.aoBater?.('tora', lugar); v.carga = null; }
