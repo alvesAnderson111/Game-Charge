@@ -11,6 +11,7 @@ const LUGARES = {
   pier: { nome: 'Píer', texto: 'De onde saem os barcos de pesca.', oficio: 'pescador' },
   poco: { nome: 'Poço', texto: 'Água limpa perto de casa, sem precisar descer até o rio.', oficio: null },
   curral: { nome: 'Curral', texto: 'Onde o rebanho é alimentado e fica protegido no inverno.', oficio: 'pastor' },
+  cemiterio: { nome: 'Cemitério', texto: 'Onde a vila enterra e lembra os seus mortos.', oficio: null },
   sauna: { nome: 'Sauna', texto: 'Casa de banho a vapor, como nas aldeias do norte.', oficio: null },
   salao: { nome: 'Salão', texto: 'A casa comprida onde a vila se reúne, ouve histórias e festeja.', oficio: null },
 };
@@ -45,6 +46,7 @@ export function dadosDaCasa(mundo, id) {
       const cont = (n, um, mais) => n && `${n} ${n === 1 ? um : mais}`; const l = [cont(Math.round(vacas), 'vaca', 'vacas'), cont(Math.round(ovelhas), 'ovelha', 'ovelhas')].filter(Boolean);
       d.despensa.push(l.length ? `${quantos > 1 ? `Nos ${quantos} currais` : 'Dentro da cerca'}: ${l.join(' e ')}` : 'Vazio por enquanto', `Tamanho: ${b.largura} por ${b.altura} passos`);
     }
+    if (b.tipo === 'cemiterio') d.tumulos = (b.tumulos || []).toSorted((p, q) => q.ano - p.ano || q.id - p.id);
     if (b.guarda && b.estado === 'pronta') {
       if (consumo) d.despensa.push(`Guarda aqui comida para ${dias((b.guarda.comida || 0) / consumo)} da vila`);
       if (b.guarda.madeira >= 1) d.despensa.push(`Madeira: ${Math.round(b.guarda.madeira)} m³`);

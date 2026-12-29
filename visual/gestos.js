@@ -46,6 +46,9 @@ export const GESTOS = {
   // apanha rente ao chao, de joelhos, cheira e guarda no cesto
   colherErvas: (t) => { const u = fase(t, 4), pega = passo(0.05, 0.25, u) - passo(0.4, 0.55, u), cheira = passo(0.5, 0.6, u) - passo(0.72, 0.8, u); return { perna: -1.3, y: -0.075, me: 'cesto', e: 0.8, cx: pega * 0.55 + cheira * 0.05, d: 0.7 + pega * 0.5 + cheira * 1.2, md: u > 0.3 && u < 0.82 ? 'ramo' : null }; },
   tratar: (t) => ({ md: 'ramo', me: 'caneca', e: 1.25, ae: -0.25, d: 1.35 + onda(t, 6) * 0.1, ad: -0.2 + onda(t, 6, 1.5) * 0.12, cx: 0.18 }),
+  // cabeca baixa e maos juntas; quem visita se ajoelha de vez em quando para deixar flores
+  luto: (t, s) => ({ d: 0.75, e: 0.75, ad: -0.42, ae: -0.42, cx: 0.24 + onda(t, 0.7, s * 6) * 0.04 }),
+  visitarTumulo: (t, s) => { const u = fase(t + s * 5, 15), k = passo(0.55, 0.6, u) - passo(0.9, 0.95, u); return k > 0.5 ? { perna: -1.3, y: -0.075, cx: 0.35 + passo(0.65, 0.7, u) * 0.3 - passo(0.76, 0.82, u) * 0.3, d: 1.1, e: 0.7, ae: -0.4, md: u < 0.77 ? 'ramo' : null } : { ...GESTOS.luto(t, s), md: u < 0.6 ? 'ramo' : null }; },
   descansar: (t) => sentado({ banco: true, d: 0.55, e: 0.55, cx: 0.05 + onda(t, 0.8) * 0.03 }),
   aprender: (t) => sentado({ y: -0.075, d: 1, e: 1, me: 'livro', cx: 0.2 + onda(t, 0.9) * 0.05 }),
   ouvir: (t, s) => sentado({ y: -0.075, d: 0.6, e: 0.6, cx: 0.05 + onda(t, 1.2, s * 6) * 0.06 }),
@@ -101,6 +104,8 @@ export function gestoDe(atividade, x) {
     case 'em_casa': return x.crianca ? 'parado' : 'varrer';
     case 'fabricar': return x.vez % 3 === 2 ? 'serrar' : 'forjar';
     case 'coletar': return 'colher';
+    case 'enterrar': return 'luto';
+    case 'visitar_tumulo': return 'visitarTumulo';
     case 'quebrar_pedra': return 'minerar';
     case 'colher_ervas': return 'colherErvas';
     case 'preparar_remedios': return 'macerar';

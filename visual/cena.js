@@ -17,6 +17,7 @@ import { criarCaminhos } from './caminho.js';
 import { criarPlantas } from './plantas.js';
 import { criarErvas } from './ervas.js';
 import { criarJazidas } from './jazidas.js';
+import { criarTumulos } from './tumulos.js';
 import { criarPranchas } from './pranchas.js';
 import { criarPixel } from './pixel.js';
 import { criarCamera } from './camera.js';
@@ -29,10 +30,10 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap;
   const pixel = criarPixel(r), cena = new THREE.Scene(); cena.background = new THREE.Color();
   const terreno = criarTerreno(dadosTerreno, relevoFino);
-  const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), ervas = criarErvas(terreno), jazidas = criarJazidas(terreno), pranchas = criarPranchas(terreno, caminhos);
+  const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), ervas = criarErvas(terreno), jazidas = criarJazidas(terreno), tumulos = criarTumulos(terreno), pranchas = criarPranchas(terreno, caminhos);
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), animais = criarAnimais(terreno, caminhos);
   const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), estoque = criarEstoque(terreno), rio = criarRio(terreno);
-  pessoas.aoTracar = pranchas.cruzar; pessoas.mata = arvores; pessoas.rebanho = animais; pessoas.estoque = estoque; pessoas.roca = plantas; pessoas.ervas = ervas; pessoas.jazidas = jazidas;
+  pessoas.aoTracar = pranchas.cruzar; pessoas.mata = arvores; pessoas.rebanho = animais; pessoas.estoque = estoque; pessoas.roca = plantas; pessoas.ervas = ervas; pessoas.jazidas = jazidas; pessoas.tumulos = tumulos;
   // cada barulho nasce de algo que aconteceu na cena, e enfraquece longe do centro da vista
   const soar = (nome, p) => {
     if (!s.aoSoar) return; const v = new THREE.Vector3(p.x, p.y, p.z).project(camera.camera), d = Math.hypot(v.x, v.y);
@@ -47,7 +48,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   };
   pessoas.aoPisar = animais.aoPisar = mercador.aoPisar = pisar;
   pessoas.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
-  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, ervas.grupo, jazidas.grupo, pranchas.grupo, estoque.grupo);
+  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, ervas.grupo, jazidas.grupo, tumulos.grupo, pranchas.grupo, estoque.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
   cena.add(ceu, luz, luz.target);
@@ -61,8 +62,8 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   function atualizar(mundo) {
     predios = mundo.construcoes; calcada = new Set(mundo.caminhos.filter((c) => c.uso === 3).map((c) => c.y * 192 + c.x)); madeiraEm = (x, y) => (mundo.madeira || dadosTerreno.madeira)[(y | 0) * 192 + (x | 0)];
     s.progresso = mundo.progressoAno;
-    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo); ervas.atualizar(mundo); jazidas.atualizar(mundo);
-    estoque.atualizar(mundo); const mudou = caminhos.atualizar(mundo, [...estoque.solidos, ...jazidas.solidos]); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();
+    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo); ervas.atualizar(mundo); jazidas.atualizar(mundo); tumulos.atualizar(mundo);
+    estoque.atualizar(mundo); const mudou = caminhos.atualizar(mundo, [...estoque.solidos, ...jazidas.solidos, ...tumulos.solidos]); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();
   }
 
   let n = 0;
@@ -150,7 +151,8 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
       const v = mercador.lugar.clone(); v.y += 0.35; v.project(camera.camera);
       if (Math.hypot((v.x + 1) / 2 * tela.clientWidth - px, (1 - v.y) / 2 * tela.clientHeight - py) < 26) return { mercador: mercador.dados };
     }
-    const casa = casaEm(px, py); if (casa != null) return { casa };
+    const casa = casaEm(px, py), pedra = tumulos.em(raio); if (pedra) return { pessoa: pedra.id };   // tocar no tumulo abre a vida de quem esta ali
+    if (casa != null) return { casa };
     const longe = pessoaEm(px, py); return longe != null ? { pessoa: longe } : null;
   }
   function escolher({ pessoa = null, casa = null } = {}) { pessoas.escolhida = pessoa; construcoes.escolher(casa); }

@@ -1,7 +1,7 @@
 // Construcoes da vila: base de pedra, enxaimel, telhados coloridos, toldos e flores.
 import * as THREE from './lib/three.module.js';
 import { materialNeve, comum } from './neve.js';
-import { nivelDoTablado } from './caminho.js';
+import { nivelDoTablado, CERCADO } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { lampiao } from './estacoes.js';
 
@@ -163,10 +163,28 @@ function cercado(l, p, alt, fase = 0) {
   return r;
 }
 
+/** Cemiterio: muro baixo de pedras soltas, com dois marcos na entrada. As fases da obra levantam o muro aos poucos. */
+function murado(l, p, alt, fase = 0) {
+  const m = l / 2 - 0.12, n = p / 2 - 0.12, V = 0.52, r = [], camadas = fase === 1 ? 0 : fase === 2 ? 1 : 2;
+  [[-m, -n, m, -n], [-m, -n, -m, n], [m, -n, m, n], [-m, n, -V, n], [V, n, m, n]].forEach(([x, z, x2, z2], lado) => {
+    const c = Math.hypot(x2 - x, z2 - z), k = Math.max(2, Math.round(c / 0.27)), g = -Math.atan2(z2 - z, x2 - x);
+    for (let i = 0; i <= k; i++) for (let y = 0; y < Math.max(1, camadas); y++) {
+      const s = sorte(i + y * 57, lado + 21); if (fase === 1 ? i % 4 : fase === 3 && y && lado > 2) continue; if (y && i === k) continue;
+      const f = (i + y * 0.5) / k, a = x + (x2 - x) * f, b = z + (z2 - z) * f;
+      r.push(peca(new THREE.BoxGeometry(0.24 + s * 0.06, 0.15 + (y ? 0 : 0.1), 0.17 + s * 0.05), [PEDRA, PEDRA2, '#a4ab8c', '#b4baa8'][Math.floor(s * 4)], a, alt(a, b) + 0.05 + y * 0.15, b, g + (s - 0.5) * 0.2));
+    }
+  });
+  if (fase) { r.push(...Array.from({ length: fase === 3 ? 4 : 9 }, (_, i) => caixa(0.17, 0.11, 0.13, i % 2 ? PEDRA : '#b4baa8', 0.1 + (i % 3) * 0.19, alt(0.2, 0) + ((i / 3) | 0) * 0.11, 0))); return r; }
+  for (const x of [-V, V]) r.push(peca(new THREE.CylinderGeometry(0.07, 0.12, 0.72, 5), '#8f9a84', x, alt(x, n) + 0.3, n, x), caixa(0.07, 0.014, 0.02, '#a8412f', x, alt(x, n) + 0.42, n + 0.09), caixa(0.014, 0.16, 0.02, '#a8412f', x, alt(x, n) + 0.3, n + 0.095));
+  // caminho de lajes da entrada ao fundo
+  for (let i = 0; i < p / 0.42 - 1; i++) { const z = n - 0.1 - i * 0.42, x = (sorte(i, 33) - 0.5) * 0.14; r.push(caixa(0.3 + sorte(i, 34) * 0.12, 0.05, 0.28, i % 2 ? '#b4baa8' : '#a4ab8c', x, alt(x, z) - 0.025, z, sorte(i, 35) * 0.5)); }
+  return r;
+}
+
 const variante = (b) => (b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
 export function telhadoDe(b) {
-  return { armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+  return { armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
 }
 
 export function criarConstrucoes(terreno) {
@@ -203,7 +221,7 @@ export function criarConstrucoes(terreno) {
     return (obras[k] = juntar(r));
   }
   const compr = (b) => (b.tipo === 'ponte' ? Math.max(b.largura, b.altura) : 0);
-  /** Curral: cada um tem a sua forma, refeita quando ele cresce. */
+  /** Curral e cemiterio: cada um tem a sua forma, refeita quando cresce. */
   const cercas = new Map();
   function curral(b, h) {
     const k = `${b.x},${b.y},${b.largura}x${b.altura},${b.rotacao}`; let c = cercas.get(b.id);
@@ -212,7 +230,7 @@ export function criarConstrucoes(terreno) {
       const g = -(b.rotacao || 0) * Math.PI / 2, co = Math.cos(g), se = Math.sin(g), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
       c = { k, fases: {}, medida: b.rotacao % 2 ? [b.altura, b.largura] : [b.largura, b.altura], alt: (x, z) => Math.max(0.02, terreno.altura(cx + x * co + z * se, cy - x * se + z * co)) - h }; cercas.set(b.id, c);
     }
-    return (fase) => (c.fases[fase] ??= juntar(cercado(...c.medida, c.alt, fase)));
+    return (fase) => (c.fases[fase] ??= juntar((b.tipo === 'curral' ? cercado : murado)(...c.medida, c.alt, fase)));
   }
   const modelo = (b) => {
     const v = variante(b), k = b.tipo + v + '-' + compr(b);
@@ -224,7 +242,7 @@ export function criarConstrucoes(terreno) {
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
   let escolhida = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, sauna: 1.5, salao: 1.95 };
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
@@ -242,7 +260,7 @@ export function criarConstrucoes(terreno) {
     const vistos = new Set(), focos = [];
     for (const b of mundo.construcoes) {
       vistos.add(b.id);
-      const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, eCurral = b.tipo === 'curral', m = eCurral ? {} : modelo(b);
+      const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, eCurral = CERCADO.has(b.tipo), m = eCurral ? {} : modelo(b);
       let v = vivas.get(b.id);
       const medida = `${b.x},${b.y},${b.largura}x${b.altura}`; if (v && eCurral && v.medida !== medida) { grupo.remove(v); v.chao.geometry.dispose(); v = null; }
       if (!v) {
@@ -261,7 +279,7 @@ export function criarConstrucoes(terreno) {
       const obra = b.estado === 'obra', fase = b.fase || (b.progresso < 1 / 3 ? 1 : b.progresso < 2 / 3 ? 2 : 3);
       const deAgua = b.tipo === 'ponte' || b.tipo === 'pier';
       v.obra.visible = obra; if (obra) v.obra.geometry = eCurral ? curral(b, v.position.y)(fase) : etapa(b.tipo, fase, compr(b));
-      v.corpo.visible = !obra || (fase === 3 && !deAgua && b.tipo !== 'curral' && b.tipo !== 'poco');
+      v.corpo.visible = !obra || (fase === 3 && !deAgua && !eCurral && b.tipo !== 'poco');
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
       v.pronta = b.estado === 'pronta';
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));

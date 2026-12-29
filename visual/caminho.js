@@ -4,8 +4,9 @@ const G = 2;   // casas da malha por celula
 
 // meia largura e meia profundidade das paredes, com folga para o corpo passar
 const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72] };
-/** Meia largura e meia profundidade, com a porta para a frente; o curral tem o tamanho que o rebanho pede. */
-const medidas = (b) => (b.tipo === 'curral' ? [(b.rotacao % 2 ? b.altura : b.largura) / 2 - 0.05, (b.rotacao % 2 ? b.largura : b.altura) / 2 - 0.05] : PAREDES[b.tipo] || PAREDES.casa);
+/** Meia largura e meia profundidade, com a porta para a frente; curral e cemiterio crescem com a vila. */
+export const CERCADO = new Set(['curral', 'cemiterio']);
+const medidas = (b) => (CERCADO.has(b.tipo) ? [(b.rotacao % 2 ? b.altura : b.largura) / 2 - 0.05, (b.rotacao % 2 ? b.largura : b.altura) / 2 - 0.05] : PAREDES[b.tipo] || PAREDES.casa);
 // o curral e so cerca, com a porteira aberta do lado da porta: [x, y, meia largura, meia profundidade]
 const cerca = (l, p) => [[0, 0.13 - p, l, 0.14], [0.13 - l, 0, 0.14, p], [l - 0.13, 0, 0.14, p], ...[-1, 1].map((d) => [d * (l + 0.49) / 2, p - 0.13, (l - 0.49) / 2, 0.14])];
 
@@ -57,7 +58,7 @@ export function criarCaminhos(terreno) {
         continue;
       }
       const [l, p] = medidas(b), g = b.rotacao || 0, vira = (x, y) => [[x, y], [-y, x], [-x, -y], [y, -x]][g];
-      const pecas = b.tipo === 'curral' ? cerca(l, p).map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
+      const pecas = CERCADO.has(b.tipo) ? cerca(l, p).map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
       for (const r of pecas) barrar(r);
     }
     for (const m of montes) barrar(m);
@@ -153,7 +154,7 @@ export function criarCaminhos(terreno) {
 
   /** Ponto em frente a porta. */
   function porta(b) {
-    const [l, p] = medidas(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = p + (b.tipo === 'curral' ? 0.3 : 0.08);
+    const [l, p] = medidas(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = p + (CERCADO.has(b.tipo) ? 0.3 : 0.08);
     const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0];
     return { x: cx + i * d, y: cy + j * d };
   }
