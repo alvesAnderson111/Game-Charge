@@ -104,7 +104,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);
       }
     }
-    if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
+    if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.material && !/ de (pedra|ferro)/.test(f.ferramenta.nome) ? ` de ${f.ferramenta.material}` : ''}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
     if (f.temperamento?.length) {
       const s = secao('Temperamento');
       for (const x of f.temperamento) {

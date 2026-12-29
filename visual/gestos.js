@@ -25,6 +25,7 @@ export const GESTOS = {
   semear: (t) => { const u = fase(t, 1.5); return { me: 'cesto', e: 1, d: 0.5 + passo(0.2, 0.5, u) * 1.1 - passo(0.7, 1, u) * 1.1, ad: passo(0.3, 0.55, u) * 1.1 - passo(0.75, 1, u) * 1.1 }; },
   ceifar: (t) => { const u = fase(t, 1.4), v = Math.sin(u * 6.283); return { cx: 0.7, md: 'foice', d: 1, ad: 0.5 + v * 0.7, e: 0.9, ae: -0.2, gira: v * 0.35, u, bate: 'mato' }; },
   derrubar: (t) => { const u = fase(t, 1.5), g = golpe(u); return { md: 'machado', d: 1.2 + g * 0.9, e: 1.1 + g * 0.8, ae: -0.4, gira: -g * 0.75 + 0.15, cx: 0.18 * (1 - g), u, bate: 'machado' }; },
+  minerar: bater('picareta', 'picareta', 1.6, 2.8, 0.85, 0.42, true),
   rachar: bater('machado', 'machado', 1.5, 2.9, 0.8, 0.4, true),
   serrar: (t) => { const v = onda(t, 5); return { chao: 'cavalete', cx: 0.35, md: 'serra', d: 0.85 + v * 0.3, e: 0.7 }; },
   pregar: bater('martelo', 'martelo', 1.1, 2.3, 1.45, 0.05),
@@ -76,14 +77,16 @@ export const LEVAR = {
   madeira: { d: 2.75, ad: 0.12, e: 0.2, malha: 'cMadeira' },
   comida: { d: 1.05, e: 1.05, malha: 'cComida' },
   ferro: { d: 1.05, e: 1.05, malha: 'cFerro' },
+  pedra: { d: 1.1, e: 1.1, malha: 'cPedra' },
+  minerio: { d: 1.05, e: 1.05, malha: 'cMinerio' },
   agua: { d: 0.25, e: 0.25, ad: 1.1, ae: 1.1, malha: 'cAgua' },
 };
 
 // ferramenta que se leva na mao ao ir para o trabalho
-export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde', colher_ervas: 'cesto', tratar: 'cesto' };
+export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde', colher_ervas: 'cesto', tratar: 'cesto', quebrar_pedra: 'picareta' };
 
 /** Segundos de trabalho antes de levar o que se fez ao deposito. */
-export const DURA = { recolher: 2.6, carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
+export const DURA = { recolher: 2.6, carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, quebrar_pedra: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
 
 /** Qual gesto combina com a atividade; `x` traz o que ha em volta de quem trabalha. */
 export function gestoDe(atividade, x) {
@@ -98,6 +101,7 @@ export function gestoDe(atividade, x) {
     case 'em_casa': return x.crianca ? 'parado' : 'varrer';
     case 'fabricar': return x.vez % 3 === 2 ? 'serrar' : 'forjar';
     case 'coletar': return 'colher';
+    case 'quebrar_pedra': return 'minerar';
     case 'colher_ervas': return 'colherErvas';
     case 'preparar_remedios': return 'macerar';
     case 'ouvir_historias': return 'ouvir';
@@ -106,7 +110,7 @@ export function gestoDe(atividade, x) {
   }
 }
 
-const LEVA = { madeira: 'madeira', comida: 'comida', ferro: 'ferro', agua: 'água' };
+const LEVA = { madeira: 'madeira', comida: 'comida', ferro: 'ferro', agua: 'água', pedra: 'pedra', minerio: 'minério de ferro' };
 const BICHO = { vacas: 'das vacas', ovelhas: 'das ovelhas' };
 /** A mesma coisa em palavras, para a janela da pessoa. */
 export const DIZER = {
@@ -114,6 +118,6 @@ export const DIZER = {
   pregar: 'pregando as tábuas da obra', pregarNoChao: 'montando a base da obra', serrar: 'serrando tábuas', forjar: 'forjando na bigorna', ordenhar: 'ordenhando uma vaca', escovar: (x) => `escovando o pelo ${BICHO[x.bicho] || 'dos animais'}`,
   alimentar: (x) => `dando de comer ${x.bicho === 'vacas' ? 'às vacas' : x.bicho === 'ovelhas' ? 'às ovelhas' : 'aos animais'}`, puxarAgua: 'puxando água do poço', encher: 'enchendo os baldes no rio', varrer: 'varrendo a frente de casa',
   escrever: 'escrevendo a crônica', colher: 'colhendo frutos e raízes na mata', dancar: 'dançando na festa', brindar: 'brindando na festa', negociar: 'negociando com o mercador', aprender: 'estudando', ouvir: 'ouvindo histórias', conversar: 'conversando',
-  macerar: 'preparando remédios no pilão', colherErvas: (x) => `colhendo ${x.erva || 'ervas'}`,
+  minerar: (x) => (x.jazida === 'ferro' ? 'tirando minério de ferro do brejo' : 'quebrando pedra na pedreira'), macerar: 'preparando remédios no pilão', colherErvas: (x) => `colhendo ${x.erva || 'ervas'}`,
 };
 export const nomeDaCarga = (c) => LEVA[c] || c;

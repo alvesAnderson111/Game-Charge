@@ -31,6 +31,8 @@
   #eventos:empty { display: none; }
   #eventos > * { display: block; width: 100%; margin: 6px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: inherit; text-align: left; } #eventos > * + * { padding-top: 6px; border-top: 1px solid #d3c9ab; }
   #eventos button { cursor: pointer; } #eventos button:hover { color: #8a4a26; }
+  #plano { left: 14px; bottom: 38px; width: 260px; max-width: calc(100% - 28px); padding: 8px 14px 10px; } #plano[hidden], .numero[hidden] { display: none; } #plano small { display: block; color: #8a4a26; font-size: 13px; } #plano b { font-size: 16px; } #plano p { margin: 2px 0 0; font-size: 14px; } #plano p:empty { display: none; }
+  #plano-vontade { display: block; width: 100%; height: 8px; margin-top: 7px; appearance: none; background: #d8cfb3; border: 0; } #plano-vontade::-webkit-meter-bar { height: 8px; background: #d8cfb3; border: 0; border-radius: 0; } #plano-vontade::-webkit-meter-optimum-value { background: #c8692f; } #plano-vontade::-moz-meter-bar { background: #c8692f; }
   #painel { position: fixed; z-index: 2; top: 84px; bottom: 20px; left: 50%; width: min(1240px, calc(100% - 40px)); transform: translateX(-50%); display: flex; flex-direction: column; background: var(--papel); border: 4px solid #6b3820; box-shadow: 0 0 0 3px #c8692f, 0 0 0 100vmax #0006; }
   #painel[hidden] { display: none; } #painel header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; background: #6b3820; color: #f3eee1; }
   #painel h2 { margin: 0; font-size: 20px; font-weight: 600; } #painel iframe { flex: 1; width: 100%; border: 0; }
@@ -58,7 +60,8 @@
     #ceu { display: none; } #data strong { font-size: 16px; } #barra nav { gap: 4px; } #barra nav a, #volume summary { padding: 4px 7px; }
     #eventos { top: 120px; } #ficha { top: 120px; max-height: calc(100dvh - 140px); } #painel { top: 116px; bottom: 8px; width: calc(100% - 16px); }
   }
-  @media (max-width: 620px) { #eventos { width: 230px; } #eventos > :nth-child(n+2) { display: none; } #ficha { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 62dvh; } }
+  @media (max-width: 480px) { .numero { grid-template-columns: 16px auto; } .numero .icone { width: 16px; height: 16px; } .numero b { font-size: 13px; } }
+  @media (max-width: 620px) { #plano { width: 210px; padding: 6px 10px 8px; } #plano-motivo { display: none; } #eventos { width: 230px; } #eventos > :nth-child(n+2) { display: none; } #ficha { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 62dvh; } }
 </style>
 </head>
 <body>
@@ -74,6 +77,7 @@
   </nav>
 </header>
 <div class="placa" id="eventos"></div>
+<div class="placa" id="plano" hidden><small>Próxima obra</small><b id="plano-nome"></b><p id="plano-motivo"></p><p id="plano-falta"></p><meter id="plano-vontade" min="0" max="100" aria-label="Vontade da vila"></meter></div>
 <section id="painel" role="dialog" aria-labelledby="nome-do-painel" hidden><header><h2 id="nome-do-painel"></h2><button type="button" id="fechar-painel" aria-label="Voltar para a vila">×</button></header></section>
 <small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
 <aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>

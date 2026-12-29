@@ -20,6 +20,7 @@ const cil = (r0, r1, a, cor, x, y, z, rx = 0, rz = 0) => peca(new THREE.Cylinder
 // e para cima com o braco esticado
 const cabo = (l, tras = 0.06) => caixa(0.024, 0.024, l, PAU, 0, -0.012, l / 2 - tras);
 const NA_MAO = {
+  picareta: () => [cabo(0.42, 0.1), caixa(0.036, 0.2, 0.04, '#7c8691', 0, -0.03, 0.31, 0, 0.12), caixa(0.026, 0.12, 0.03, ACO, 0, -0.15, 0.3, 0, 0.35), caixa(0.026, 0.1, 0.03, ACO, 0, 0.09, 0.3, 0, -0.35)],
   machado: () => [cabo(0.34), caixa(0.035, 0.12, 0.085, ACO, 0, -0.1, 0.25)], enxada: () => [cabo(0.44, 0.12), caixa(0.1, 0.12, 0.025, '#8a949d', 0, -0.12, 0.31)],
   martelo: () => [cabo(0.21), caixa(0.05, 0.13, 0.055, '#7c8691', 0, -0.075, 0.14)], foice: () => [cabo(0.1, 0.04), caixa(0.02, 0.03, 0.15, ACO, 0.05, -0.015, 0.1, 0.8), caixa(0.02, 0.03, 0.13, ACO, 0.06, -0.015, 0.2, -0.6)],
   vara: () => [caixa(0.018, 0.018, 0.72, '#c9a267', 0, -0.01, 0.3, 0, 0.25), caixa(0.008, 0.5, 0.008, '#f4f1e6', 0, -0.62, 0.65), caixa(0.03, 0.03, 0.03, '#d8433f', 0, -0.64, 0.65)],
@@ -55,6 +56,8 @@ export function criarPessoas(terreno, caminhos) {
     cTora: [peca(new THREE.CylinderGeometry(0.055, 0.055, 0.6, 8), '#8a5a35', 0, 0.16, 0.2, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(0.041, 0.041, 0.612, 8), '#e6c08a', 0, 0.16, 0.2, 0, 0, Math.PI / 2)],
     cComida: [cil(0.11, 0.08, 0.11, '#b07a42', 0, 0.18, 0.19), ...[0, 1, 2, 3].map((i) => caixa(0.065, 0.055, 0.065, ['#f2c94e', '#d8433f', '#86b83a', '#e08f2f'][i], Math.cos(i * 1.57) * 0.048, 0.22, 0.19 + Math.sin(i * 1.57) * 0.048))],
     cFeixe: [peca(new THREE.ConeGeometry(0.1, 0.34, 7), '#dcb04a', 0, 0.2, 0.2, 0, 0, 1.2), caixa(0.05, 0.16, 0.16, '#9a6a30', 0, 0.12, 0.2, 0, 0, 1.2), caixa(0.09, 0.15, 0.13, '#f2c94e', 0.15, 0.17, 0.2, 0, 0, 1.2)],
+    cPedra: [peca(new THREE.DodecahedronGeometry(0.115, 0), '#9aa39a', 0, 0.2, 0.2), peca(new THREE.DodecahedronGeometry(0.06, 0), '#b4baa8', 0.09, 0.3, 0.17)],
+    cMinerio: [cil(0.11, 0.08, 0.11, '#b07a42', 0, 0.18, 0.19), ...[0, 1, 2, 3].map((i) => peca(new THREE.DodecahedronGeometry(0.05, 0), ['#8c4a2c', '#b0623a', '#6e3524', '#55433c'][i], Math.cos(i * 1.57) * 0.05, 0.25, 0.19 + Math.sin(i * 1.57) * 0.05))],
     cFerro: [caixa(0.2, 0.07, 0.1, '#6d7a86', 0, 0.15, 0.19), caixa(0.14, 0.05, 0.08, '#94a1ac', 0, 0.22, 0.19)],
     cAgua: [caixa(0.58, 0.026, 0.035, '#8a4a26', 0, 0.255, -0.045), ...[-0.27, 0.27].flatMap((x) => [caixa(0.01, 0.12, 0.01, '#e6d3a8', x, 0.14, -0.045), cil(0.066, 0.052, 0.11, '#c98f4e', x, 0.085, -0.045), cil(0.055, 0.055, 0.01, '#5fb7c4', x, 0.138, -0.045)])],
     grito: [[-0.13, 0.5, 0.6], [0, 0.55, 0], [0.13, 0.5, -0.6]].map(([x, y, r]) => caixa(0.04, 0.12, 0.04, '#f0402c', 0, y, x, 0, -r)),
@@ -142,6 +145,10 @@ export function criarPessoas(terreno, caminhos) {
       case 'rezar': { const b = igreja && Math.hypot(igreja.x + 1 - t.x, igreja.y + 1 - t.y) < 4 && caminhos.encostar(igreja, s, true, 0.25 + s * 0.4); if (b) return b; break; }
       case 'aprender': case 'ouvir_historias': { const b = perto(t.x, t.y, ['salao', 'igreja', 'casa']), e = b && caminhos.encostar(b, s, true, 0.3 + s * 0.5); if (e) return e; break; }
       case 'preparar_remedios': case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
+      case 'quebrar_pedra': {
+        const j = eu.jazidas?.perto(t.x, t.y); v.jazida = j?.tipo || (t.carga === 'minerio' ? 'ferro' : 'pedra'); if (!j) break;
+        for (let k = 0; k < 8; k++) { const q = { x: j.x + Math.cos(a + k * 0.785) * 0.72, y: j.y + Math.sin(a + k * 0.785) * 0.72 }; if (!caminhos.bloqueado(q.x, q.y)) return { ...q, olha: j }; } break;
+      }
       case 'colher_ervas': {
         const q = eu.ervas?.perto(t.x, t.y); if (!q) return roda(t.x, t.y, 0.6); v.erva = NOME_DA_ERVA[q.especie];
         const m = { x: meio(q.x), y: meio(q.y) }; return { x: m.x + Math.cos(a) * 0.5, y: m.y + Math.sin(a) * 0.5, olha: m };
@@ -168,7 +175,7 @@ export function criarPessoas(terreno, caminhos) {
       case 'pescar': { const q = { x: t.x + (s - 0.5) * 0.4, y: t.y + (sorte(p.id, 12) - 0.5) * 0.8 }; return { ...q, naAgua: true }; }
       case 'buscar_agua': { const b = perto(t.x, t.y, ['poco'], 2.5), e = b && caminhos.encostar(b, s); v.poco = !!e; return e || { x: t.x, y: t.y, naAgua: true }; }
     }
-    const m = t.carga && !['pescar', 'cacar', 'lavrar', 'cortar_lenha', 'coletar'].includes(t.atividade) && eu.estoque?.perto(t.carga, t.x, t.y);
+    const m = t.carga && !['pescar', 'cacar', 'lavrar', 'cortar_lenha', 'coletar', 'quebrar_pedra'].includes(t.atividade) && eu.estoque?.perto(t.carga, t.x, t.y);
     if (m) return juntoDe(m, s);
     return { x: t.x + (s - 0.5) * 1.4, y: t.y + (sorte(p.id, 12) - 0.5) * 1.4 };
   }
@@ -215,14 +222,14 @@ export function criarPessoas(terreno, caminhos) {
         const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : 'o depósito';
         return v.etapa === 'leva' ? `levando ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.levou)}`;
       }
-      const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva }) : g;
+      const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva, jazida: v.jazida }) : g;
       if (v.etapa === 'festa') return v.rota ? 'indo para a festa' : fala || 'na festa';
       if (v.t.atividade === 'passear') return 'passeando';
       const outro = v.t.com != null && lista.find((q) => q.id === v.t.com)?.nome;
       if (v.t.com != null) return v.rota || v.espera ? `indo tirar satisfação${outro ? ` com ${outro}` : ''}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para tirar satisfação` : `${v.t.atividade === 'brigar' ? 'brigando' : 'discutindo'}${outro ? ` com ${outro}` : ''}`;
       if (v.t.atividade === 'tratar') return `${v.rota || v.espera ? 'indo cuidar' : v.dentro ? 'cuidando' : 'preparando o remédio'} ${v.dentro || v.rota || v.espera ? 'de' : 'para'} ${v.doente || 'quem está doente'}`;
       const NOME = { visitar: 'visitando alguém', pescar: 'pescando', cacar: 'caçando', pastorear: 'pastoreando', rezar: 'rezando', descansar: 'descansando', brincar: 'brincando', carregar: `buscando ${nomeDaCarga(v.t.carga)} para a obra`, guardar: `arrumando ${nomeDaCarga(v.t.carga || 'as coisas')} para guardar`, buscar_lenha: 'buscando lenha', buscar_comida: 'buscando comida', recolher: 'recolhendo os feixes da colheita', banho: 'tomando banho na sauna', em_casa: 'em casa' };
-      const IDA = { colher_ervas: 'procurando ervas', preparar_remedios: 'indo preparar remédios', cortar_lenha: 'indo cortar lenha', lavrar: 'indo para a lavoura', cuidar_animais: 'indo cuidar dos animais', construir: 'indo para a obra', fabricar: 'indo para a oficina', pescar: 'indo pescar', cacar: 'atrás da caça', coletar: 'andando pela mata', em_casa: 'em casa', pastorear: 'andando com o rebanho', rezar: 'indo rezar', visitar: 'indo visitar alguém', aprender: 'indo estudar', comerciar: 'indo ver o mercador', buscar_agua: 'indo buscar água', banho: 'indo para a sauna', recolher: 'indo buscar os feixes no campo' };
+      const IDA = { quebrar_pedra: v.t.carga === 'minerio' ? 'indo buscar minério no brejo' : 'indo para a pedreira', colher_ervas: 'procurando ervas', preparar_remedios: 'indo preparar remédios', cortar_lenha: 'indo cortar lenha', lavrar: 'indo para a lavoura', cuidar_animais: 'indo cuidar dos animais', construir: 'indo para a obra', fabricar: 'indo para a oficina', pescar: 'indo pescar', cacar: 'atrás da caça', coletar: 'andando pela mata', em_casa: 'em casa', pastorear: 'andando com o rebanho', rezar: 'indo rezar', visitar: 'indo visitar alguém', aprender: 'indo estudar', comerciar: 'indo ver o mercador', buscar_agua: 'indo buscar água', banho: 'indo para a sauna', recolher: 'indo buscar os feixes no campo' };
       return v.rota ? IDA[v.t.atividade] || NOME[v.t.atividade] || fala || null : NOME[v.t.atividade] || fala || ({ buscar_agua: 'buscando água', cortar_lenha: 'cortando lenha' })[v.t.atividade] || null;
     },
     quadro(hora, tempo, dt) {

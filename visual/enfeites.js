@@ -53,10 +53,11 @@ export function criarEnfeites(t, terreno) {
   return {
     grupo,
     atualizar(mundo) {
-      const cb = `${mundo.construcoes.length}|${mundo.construcoes.map((b) => b.estado[0] + b.largura * b.altura).join('')}|${mundo.campos.map((f) => `${f.id}${f.estagio}${f.x},${f.y},${f.largura}x${f.altura}`).join()}|${mundo.caminhos.length}`;
+      const cb = `${mundo.construcoes.length}|${mundo.construcoes.map((b) => b.estado[0] + b.largura * b.altura).join('')}|${mundo.campos.map((f) => `${f.id}${f.estagio}${f.x},${f.y},${f.largura}x${f.altura}`).join()}|${mundo.caminhos.length}|${(mundo.jazidas || []).filter((q) => q.resta > 0).length}`;
       if (cb === bloqueio) return; bloqueio = cb;
       const cheio = new Set(mundo.caminhos.map((p) => p.y * N + p.x));
       for (const l of [mundo.construcoes, mundo.campos]) for (const b of l) for (let y = -0; y < b.altura; y++) for (let x = 0; x < b.largura; x++) cheio.add((b.y + y) * N + b.x + x);
+      for (const q of mundo.jazidas || []) if (q.resta > 0) cheio.add((q.y | 0) * N + (q.x | 0));
       for (const n in malhas) {
         const m = malhas[n]; m.count = 0;
         for (const e of lista[n]) { if (cheio.has(e.k)) continue; o.position.set(e.x - N / 2, terreno.altura(e.x, e.y) - 0.01, e.y - N / 2); o.rotation.y = e.s * 99; o.scale.setScalar(0.8 + sorte(e.k, 63) * 0.6); o.updateMatrix(); m.setMatrixAt(m.count++, o.matrix); }
