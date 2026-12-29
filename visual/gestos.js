@@ -5,6 +5,7 @@
 //   perna   sentado (1.4), de joelhos (-1.3) ou de pe (0)
 //   y, gira subida do corpo e giro extra
 //   md, me  o que cada mao segura;  f  o que as duas seguram na frente;  chao  objeto parado a frente
+//   vai     passo a frente (ou para tras) sem sair do lugar;  grito, poeira  riscos de raiva e po levantado
 //   bate    nome do barulho, no quadro em que a ferramenta acerta (com `u`, a fase do golpe)
 const passo = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const fase = (t, dura) => (t / dura) % 1;
@@ -48,6 +49,18 @@ export const GESTOS = {
   negociar: (t, s) => ({ ...GESTOS.conversar(t, s), me: 'cesto', e: 0.95 }),
   puxarAgua: (t) => { const v = t * 4.5; return { d: 1.5 + Math.sin(v) * 0.55, e: 1.5 - Math.sin(v) * 0.55, cx: 0.15 }; },
   encher: (t) => { const u = fase(t, 3), g = passo(0.1, 0.4, u) - passo(0.6, 0.9, u); return { md: 'balde', d: 0.6 + g * 0.4, cx: g * 0.95, e: 0.2 }; },
+  // nos dois abaixo `s` e o papel (0 ou 1) e o relogio e o mesmo para a dupla: um fala ou ataca, o outro responde
+  discutir: (t, s) => {
+    const u = fase(t + s * 1.7, 3.4), fala = passo(0, 0.06, u) - passo(0.5, 0.56, u), v = onda(t, 11);
+    return { d: 0.25 + fala * (1.3 + v * 0.28), ad: 0.75 * (1 - fala), e: 0.25 + fala * (0.7 - v * 0.4), ae: 0.75 - fala * 0.2, cx: fala * 0.2 - (1 - fala) * 0.08, vai: fala * 0.04, y: fala * Math.max(0, v) * 0.02, gira: (1 - fala) * onda(t, 7) * 0.13, grito: fala > 0.5 };
+  },
+  brigar: (t, s) => {
+    const c = fase(t, 6.4) * 2, ataca = (c < 1 ? 0 : 1) === s, u = c % 1, soco = (a) => passo(a, a + 0.05, u) - passo(a + 0.07, a + 0.14, u);
+    const j1 = soco(0.14), j2 = soco(0.36), emp = passo(0.62, 0.7, u) - passo(0.78, 0.94, u), pulo = Math.abs(onda(t, 5, s * 2)) * 0.012;
+    if (ataca) return { d: 1.05 + j1 * 0.6 + emp * 0.5, e: 1.15 + j2 * 0.55 + emp * 0.4, ad: -0.2, ae: -0.2, cx: 0.1 + (j1 + j2) * 0.08 + emp * 0.22, gira: (j1 - j2) * 0.3, vai: (j1 + j2) * 0.04 + emp * 0.1, y: pulo, u, bate: 'soco', grito: emp > 0.4 };
+    return { d: 1.75 - emp * 0.5, e: 1.75 - emp * 0.7, ad: -0.3 + emp * 1.1, ae: -0.3 + emp * 1.1, cx: 0.06 - (j1 + j2) * 0.14 - emp * 0.42, vai: -(j1 + j2) * 0.02 - emp * 0.15, y: pulo * (1 - emp), poeira: u > 0.68 ? (u - 0.68) / 0.32 : 0 };
+  },
+  esperarBriga: (t) => ({ d: 0.2, e: 0.2, ad: 0.8, ae: 0.8, cx: -0.04, gira: onda(t, 1.6) * 0.25 }),
   parado: (t, s) => ({ d: onda(t, 1.1, s * 6) * 0.05, e: -onda(t, 1.1, s * 6) * 0.05 }),
 };
 /** Abaixar para pegar ou largar: `k` de 0 (de pe) a 1 (no chao). */

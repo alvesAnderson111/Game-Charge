@@ -92,7 +92,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
     const f = buscar(id); if (!f) return false;
     const { tela, t } = comecar(); retrato(tela, aparencia(f), f);
     t.append(el('h2', '', f.nome), el('p', '', [f.chefe && 'Chefe da vila', f.profissao && maiuscula(f.profissao), f.idade != null && `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
-    const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu no ano ${f.morte.ano}${f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
+    const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu${f.morte.frase ? ` ${f.morte.frase}` : ''} no ano ${f.morte.ano}${!f.morte.frase && f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
     if (vida) t.append(el('p', 'vida', vida));
     if (f.resumo) caixa.append(el('p', 'resumo', f.resumo));
     if (f.vivo && (f.humor != null || f.atividade)) {
@@ -105,8 +105,17 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       }
     }
     if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
-    if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
-    if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
+    if (f.temperamento?.length) {
+      const s = secao('Temperamento');
+      for (const x of f.temperamento) {
+        const v = Math.round(Math.min(100, Math.max(0, x.valor))), d = el('div', 'traco'), linha = el('div'), trilho = el('div', 'trilho'), b = el('i');
+        b.style.width = `${v}%`; trilho.append(b); linha.append(el('span', '', maiuscula(x.nome)), el('b', '', `${v}%`)); d.append(linha, trilho);
+        if (x.efeito) d.append(el('small', '', maiuscula(x.efeito))); s.append(d);
+      }
+    } else if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
+    if (f.vivo && f.desejo?.texto) secao('Vontade do momento', maiuscula(f.desejo.texto));
+    if (f.sonho?.texto) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
+    if (f.sonhosRealizados?.length) memorias('Sonhos realizados', f.sonhosRealizados.map((x) => ({ ano: x.ano, texto: maiuscula(x.texto) })));
     if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
       const s = secao('Família');
       if (arvore?.()) { const a = el('a', '', 'Ver na árvore'); a.href = `arvore.html#${f.id}`; s.append(a); }
@@ -116,7 +125,17 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       const b = el('button', '', `Ver a casa${f.casa.familia ? ` da família ${f.casa.familia}` : ''}`); b.type = 'button'; b.onclick = () => abrirCasa(f.casa.id);
       secao('Onde mora').append(b);
     }
-    if (f.amigos?.length || f.desafetos?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos); }
+    if (f.amigos?.length || f.desafetos?.length || f.brigas?.length) {
+      const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos);
+      if (f.brigas?.length) {
+        const d = el('div', 'grupo brigas'); d.append(el('span', '', 'Brigas'));
+        for (const x of f.brigas.slice(0, 6)) {
+          const quem = x.com?.id != null && (buscar(x.com.id) || { ...x.com, vivo: true }), i = el('div', 'briga'); if (quem) i.append(parente(quem));
+          i.append(el('p', '', [x.motivo && maiuscula(x.motivo), typeof x.gravidade === 'string' && x.gravidade, x.ano != null && `ano ${x.ano}`].filter(Boolean).join(', ')), el('small', x.aberta ? 'aberta' : '', x.aberta ? 'Ainda sem acordo' : 'Já resolvida')); d.append(i);
+        }
+        s.append(d);
+      }
+    }
     if (f.lembrancas?.length) memorias('Memórias', f.lembrancas.slice(0, 12));
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ pessoa: id }); return true;
   }
