@@ -2,6 +2,7 @@
 // caçam uns aos outros e são caçados.
 import { chance, escolher, sortear } from './aleatorio.js';
 import { LIVRE, indice, novoId, registrar } from './estado.js';
+import { peso } from './tracos.js';
 import { podeAndar, pontoDe, regiaoDoCentro, regioes } from './passagem.js';
 
 export const ESPECIES = {
@@ -109,6 +110,8 @@ function atacarRebanho(mundo) {
   const { rebanho } = mundo;
   const alcateia = mundo.fauna.find((b) => b.especie === 'lobo' && b.quantidade >= 3);
   if (!alcateia || rebanho.ovelhas < 8 || !chance(mundo, mundo.invernoRigoroso ? 0.35 : 0.12)) return;
+  // De um curral que abriga todos eles quase nunca levam nada.
+  if (rebanho.noCurral?.ovelhas >= rebanho.ovelhas && !chance(mundo, 0.3)) return;
   const levadas = 1 + Math.floor(sortear(mundo) * 2);
   rebanho.ovelhas -= levadas;
   rebanho.filhotes.ovelhas = Math.min(rebanho.filhotes.ovelhas, rebanho.ovelhas);
@@ -148,7 +151,7 @@ export function cacar(mundo, p, rendimento) {
   const bando = mundo.fauna.find((b) => b.id === p.cacaId);
   if (!bando || !podeCacar(bando)) return 0;
   const { carne, pele, facilidade } = ESPECIES[bando.especie];
-  if (!chance(mundo, facilidade * rendimento * (0.8 + p.tracos.coragem / 250))) return 0;
+  if (!chance(mundo, facilidade * rendimento * peso(p, 'coragem'))) return 0;
   perder(bando, 1);
   mundo.recursos.peles += pele;
   return carne;

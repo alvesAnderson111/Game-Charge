@@ -3,7 +3,7 @@ import * as THREE from './lib/three.module.js';
 import { materialNeve } from './neve.js';
 import { caixa, peca, juntar, sorte } from './geometria.js';
 
-const MAX = 6000, FILA = 0.46;
+const MAX = 12000, FILA = 0.46;
 const FASE = { broto: 'broto', verde: 'verde', maduro: 'maduro', colhido: 'colhido' };
 
 export function criarPlantas(terreno) {
@@ -77,16 +77,32 @@ export function criarPlantas(terreno) {
       if (s < 0.8) poe(malhas.capim, x, y, s, 0.65 + s * 0.55); else poe(malhas.flor, x, y, s, 0.9, PETALA[(s * 97 | 0) % 4]);
     }
   }
-  /** Depois da colheita: restolho no campo todo. Cada feixe fica no chao ate alguem o pegar. */
-  function colhido(f) {
-    fileiras(f, 0.27, (x, y, s) => poe(malhas.restolho, x, y, s, 0.85 + s * 0.3));
+  /** Os feixes de uma colheita nova. Cada feixe fica no chao ate alguem o pegar. */
+  function amontoar(f) {
     const monte = montes.get(f.id); if (!(f.feixes > 0) || monte && !monte.antigo) return;
     const l = [];
-    for (let y = 0.45; y < f.altura - 0.15; y += 1.05) for (let x = 0.45; x < f.largura - 0.15; x += 1.05) l.push({ campo: f.id, i: l.length, x: f.x + x, y: f.y + y, s: sorte(l.length + 3, f.id * 7) });
+    const p = Math.max(1.05, Math.sqrt(f.largura * f.altura / 24));       // campo grande: feixes mais espacados, nunca muito mais de vinte
+    for (let y = 0.45; y < f.altura - 0.15; y += p) for (let x = 0.45; x < f.largura - 0.15; x += p) l.push({ campo: f.id, i: l.length, x: f.x + x, y: f.y + y, s: sorte(l.length + 3, f.id * 7) });
     const novos = l.toSorted((a, b) => a.s - b.s).slice(0, Math.ceil(l.length * Math.min(1, f.feixes / (f.colheita || f.feixes))));
     montes.set(f.id, { antigo: false, feixes: novos });
   }
-  let marca = '', ultimo = null;
+  let marca = '', ultimo = null, vista = { longe: false, perto: new Set() };
+  function desenhar() {
+    for (const m of Object.values(malhas)) m.count = 0;
+    const ralo = vista.longe ? 1.7 : 1;
+    for (const f of ultimo.campos) {
+      if (!vista.perto.has(f.id)) continue;
+      const fase = FASE[f.estagio]; beirada(f);
+      if (!fase) { if (f.estagio === 'preparo') leiras(f, '#e6d8cc'); else descanso(f); continue; }
+      if (fase === 'colhido') { fileiras(f, 0.27 * ralo, (x, y, s) => poe(malhas.restolho, x, y, s, 0.85 + s * 0.3)); continue; }
+      if (fase !== 'maduro') leiras(f, '#ffffff');
+      // dentro da fase a planta ainda cresce um pouco, quando a simulacao informa
+      const cresce = (f.crescimento == null ? 1 : 0.8 + ((f.crescimento * 3) % 1) * 0.35) * (vista.longe ? 1.15 : 1), sobe = fase === 'maduro' ? 0 : 0.065;
+      fileiras(f, (fase === 'maduro' ? 0.2 : 0.27) * ralo, (x, y, s) => { const t = sorte(s * 1e6 | 0, 3) - 0.5; poe(malhas[fase], x + t * 0.07, y + (s - 0.5) * 0.07, s, cresce * (0.85 + s * 0.3), null, sobe); });
+    }
+    for (const m of montes.values()) for (const q of m.feixes) poe(malhas.colhido, q.x, q.y, q.s, 0.9 + q.s * 0.25);
+    for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  }
   const montes = new Map();                                     // por campo: os feixes que ninguem pegou ainda
   return {
     grupo,
@@ -102,21 +118,16 @@ export function criarPlantas(terreno) {
     levar(f) { if (!f) return; const m = montes.get(f.campo); if (m) m.feixes = m.feixes.filter((q) => q !== f); marca = ''; if (ultimo) this.atualizar(ultimo); },
     atualizar(mundo) {
       ultimo = mundo;
-      const nova = mundo.campos.map((f) => `${f.id},${f.x},${f.y},${f.estagio},${Math.round((f.crescimento ?? 0) * 12)},${Math.ceil(30 * (f.feixes || 0) / (f.colheita || 1))}`).join(';');
-      if (nova === marca) return; marca = nova;
-      for (const m of Object.values(malhas)) m.count = 0;
-      for (const f of mundo.campos) {
-        const fase = FASE[f.estagio]; if (fase !== 'colhido' && montes.has(f.id)) montes.get(f.id).antigo = true;
-        beirada(f);
-        if (!fase) { if (f.estagio === 'preparo') leiras(f, '#e6d8cc'); else descanso(f); continue; }
-        if (fase === 'colhido') { colhido(f); continue; }
-        if (fase !== 'maduro') leiras(f, '#ffffff');
-        // dentro da fase a planta ainda cresce um pouco, quando a simulacao informa
-        const cresce = f.crescimento == null ? 1 : 0.8 + ((f.crescimento * 3) % 1) * 0.35, sobe = fase === 'maduro' ? 0 : 0.065;
-        fileiras(f, fase === 'maduro' ? 0.2 : 0.27, (x, y, s) => { const t = sorte(s * 1e6 | 0, 3) - 0.5; poe(malhas[fase], x + t * 0.07, y + (s - 0.5) * 0.07, s, cresce * (0.85 + s * 0.3), null, sobe); });
-      }
-      for (const m of montes.values()) for (const q of m.feixes) poe(malhas.colhido, q.x, q.y, q.s, 0.9 + q.s * 0.25);
-      for (const m of Object.values(malhas)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      for (const f of mundo.campos) if (f.estagio === 'colhido') amontoar(f); else if (montes.has(f.id)) montes.get(f.id).antigo = true;
+      const nova = mundo.campos.map((f) => `${f.id},${f.x},${f.y},${f.largura}x${f.altura},${f.estagio},${Math.round((f.crescimento ?? 0) * 12)}`).join(';') + [...montes.values()].map((m) => m.feixes.length);
+      if (nova !== marca) { marca = nova; desenhar(); }
+    },
+    /** So os campos perto da vista tem pes plantados; de longe eles ficam mais ralos. */
+    quadro(vao, centro) {
+      if (!ultimo) return; const longe = vao > (vista.longe ? 40 : 45), perto = new Set(), r = vao * 1.15 + 8;
+      for (const f of ultimo.campos) if (Math.abs(f.x + f.largura / 2 - N / 2 - centro.x) < r && Math.abs(f.y + f.altura / 2 - N / 2 - centro.z) < r) perto.add(f.id);
+      if (longe === vista.longe && perto.size === vista.perto.size && [...perto].every((id) => vista.perto.has(id))) return;
+      vista = { longe, perto }; desenhar();
     },
   };
 }

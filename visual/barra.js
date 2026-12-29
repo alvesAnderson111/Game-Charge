@@ -9,6 +9,7 @@ const ICONE = {
   comida: ['............', '.....g......', '....g.......', '..vvgvv.....', '.vcvvvvv.aa.', '.vvvvvvvaaaa', '.vvvvvvvaaaa', '..vvvvv..aa.', 'llllllllllll', '.lmlmlmlmll.', '.lmlmlmlmll.', '..llllllll..'],
   madeira: ['............', '....tttttt..', '...tttttteee', '...ttttteeee', '....ttttteee', '.tttttt.....', 'ttttteee.ttt', 'tttteeeetttt', 'ttttteeettte', '.tttttt..tte', '............', '............'],
   rebanho: ['............', '............', '...ccccccc..', '..ccccccccc.', 'kkcccccccccc', 'kkkccccccccc', 'kkkccccccccc', '.kccccccccc.', '...ccccccc..', '...k.k.k.k..', '...k.k.k.k..', '............'],
+  pedra: ['............', '............', '.....sss....', '....scccs...', '...scssss...', '...ssssssk..', '..ssssskkk..', '.scsssskscs.', 'scssssksssss', 'ssssskkssssk', 'kkkkkkkkkkkk', '............'],
   cronica: ['............', '.vvvvvvvvv..', '.vccccccccv.', '.vcmmmmmccv.', '.vccccccccv.', '.vcmmmmcccv.', '.vccccccccv.', '.vcmmmmmccv.', '.vccccccccv.', '.vvvvvvvvvv.', '..ccccccccc.', '............'],
   arvore: ['....ffff....', '..ffggggff..', '.fggvggggff.', 'fgggggggvggf', 'fgvgggggggff', '.fgggvggggf.', '..ffgggfff..', '....gmmg....', '.....mm.....', '.....mm.....', '....mmmm....', '............'],
   graficos: ['............', 'm........vv.', 'm........vv.', 'm........vv.', 'm....aa..vv.', 'm....aa..vv.', 'm....aa..vv.', 'm.zz.aa..vv.', 'm.zz.aa..vv.', 'm.zz.aa..vv.', 'mmmmmmmmmmmm', '............'],
@@ -39,7 +40,7 @@ export function criarBarra({ aoAbrir, existe }) {
   const $ = (id) => document.getElementById(id), tempo = icone('sol'), numeros = {};
   $('ceu').append(tempo);
   for (const b of document.querySelectorAll('#barra [data-icone]')) b.prepend(icone(b.dataset.icone));
-  for (const [n, nome] of [['gente', 'Gente'], ['comida', 'Comida'], ['madeira', 'Madeira'], ['rebanho', 'Rebanho']]) {
+  for (const [n, nome] of [['gente', 'Gente'], ['comida', 'Comida'], ['madeira', 'Madeira'], ['pedra', 'Pedra'], ['rebanho', 'Rebanho']]) {
     const d = document.createElement('div'), v = document.createElement('b'), r = document.createElement('small'); r.textContent = nome; d.className = 'numero'; d.append(icone(n), v, r); $('numeros').append(d); numeros[n] = { d, v };
   }
 
@@ -84,7 +85,15 @@ export function criarBarra({ aoAbrir, existe }) {
       por('gente', n, `${mundo.porte[0].toUpperCase()}${mundo.porte.slice(1)} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${mundo.chefe ? `, chefe: ${mundo.chefe.nome}` : ''}`);
       por('comida', dias > 999 ? '999+ dias' : `${dias} ${dias === 1 ? 'dia' : 'dias'}`, `${inteiro.format(comida)} rações guardadas`);
       por('madeira', `${inteiro.format(mundo.recursos.madeira)} m³`, 'Madeira guardada pela vila');
+      numeros.pedra.d.hidden = mundo.recursos.pedra == null; por('pedra', inteiro.format(mundo.recursos.pedra || 0), 'Blocos de pedra guardados pela vila');
       por('rebanho', inteiro.format((R.vacas || 0) + (R.ovelhas || 0)), `${Math.round(R.vacas || 0)} vacas e ${Math.round(R.ovelhas || 0)} ovelhas`);
+      // a proxima obra que a vila decidiu fazer
+      const p = mundo.plano, falta = [p?.falta?.madeira > 0 && `${inteiro.format(Math.ceil(p.falta.madeira))} m³ de madeira`, p?.falta?.pedra > 0 && `${inteiro.format(Math.ceil(p.falta.pedra))} de pedra`].filter(Boolean);
+      $('plano').hidden = !p;
+      if (p) {
+        $('plano-nome').textContent = p.nome; $('plano-motivo').textContent = p.motivo || ''; $('plano-falta').textContent = falta.length ? `Falta juntar ${falta.join(' e ')}` : 'Já tem todo o material';
+        $('plano-vontade').value = p.vontade ?? 0; $('plano-vontade').title = `Vontade da vila: ${Math.round(p.vontade ?? 0)}%`;
+      }
     },
   };
 }

@@ -2,14 +2,17 @@
 import { linhaDe } from './linhagem.js';
 import { chance, embaralhar, inteiro, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
+import { velar } from './cemiterio.js';
 import { casaComEspaco, ocuparCasa } from './construcao.js';
 import {
   buscarPessoa, idade, idadeEmDias, indice, lotacao, nomeCompleto, novoId, primeiraVez, registrar,
 } from './estado.js';
-import { riscoDaDoenca } from './doencas.js';
-import { TRACOS, criarMente, lembrar, sentimento, sentirPerda } from './mente.js';
-import { patronimico, sortearFamilia, sortearNome } from './nomes.js';
+import { adoecerSozinho } from './doencas.js';
+import { fraseDaMorte, morreHoje } from './mortes.js';
+import { criarMente, lembrar, sentimento, sentirPerda } from './mente.js';
+import { patronimico, sortearFamilia, sortearNome, sortearPai } from './nomes.js';
 import { parentesco } from './parentesco.js';
+import { diferenca } from './tracos.js';
 
 const DIAS_ENTRE_PARTOS = 540;
 const ANOS_LEMBRANCA = 130; // depois disso um morto sai da árvore genealógica
@@ -18,7 +21,7 @@ export function criarPessoa(mundo, dados) {
   const pessoa = {
     id: novoId(mundo),
     nome: dados.nome ?? sortearNome(mundo, dados.sexo, dados.evitar),
-    patronimico: dados.patronimico ?? patronimico(sortearNome(mundo, 'M'), dados.sexo),
+    patronimico: dados.patronimico ?? patronimico(sortearPai(mundo), dados.sexo),
     familia: dados.familia,
     sexo: dados.sexo,
     nascimento: dados.nascimento,
@@ -49,7 +52,11 @@ export function criarPessoa(mundo, dados) {
     x: mundo.centro.x, y: mundo.centro.y,
     trabalhoX: mundo.centro.x, trabalhoY: mundo.centro.y,
   };
-  if (pessoa.idade >= 15) pessoa.habilidades[pessoa.talento] = inteiro(mundo, 30, 65);
+  if (pessoa.idade >= 15) {
+    // Quem já chega adulto traz o que sabe e a ferramenta que usa.
+    pessoa.habilidades[pessoa.talento] = inteiro(mundo, 30, 65);
+    pessoa.ferramenta = inteiro(mundo, 45, 90);
+  }
   mundo.pessoas.push(pessoa);
   indice(mundo).porId.set(pessoa.id, pessoa);
   return pessoa;
@@ -108,66 +115,44 @@ function chanceDeParto(mundo, mulher) {
   const { primeiroFilho, ultimoFilho, filhoTardio, chanceTardia, fertilidade } = mundo.configuracao.populacao;
   if (anos < primeiroFilho || anos > filhoTardio) return 0;
   if (mulher.ultimoParto != null && mundo.diaTotal - mulher.ultimoParto < DIAS_ENTRE_PARTOS) return 0;
-  const porIdade = anos > ultimoFilho ? chanceTardia : anos < 30 ? 0.45 : 0.45 - (anos - 30) * 0.035;
+  const porIdade = anos > ultimoFilho ? chanceTardia : anos < 30 ? 0.36 : 0.36 - (anos - 30) * 0.028;
   const aperto = Math.max(0.15, 1 - lotacao(mundo) ** 3 * 0.75);
   return (porIdade * mulher.vigor * aperto * (1 - mulher.fome * 0.8) * fertilidade) / DIAS_POR_ANO;
 }
 
-function riscoAnual(anos) {
-  if (anos < 1) return 0.11;
-  if (anos < 5) return 0.022;
-  if (anos < 15) return 0.005;
-  if (anos < 50) return 0.008;
-  return Math.min(1.5, 0.008 * Math.exp((anos - 50) * 0.095));
-}
-
-function chanceDeMorrer(mundo, pessoa) {
-  const { mortalidade, anosProtegidos } = mundo.configuracao.populacao;
-  let risco = (riscoAnual(pessoa.idade) / pessoa.vigor) * mortalidade * (1 + pessoa.fome * 5 + pessoa.frio * 3);
-  const fragil = pessoa.idade < 5 || pessoa.idade > 60;
-  if (mundo.estacao === 'inverno' && fragil) risco *= 1.4;
-  if (pessoa.humor < 30) risco *= 1.3; // a tristeza também adoece
-  if (pessoa.fundador && mundo.ano <= anosProtegidos) risco *= 0.05;
-  return risco / DIAS_POR_ANO + riscoDaDoenca(pessoa);
-}
+/** Nos primeiros anos da vila, a sorte guarda os fundadores. */
+const protegido = (mundo) => (p) => p.fundador && mundo.ano <= mundo.configuracao.populacao.anosProtegidos;
 
 export function viverODia(mundo) {
   const falecidos = [];
   const partos = [];
+  const guardado = protegido(mundo);
+  adoecerSozinho(mundo, guardado);
   for (const pessoa of mundo.pessoas) {
     if (idadeEmDias(mundo, pessoa) % DIAS_POR_ANO === 0) pessoa.idade = idade(mundo, pessoa);
-    if (chance(mundo, chanceDeMorrer(mundo, pessoa))) falecidos.push(pessoa);
+    const causa = morreHoje(mundo, pessoa, guardado(pessoa));
+    if (causa) falecidos.push([pessoa, causa]);
     else {
       const parto = chanceDeParto(mundo, pessoa);
       if (parto > 0 && chance(mundo, parto)) partos.push(pessoa);
     }
   }
   for (const mae of partos) nascer(mundo, mae);
-  for (const pessoa of falecidos) morrer(mundo, pessoa);
+  for (const [pessoa, causa] of falecidos) morrer(mundo, pessoa, causa);
 }
 
-function causaDaMorte(mundo, pessoa) {
-  if (pessoa.doenca) return pessoa.doenca.nome;
-  if (pessoa.fome > 0.25) return 'fome';
-  if (pessoa.frio > 0.3) return 'frio';
-  if (pessoa.idade >= 65) return 'velhice';
-  const { ultimoParto } = pessoa;
-  if (ultimoParto != null && mundo.diaTotal - ultimoParto < 30) return 'complicações do parto';
-  const adulto = pessoa.idade >= 15;
-  if (adulto && chance(mundo, 0.1 + pessoa.tracos.coragem / 400)) return 'acidente';
-  return 'doença';
-}
-
-export function morrer(mundo, pessoa) {
-  pessoa.causa = causaDaMorte(mundo, pessoa);
-  if (mundo.surto && pessoa.doenca?.nome === mundo.surto.nome) mundo.surto.mortes++;
+export function morrer(mundo, pessoa, causa) {
+  const amigos = new Set(mundo.pessoas.filter((p) => sentimento(p, pessoa) >= 40).map((p) => p.id));
+  pessoa.causa = causa;
+  if (mundo.surto && causa === mundo.surto.nome) mundo.surto.mortes++;
   sair(mundo, pessoa);
   mundo.estatisticas.mortes++;
   sentirPerda(mundo, pessoa);
+  velar(mundo, pessoa, amigos);
   const { idade: anos } = pessoa;
   const texto = anos < 1
-    ? `${pessoa.nome}, bebê da família ${pessoa.familia}, não resistiu.`
-    : `Morreu ${nomeCompleto(pessoa)}, aos ${anos} ano${anos === 1 ? '' : 's'}.`;
+    ? `${pessoa.nome}, bebê da família ${pessoa.familia}, morreu ${fraseDaMorte(pessoa)}.`
+    : `Morreu ${nomeCompleto(pessoa)}, aos ${anos} ano${anos === 1 ? '' : 's'}, ${fraseDaMorte(pessoa)}.`;
   registrar(mundo, 'morte', texto, { pessoas: [pessoa.id] });
   if (pessoa.fundador && !mundo.pessoas.some((p) => p.fundador)) {
     registrar(mundo, 'fundadores', `Com ${nomeCompleto(pessoa)} se foi o último dos fundadores.`, { marco: true, pessoas: [pessoa.id] });
@@ -208,7 +193,7 @@ export const parentesProximos = (mundo, a, b) =>
 export function afinidade(mundo, a, b) {
   const convivencia = (sentimento(a, b) + sentimento(b, a)) / 2;
   const idadeProxima = 20 - Math.abs(a.idade - b.idade) * 2;
-  const temperamento = 25 - TRACOS.reduce((s, t) => s + Math.abs(a.tracos[t] - b.tracos[t]), 0) / TRACOS.length;
+  const temperamento = (28 - diferenca(a, b)) * 1.6; // os parecidos se procuram
   const criadosJuntos = a.maeId != null && a.maeId === b.maeId ? 150 : 0;
   return convivencia * 0.6 + idadeProxima + temperamento - criadosJuntos;
 }
@@ -334,7 +319,7 @@ export function partirDaVila(mundo) {
   if (pressao <= 0 || mundo.pessoas.length < 20) return;
   for (const jovem of mundo.pessoas.filter((p) => p.conjugeId == null && p.idade >= 17 && p.idade <= 35 &&
     p.id !== mundo.escriba.titularId)) {
-    const vontade = 0.4 + (jovem.tracos.coragem + jovem.tracos.curioso) / 160;
+    const vontade = 0.4 + (jovem.tracos.coragem + jovem.tracos.ambicao) / 160;
     if (!chance(mundo, Math.min(0.5, pressao * 0.5 * vontade))) continue;
     sair(mundo, jovem);
     jovem.partiu = true;

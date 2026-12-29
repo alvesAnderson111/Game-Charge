@@ -79,7 +79,7 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   const texto = readFileSync(new URL('mundo-versao-1.json', import.meta.url), 'utf8');
   const antes = JSON.parse(texto);
   const mundo = carregar(texto, terreno);
-  assert.equal(mundo.versao, 8);
+  assert.equal(mundo.versao, 9);
   assert.equal(mundo.diaTotal, antes.diaTotal);
   assert.equal(mundo.inicioReal, antes.inicioReal);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), antes.pessoas.map((p) => p.id));

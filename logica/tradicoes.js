@@ -25,6 +25,9 @@ const FESTAS = {
 const DIA_SOLSTICIO = 110; // 21 de junho
 const DIA_JOL = 290; // 21 de dezembro
 
+/** Dias até a próxima festa de data marcada. */
+export const diasAteFesta = ({ dia }) => Math.min(...[DIA_SOLSTICIO, DIA_JOL].map((d) => (d - dia + 360) % 360));
+
 function festaDeHoje(mundo) {
   if (mundo.dia === DIA_SOLSTICIO) return FESTAS.verao;
   if (mundo.dia === DIA_JOL) return FESTAS.jol;

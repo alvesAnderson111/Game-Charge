@@ -21,6 +21,10 @@ svg text { font: 12px var(--lisa); fill: var(--fraca); font-variant-numeric: tab
 .dica { position: absolute; z-index: 1; pointer-events: none; padding: 6px 10px; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .dica div::before, .legenda span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--cor); }
 .legenda { display: flex; gap: 16px; margin: 2px 0 8px; font-size: 14px; color: var(--fraca); min-height: 34px; align-items: center; }
+.barras { display: grid; gap: 9px; margin: 6px 0 8px; font-size: 14px; }
+.barras div { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.barras span:nth-child(2) { font-variant-numeric: tabular-nums; }
+.barras i { grid-column: 1 / -1; height: 8px; border-radius: 0 4px 4px 0; background: var(--serie-1); min-width: 2px; }
 details { margin-top: 20px; }
 summary { cursor: pointer; }
 .rolagem { overflow-x: auto; max-height: 420px; }
@@ -41,7 +45,7 @@ th:first-child, td:first-child { text-align: left; }
   <details><summary>Ver os números em tabela</summary><div class="rolagem"><table id="tabela"></table></div></details>
 </div>
 <script type="module">
-import { DIAS_POR_ANO, comidaTotal, consumoDiario, dataDoDia } from './logica/index.js';
+import { DIAS_POR_ANO, TEMPERAMENTO, comidaTotal, consumoDiario, dataDoDia, faltasDaVila, grupoDaMorte } from './logica/index.js';
 import { $, criar, manterVivo, viverAteAgora } from './paginas/comum.js';
 
 const ESQUERDA = 60;
@@ -63,6 +67,29 @@ const GRAFICOS = [
     destaque: (m) => [numero.format(comidaTotal(m)), `rações hoje, o bastante para ${numero.format(comidaTotal(m) / consumoDiario(m))} dias`] },
   { titulo: 'Madeira no depósito', series: [{ campo: 'madeira', nome: 'm³' }], destaque: (m) => [numero.format(m.recursos.madeira), 'm³ hoje'] },
   { titulo: 'Nascimentos e mortes', soAnual: true, series: [{ campo: 'nascimentos', nome: 'nascimentos' }, { campo: 'mortes', nome: 'mortes' }] },
+];
+
+const OBRAS = { casa: 'Casa', poco: 'Poço', pier: 'Píer', armazem: 'Armazém', curral: 'Curral', celeiro: 'Celeiro', cemiterio: 'Cemitério', sauna: 'Casa de banhos', oficina: 'Oficina', salao: 'Salão', igreja: 'Templo' };
+const contar = (lista, de) => [...Map.groupBy(lista, de)].map(([nome, l]) => [nome, l.length]).toSorted((a, b) => b[1] - a[1]);
+const porCento = (n, total) => `${Math.round((100 * n) / total)}%`;
+
+/** Comparações de hoje, em barras: { frase, linhas: [nome, tamanho 0..1, texto] }. */
+const BARRAS = [
+  { titulo: 'Do que se morre', vazio: 'Ninguém morreu ainda.', ler(m) {
+    const mortos = m.mortos.filter((p) => !p.partiu);
+    const grupos = contar(mortos, grupoDaMorte);
+    const velhos = mortos.filter((p) => p.idade >= 60).length;
+    return { frase: `${mortos.length} mortes lembradas, ${velhos} delas depois dos 60 anos`, linhas: grupos.map(([nome, n]) => [nome, n / grupos[0][1], `${n} (${porCento(n, mortos.length)})`]) };
+  } },
+  { titulo: 'O que a vila quer construir', vazio: 'Hoje não falta nada.', ler(m) {
+    const faltas = faltasDaVila(m).filter((f) => f.vontade >= 10).slice(0, 7);
+    return { frase: m.plano ? `Próxima obra: ${m.plano.nome}` : 'A partir de 50% começam a juntar o material', linhas: faltas.map((f) => [OBRAS[f.tipo], f.vontade / 100, `${f.vontade}%`]) };
+  } },
+  { titulo: 'O traço mais forte de cada morador', vazio: 'Ninguém mora aqui.', ler(m) {
+    const forte = (p) => Object.keys(TEMPERAMENTO).reduce((a, b) => (p.tracos[b] > p.tracos[a] ? b : a));
+    const linhas = contar(m.pessoas, forte);
+    return { frase: 'Quantos se destacam em cada um', linhas: linhas.map(([t, n]) => [TEMPERAMENTO[t].nome, n / linhas[0][1], `${n} (${porCento(n, m.pessoas.length)})`]) };
+  } },
 ];
 
 let mundo;
@@ -191,7 +218,27 @@ const quadros = GRAFICOS.map((g) => {
   return { g, valor, area, figura };
 });
 
+const quadrosDeBarras = BARRAS.map((b) => {
+  const frase = criar('p', { className: 'fraco' });
+  const area = criar('div', { className: 'barras' });
+  $('graficos').append(criar('figure', {}, criar('h2', { textContent: b.titulo }), frase, area));
+  return { b, frase, area };
+});
+
+function mostrarBarras() {
+  for (const { b, frase, area } of quadrosDeBarras) {
+    const { frase: texto, linhas } = b.ler(mundo);
+    frase.textContent = linhas.length ? texto : b.vazio;
+    area.replaceChildren(...linhas.map(([nome, tamanho, valor]) => {
+      const barra = criar('i');
+      barra.style.width = `${Math.max(0, tamanho * 100)}%`;
+      return criar('div', {}, criar('span', { textContent: nome }), criar('span', { textContent: valor }), barra);
+    }));
+  }
+}
+
 function mostrarTudo() {
+  mostrarBarras();
   modo ??= mundo.historico.length >= 5 ? 'anual' : 'mensal';
   for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
   $('agora').textContent = `Hoje é ${dataDoDia(mundo.dia).texto} do ano ${mundo.ano}. Um mês da vila dura 4 minutos, e um ano, 48.`;

@@ -2,9 +2,11 @@
 import { sortear, chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { guardaVazia } from './armazem.js';
+import { abrirTumulos } from './cemiterio.js';
 import { faltaMaterial } from './carga.js';
 import { lembrar, produtividade } from './mente.js';
-import { faltasDaVila } from './necessidades.js';
+import { VONTADE_DE_CONSTRUIR, faltasDaVila } from './necessidades.js';
+import { pedraReservada } from './pedreira.js';
 import {
   VIZINHOS, buscarCaminho, celulaDaPorta, celulaEm, ligadaAoCentro, regiaoDoCentro, regioes,
 } from './passagem.js';
@@ -17,26 +19,33 @@ import { trabalhandoNaObra } from './turno.js';
 const RAIO_NUCLEO = 13; // perto do centro o chão é reservado para casas
 const RAIO_BUSCA = 60;
 const LADO_CAMPO = 4;
+export const CELULAS_POR_CAMPO = LADO_CAMPO * LADO_CAMPO; // a medida de um campo
+const LADO_MAXIMO = 10;
+const CAMPOS_ANTES_DE_AMPLIAR = 3; // com três já há rodízio; daí em diante a terra cresce no mesmo lugar
+const CURRAL_MAXIMO = 14;
+const COMPRIDO_DEMAIS = 2.2; // vezes a largura
 const VAO_MAXIMO = 8; // células de água que uma ponte vence
 const TERRA_QUE_VALE_PONTE = 300; // células boas do outro lado
 const DIAS_MINIMOS_DE_OBRA = 24; // com gente no canteiro; são três turnos, uns 60 dias do calendário
 const RENDE_NO_TURNO = 4.5; // o turno útil é um quarto do dia de luz: o que se faz nele vale pelo resto
 
+/** madeira em m³; pedra em blocos, para o alicerce. */
 export const PROJETOS = {
-  casa: { madeira: 30, trabalho: 120, nome: 'uma casa' },
-  armazem: { madeira: 45, trabalho: 200, nome: 'um armazém' },
-  celeiro: { madeira: 40, trabalho: 180, nome: 'um celeiro' },
+  casa: { madeira: 30, pedra: 6, trabalho: 120, nome: 'uma casa' },
+  armazem: { madeira: 45, pedra: 18, trabalho: 200, nome: 'um armazém' },
+  celeiro: { madeira: 40, pedra: 15, trabalho: 180, nome: 'um celeiro' },
   pier: { madeira: 20, trabalho: 90, nome: 'um píer' },
-  oficina: { madeira: 40, trabalho: 200, nome: 'uma oficina' },
-  ponte: { madeira: 60, trabalho: 260, nome: 'uma ponte' },
-  igreja: { madeira: 120, trabalho: 700, nome: 'um templo de madeira' },
-  poco: { madeira: 8, trabalho: 70, nome: 'um poço', lado: 1 },
+  oficina: { madeira: 40, pedra: 21, trabalho: 200, nome: 'uma oficina' },
+  ponte: { madeira: 60, pedra: 24, trabalho: 260, nome: 'uma ponte' },
+  igreja: { madeira: 120, pedra: 60, trabalho: 700, nome: 'um templo de madeira' },
+  poco: { madeira: 8, pedra: 15, trabalho: 70, nome: 'um poço', lado: 1 },
   curral: { madeira: 24, trabalho: 80, nome: 'um curral', lado: 3 },
-  sauna: { madeira: 35, trabalho: 160, nome: 'uma casa de banhos' },
-  salao: { madeira: 80, trabalho: 420, nome: 'um salão' },
+  cemiterio: { madeira: 10, pedra: 18, trabalho: 90, nome: 'um cemitério', lado: 4 },
+  sauna: { madeira: 35, pedra: 15, trabalho: 160, nome: 'uma casa de banhos' },
+  salao: { madeira: 80, pedra: 36, trabalho: 420, nome: 'um salão' },
 };
 
-function areaServe(mundo, area, folga) {
+function areaServe(mundo, area, folga, dono = null) {
   const { terreno } = mundo;
   const { ocupacao } = indice(mundo);
   const mapa = regioes(mundo);
@@ -52,16 +61,46 @@ function areaServe(mundo, area, folga) {
     maior = Math.max(maior, terreno.elevacao[celula]);
   }
   if (maior - menor > 2.5 * Math.max(area.largura, area.altura)) return false;
+  // Em cima de uma jazida não se constrói nem se planta.
+  if (mundo.jazidas.some((j) => j.x > area.x - 1 && j.y > area.y - 1 && j.x < area.x + area.largura + 1 && j.y < area.y + area.altura + 1)) return false;
   if (folga) {
     const entorno = {
       x: area.x - folga, y: area.y - folga,
       largura: area.largura + 2 * folga, altura: area.altura + 2 * folga,
     };
     for (const celula of celulasDe(terreno.largura, entorno)) {
-      if (ocupacao[celula] === CONSTRUCAO) return false;
+      if (ocupacao[celula] === CONSTRUCAO && !(dono && contem(dono, celula, terreno.largura))) return false;
     }
   }
   return true;
+}
+
+const contem = (area, celula, larguraMapa) => {
+  const [x, y] = [celula % larguraMapa, Math.floor(celula / larguraMapa)];
+  return x >= area.x && y >= area.y && x < area.x + area.largura && y < area.y + area.altura;
+};
+
+/** A melhor faixa de chão encostada em `area` para ela crescer: { faixa, uniao }, ou null. */
+function faixaParaCrescer(mundo, area, { passo, maximo, folga, custo }) {
+  let melhor = null;
+  let menor = Infinity;
+  const { x, y, largura, altura } = area;
+  for (let fundo = passo; fundo >= 2; fundo--) {
+    for (const [faixa, l, a] of [
+      [{ x, y: y - fundo, largura, altura: fundo }, largura, altura + fundo],
+      [{ x, y: y + altura, largura, altura: fundo }, largura, altura + fundo],
+      [{ x: x - fundo, y, largura: fundo, altura }, largura + fundo, altura],
+      [{ x: x + largura, y, largura: fundo, altura }, largura + fundo, altura],
+    ]) {
+      if (Math.max(l, a) > maximo || Math.max(l, a) / Math.min(l, a) > COMPRIDO_DEMAIS) continue;
+      if (!areaServe(mundo, faixa, folga, area)) continue;
+      const uniao = { x: Math.min(x, faixa.x), y: Math.min(y, faixa.y), largura: l, altura: a };
+      const valor = custo(faixa, uniao);
+      if (valor < menor) [menor, melhor] = [valor, { faixa, uniao }];
+    }
+    if (melhor) return melhor;
+  }
+  return null;
 }
 
 function melhorLugar(mundo, largura, altura, folga, custo) {
@@ -90,13 +129,14 @@ function mediaNaArea(mundo, area, valores) {
   return soma / (area.largura * area.altura);
 }
 
-function lugarParaConstrucao(mundo, tipo) {
+function lugarParaConstrucao(mundo, tipo, tamanho) {
   // Edifícios públicos disputam o centro; casas aceitam ficar um pouco mais longe.
   const irregular = tipo === 'casa' ? 5 : 1;
   const minimo = tipo === 'casa' ? 3.5 : 2.5;
-  const { lado = 2 } = PROJETOS[tipo];
+  const lado = tamanho ?? PROJETOS[tipo].lado ?? 2;
   const iguais = mundo.construcoes.filter((c) => c.tipo === tipo && tipo !== 'casa');
-  const longe = tipo === 'curral' ? 10 : 0; // cheiro de bicho, só na beira da vila
+  // Cheiro de bicho e descanso dos mortos, só na beira da vila.
+  const longe = tipo === 'curral' ? 10 : tipo === 'cemiterio' ? 14 : 0;
   return melhorLugar(mundo, lado, lado, 2, (area, distancia) =>
     distancia +
     (distancia < longe ? 40 : 0) +
@@ -227,9 +267,9 @@ function limparMata(mundo, area) {
 }
 
 /** Abre uma obra. Devolve null se não houver lugar. */
-export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
+export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null } = {}) {
   const escolher = { pier: lugarParaPier, ponte: lugarParaPonte }[tipo];
-  const lugar = escolher ? escolher(mundo) : lugarParaConstrucao(mundo, tipo);
+  const lugar = amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : lugarParaConstrucao(mundo, tipo, lado);
   if (!lugar) return null;
   const rotacao = lugar.rotacao ?? escolherRotacao(mundo, lugar);
   const obra = {
@@ -239,6 +279,11 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
     fase: pronta ? 3 : 1, // 1 tábuas no chão, 2 vigas e portas, 3 em pé
     fasesPagas: pronta ? 3 : 0, // a madeira de cada fase chega antes de ela começar
     material: 0, // m³ já trazidos para a próxima fase
+    pedraFalta: pronta ? 0 : PROJETOS[tipo].pedra ?? 0, // blocos do alicerce que ainda não chegaram
+    pedra: 0, // blocos já no canteiro e ainda não assentados
+    ...(tipo === 'cemiterio' ? { tumulos: [] } : {}),
+    ...(amplia ? { ampliaId: amplia.id } : {}),
+    ...(tipo === 'curral' && lado ? { muda: true } : {}), // o rebanho todo vem para cá, e as cercas velhas são desfeitas
     anoConstrucao: mundo.ano,
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
@@ -253,6 +298,37 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false } = {}) {
   obra.rota = tracarTrilha(mundo, celulaDaPorta(mundo, obra));
   refazerOcupacao(mundo);
   return obra;
+}
+
+/** Curral e cemitério crescem por um lado de cada vez, quase dobrando. */
+function faixaDaCerca(mundo, curral) {
+  return faixaParaCrescer(mundo, curral, {
+    passo: Math.min(7, Math.max(3, Math.min(curral.largura, curral.altura))), maximo: CURRAL_MAXIMO, folga: 1,
+    custo: (faixa, uniao) => (Math.max(uniao.largura, uniao.altura) / Math.min(uniao.largura, uniao.altura)) * 10 +
+      mediaNaArea(mundo, faixa, mundo.madeira) / 10 -
+      Math.hypot(faixa.x + faixa.largura / 2 - mundo.centro.x, faixa.y + faixa.altura / 2 - mundo.centro.y) * 0.2,
+  })?.faixa ?? null;
+}
+export const podeAmpliar = (mundo, cercado) => faixaDaCerca(mundo, cercado) !== null;
+
+/** A cerca nova ficou pronta: as duas viram uma só, e a porteira se ajeita. */
+function juntarCerca(mundo, obra) {
+  const curral = mundo.construcoes.find((c) => c.id === obra.ampliaId);
+  if (!curral) return false;
+  mundo.construcoes = mundo.construcoes.filter((c) => c !== obra);
+  const [x, y] = [Math.min(curral.x, obra.x), Math.min(curral.y, obra.y)];
+  Object.assign(curral, {
+    largura: Math.max(curral.x + curral.largura, obra.x + obra.largura) - x,
+    altura: Math.max(curral.y + curral.altura, obra.y + obra.altura) - y, x, y, rota: [],
+  });
+  for (const p of mundo.pessoas) if (p.obraId === obra.id) p.obraId = null;
+  refazerOcupacao(mundo);
+  curral.rotacao = escolherRotacao(mundo, curral);
+  curral.rota = tracarTrilha(mundo, celulaDaPorta(mundo, curral));
+  refazerOcupacao(mundo);
+  registrar(mundo, 'obra', curral.tipo === 'curral' ? 'O curral ficou maior, e o rebanho tem mais chão.' : 'O cemitério ficou maior.', { lugar: { x, y } });
+  if (curral.tipo === 'cemiterio') abrirTumulos(mundo);
+  return true;
 }
 
 /** O chão perto da praça onde a vila empilha o que ainda não tem telhado. */
@@ -287,6 +363,77 @@ export function abrirCampo(mundo) {
   return campo;
 }
 
+const tamanhoDe = (area) => (area.largura * area.altura) / CELULAS_POR_CAMPO;
+/** Quanta terra a vila tem, em campos de 4 por 4. */
+export const terraLavrada = (mundo) => mundo.campos.reduce((soma, c) => soma + tamanhoDe(c), 0);
+export { tamanhoDe as tamanhoDoCampo };
+
+/** Faz crescer um campo que já existe, o menor primeiro. Devolve o quanto cresceu, ou 0. */
+export function ampliarCampo(mundo) {
+  const { fertilidade } = mundo.terreno;
+  let melhor = null;
+  let menor = Infinity;
+  for (const campo of mundo.campos) {
+    const lado = faixaParaCrescer(mundo, campo, {
+      passo: 2, maximo: LADO_MAXIMO, folga: 0,
+      custo: (faixa, uniao) => (100 - mediaNaArea(mundo, faixa, fertilidade)) * 0.5 + mediaNaArea(mundo, faixa, mundo.madeira) * 0.15 +
+        (Math.max(uniao.largura, uniao.altura) / Math.min(uniao.largura, uniao.altura)) * 4 +
+        (Math.hypot(faixa.x + faixa.largura / 2 - mundo.centro.x, faixa.y + faixa.altura / 2 - mundo.centro.y) < RAIO_NUCLEO ? 25 : 0),
+    });
+    if (!lado) continue;
+    const nota = tamanhoDe(campo) * 6 + (100 - mediaNaArea(mundo, lado.faixa, fertilidade)) * 0.5;
+    if (nota < menor) [menor, melhor] = [nota, { campo, ...lado }];
+  }
+  if (!melhor) return 0;
+  const { campo, faixa, uniao } = melhor;
+  limparMata(mundo, faixa);
+  Object.assign(campo, uniao, { fertilidade: Math.round(mediaNaArea(mundo, uniao, fertilidade)) });
+  refazerOcupacao(mundo);
+  return tamanhoDe(faixa);
+}
+
+/** Muitos campos miúdos dão mais caminhada: aumenta um e deixa o mais longe voltar ao mato. */
+export function juntarCampos(mundo) {
+  if (mundo.campos.length <= CAMPOS_ANTES_DE_AMPLIAR + 1) return false;
+  const longe = (c) => Math.hypot(c.x + c.largura / 2 - mundo.centro.x, c.y + c.altura / 2 - mundo.centro.y);
+  const menor = Math.min(...mundo.campos.map(tamanhoDe));
+  const sai = mundo.campos.filter((c) => tamanhoDe(c) === menor).toSorted((a, b) => longe(b) - longe(a))[0];
+  mundo.campos = mundo.campos.filter((c) => c !== sai);
+  let cresceu = 0;
+  while (cresceu < menor) {
+    const mais = ampliarCampo(mundo);
+    if (!mais) break;
+    cresceu += mais;
+  }
+  if (!cresceu) mundo.campos.push(sai);
+  refazerOcupacao(mundo);
+  return cresceu > 0;
+}
+
+/** Perde duas fileiras do lado de fora; o que fica pequeno demais some. */
+export function encolherCampo(mundo) {
+  const longe = (c) => Math.hypot(c.x + c.largura / 2 - mundo.centro.x, c.y + c.altura / 2 - mundo.centro.y);
+  const campo = mundo.campos.toSorted((a, b) => longe(b) - longe(a))[0];
+  if (!campo) return;
+  const lado = campo.largura >= campo.altura ? 'largura' : 'altura';
+  if (campo[lado] - 2 < LADO_CAMPO && mundo.campos.length > CAMPOS_ANTES_DE_AMPLIAR) mundo.campos = mundo.campos.filter((c) => c !== campo);
+  else if (campo[lado] - 2 >= LADO_CAMPO) {
+    const eixo = lado === 'largura' ? 'x' : 'y';
+    if (campo[eixo] + campo[lado] / 2 < mundo.centro[eixo]) campo[eixo] += 2;
+    campo[lado] -= 2;
+  }
+  refazerOcupacao(mundo);
+}
+
+/** Mais terra: abre os primeiros campos e, depois, aumenta os que já tem. */
+export function aumentarTerra(mundo) {
+  if (mundo.campos.length >= CAMPOS_ANTES_DE_AMPLIAR) {
+    const cresceu = ampliarCampo(mundo);
+    if (cresceu) return { cresceu, novo: false };
+  }
+  return abrirCampo(mundo) ? { cresceu: 1, novo: true } : null;
+}
+
 /** Todo casal quer a própria casa; até ela ficar pronta, mora de favor. */
 export function casaisSemCasa(mundo) {
   const donos = new Set(mundo.construcoes.flatMap((c) => (c.tipo === 'casa' ? c.donos : [])));
@@ -313,12 +460,34 @@ export function planejarObras(mundo) {
 
   // Um teto para cada casal vem primeiro; depois, o que a vila mais sente falta.
   const [esposa] = casaisSemCasa(mundo);
-  const erguerCasa = () => esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 &&
-    iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
+  const pedraLivre = mundo.recursos.pedra - pedraReservada(mundo);
+  const podeCasa = esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 && pedraLivre >= PROJETOS.casa.pedra;
+  const erguerCasa = () => podeCasa && iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
+  mundo.plano = null;
   if (!emObra.some((c) => c.tipo === 'casa') && erguerCasa()) return;
-  for (const { tipo, motivo } of faltasDaVila(mundo)) {
-    if (mundo.recursos.madeira < PROJETOS[tipo].madeira * 0.6) continue;
-    const obra = iniciarObra(mundo, tipo);
+  if (esposa && !podeCasa) {
+    const { madeira, pedra, nome } = PROJETOS.casa;
+    mundo.plano = {
+      tipo: 'casa', nome, motivo: `${esposa.nome} e ${buscarPessoa(mundo, esposa.conjugeId).nome} ainda moram de favor.`, vontade: 90, madeira, pedra,
+      falta: { madeira: Math.ceil(Math.max(0, madeira * 0.5 - mundo.recursos.madeira)), pedra: Math.ceil(Math.max(0, pedra - pedraLivre)) },
+    };
+  }
+  // A vila escolhe a próxima obra pela vontade maior e só começa quando o material está junto.
+  for (const { tipo, motivo, vontade, ampliaId, lado } of faltasDaVila(mundo)) {
+    if (vontade < VONTADE_DE_CONSTRUIR) break;
+    if (emObra.some((c) => c.tipo === tipo)) continue;
+    const { madeira, pedra = 0, nome } = PROJETOS[tipo];
+    const falta = {
+      madeira: Math.ceil(Math.max(0, madeira * 0.6 - mundo.recursos.madeira)),
+      pedra: Math.ceil(Math.max(0, pedra - (mundo.recursos.pedra - pedraReservada(mundo)))),
+    };
+    if (falta.madeira || falta.pedra) {
+      mundo.plano ??= { tipo, nome: ampliaId ? `mais espaço no ${tipo === 'curral' ? 'curral' : 'cemitério'}` : nome, motivo, vontade, madeira, pedra, falta };
+      continue;
+    }
+    // Se falta juntar pedra para algo mais urgente, só passa na frente o que não gasta dela.
+    if (mundo.plano && pedra) continue;
+    const obra = iniciarObra(mundo, tipo, { amplia: ampliaId ? mundo.construcoes.find((c) => c.id === ampliaId) : null, lado });
     if (!obra) continue;
     registrar(mundo, 'necessidade', motivo, { lugar: { x: obra.x, y: obra.y } });
     return;
@@ -344,6 +513,7 @@ export function trabalharNasObras(mundo) {
     if (faltaMaterial(obra)) continue;
     obra.progresso = Math.min(1, obra.progresso + Math.min(trabalho / projeto.trabalho, 1 / DIAS_MINIMOS_DE_OBRA));
     obra.fase = faseDaObra(obra.progresso);
+    obra.pedra = Math.max(0, (projeto.pedra ?? 0) * (1 - obra.progresso * 3)); // vira alicerce na primeira fase
     if (obra.progresso < 0.9999 || obra.fasesPagas < 3) continue;
     obra.progresso = 1;
     obra.estado = 'pronta';
@@ -354,7 +524,23 @@ export function trabalharNasObras(mundo) {
   }
 }
 
+/** O rebanho muda de cerca: a madeira das velhas volta para a vila. */
+function desfazerCurraisVelhos(mundo, novo) {
+  const velhos = mundo.construcoes.filter((c) => c.tipo === 'curral' && c !== novo && c.estado === 'pronta');
+  if (!velhos.length) return;
+  mundo.recursos.madeira += velhos.length * PROJETOS.curral.madeira * 0.4;
+  mundo.construcoes = mundo.construcoes.filter((c) => !velhos.includes(c));
+  refazerOcupacao(mundo);
+}
+
 function concluir(mundo, obra) {
+  if (obra.muda) {
+    desfazerCurraisVelhos(mundo, obra);
+    registrar(mundo, 'obra', 'O curral novo ficou pronto, e levamos para lá o rebanho inteiro.', { lugar: { x: obra.x, y: obra.y } });
+    return;
+  }
+  if (obra.tipo === 'cemiterio' && !obra.ampliaId) abrirTumulos(mundo);
+  if (obra.ampliaId && juntarCerca(mundo, obra)) return;
   const lugar = { x: obra.x, y: obra.y };
   if (obra.tipo !== 'casa') {
     const marco = `primeiro_${obra.tipo}`;

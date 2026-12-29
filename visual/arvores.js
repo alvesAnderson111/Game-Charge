@@ -127,6 +127,7 @@ export function criarArvores(t, terreno) {
       bloqueio = new Set();
       for (const l of [mundo.construcoes, mundo.campos]) for (const b of l) for (let y = 0; y < b.altura; y++) for (let x = 0; x < b.largura; x++) bloqueio.add((b.y + y) * N + b.x + x);
       for (const p of mundo.caminhos) bloqueio.add(p.y * N + p.x);
+      for (const l of [mundo.jazidas, mundo.ervas]) for (const q of l || []) bloqueio.add((q.y | 0) * N + (q.x | 0));
       const madeira = mundo.madeira || t.madeira;
       for (const b of blocos) escrever(b.l, b.malhas, madeira);
       estreia = false; tocos.count = 0; o.scale.setScalar(1);

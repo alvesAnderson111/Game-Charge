@@ -6,14 +6,16 @@ import { PROJETOS } from './construcao.js';
 import { LENHA_POR_CASA, consumoDaCasa, despensaCheia, reservaDeLenha } from './despensa.js';
 import { ligadaAoCentro, pontoDe, porta } from './passagem.js';
 import { produtividade } from './mente.js';
+import { cargaDaJazida } from './pedreira.js';
 import { turnoDeObra } from './turno.js';
 
 const CARGA_POR_DIA = 4; // m³ por carregador
+const PEDRAS_POR_DIA = 3;
 const GUARDADORES = 2;
 const GENTE_POR_OBRA = 3;
 
 const porFase = (obra) => PROJETOS[obra.tipo].madeira / 3;
-export const faltaMaterial = (obra) => obra.fasesPagas < obra.fase;
+export const faltaMaterial = (obra) => obra.pedraFalta > 0 || obra.fasesPagas < obra.fase;
 
 /** Madeira no chão do canteiro, em m³: cresce com cada carga e baixa conforme a obra sobe. */
 export const pilhaDaObra = (obra) => (obra.estado !== 'obra' ? 0
@@ -77,8 +79,12 @@ export function escalarCarregadores(mundo) {
       const obra = buscarConstrucao(mundo, p.obraId);
       const canteiro = porta(mundo, obra);
       p.rotina = faltaMaterial(obra)
-        ? { atividade: 'carregar', ...lugar(origem, 'madeira'), carga: 'madeira', entrega: canteiro }
+        ? { atividade: 'carregar', ...(obra.pedraFalta > 0 ? { ...acesso(mundo, mundo.patio), carga: 'pedra' } : { ...lugar(origem, 'madeira'), carga: 'madeira' }), entrega: canteiro }
         : { atividade: 'construir', ...canteiro };
+      continue;
+    }
+    if (rotina.atividade === 'quebrar_pedra') {
+      Object.assign(rotina, { carga: cargaDaJazida(mundo, p), entrega: acesso(mundo, mundo.patio) });
       continue;
     }
     const casa = buscarConstrucao(mundo, p.casaId);
@@ -115,6 +121,13 @@ export function levarMaterial(mundo) {
     if (p.atividade !== 'carregar') continue;
     const obra = buscarConstrucao(mundo, p.obraId);
     if (obra?.estado !== 'obra' || !faltaMaterial(obra)) continue;
+    if (obra.pedraFalta > 0) {
+      const pedras = Math.min(PEDRAS_POR_DIA * produtividade(p), obra.pedraFalta, recursos.pedra);
+      recursos.pedra -= pedras;
+      obra.pedra += pedras;
+      obra.pedraFalta = obra.pedraFalta - pedras < 1e-6 ? 0 : obra.pedraFalta - pedras;
+      continue;
+    }
     // No frio a lenha das casas vem antes da obra.
     const disponivel = Math.max(0, recursos.madeira - reservaDeLenha(mundo));
     const leva = Math.min(CARGA_POR_DIA * produtividade(p), porFase(obra) - obra.material, disponivel);

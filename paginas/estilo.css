@@ -32,7 +32,9 @@ dialog h3 { font: 600 15px var(--lisa); margin: 20px 0 6px; }
 dialog p { margin: 8px 0; }
 .topo { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
 .topo > button { border: 1px solid var(--linha); background: none; color: inherit; border-radius: 6px; padding: 6px 12px; font: inherit; }
-.medida { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; font-size: 14px; margin: 4px 0; }
+.medida { display: grid; grid-template-columns: 118px 1fr 40px; gap: 0 10px; align-items: center; font-size: 14px; margin: 4px 0; }
+.medida span { text-align: right; font-variant-numeric: tabular-nums; }
+.medida small { grid-column: 2 / -1; font-size: 12px; }
 .medida i { display: block; height: 6px; background: var(--linha); border-radius: 3px; overflow: hidden; }
 .medida b { display: block; height: 100%; background: var(--musgo); }
 .fraco { color: var(--fraca); }

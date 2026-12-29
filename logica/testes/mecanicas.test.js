@@ -52,12 +52,18 @@ test('a árvore cortada cai de uma vez, e depois a mata rebrota', () => {
   assert.ok(livre.length === 0 || livre.some((i) => mundo.madeira[i] > 0));
 });
 
-test('a obra só avança com a madeira que alguém carregou até ela', () => {
+test('a obra só avança com a pedra e a madeira que alguém carregou até ela', () => {
   const mundo = novo(1);
   const obra = iniciarObra(mundo, 'armazem');
   const p = mundo.pessoas[0];
   Object.assign(p, { profissao: 'construtor', obraId: obra.id, atividade: 'carregar' });
-  mundo.recursos.madeira = 100;
+  Object.assign(mundo.recursos, { madeira: 100, pedra: 30 });
+  const alicerce = obra.pedraFalta;
+  assert.ok(alicerce > 0);
+  levarMaterial(mundo);
+  assert.ok(obra.pedra > 0 && obra.material === 0, 'a pedra vem primeiro');
+  while (obra.pedraFalta > 0) levarMaterial(mundo);
+  assert.ok(Math.abs(mundo.recursos.pedra + alicerce - 30) < 1e-9);
   levarMaterial(mundo);
   assert.ok(obra.material > 0 && obra.material <= 6);
   assert.ok(Math.abs(mundo.recursos.madeira + obra.material - 100) < 1e-9);

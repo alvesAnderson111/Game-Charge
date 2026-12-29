@@ -1,9 +1,12 @@
 // O que falta em casa e o que falta na vila. Água, lenha e comida não aparecem na
 // porta: alguém da família vai buscar. E, quanto mais gente, mais a vila precisa.
-import { acesso, comidaNoPatio, MADEIRA_NO_PATIO, origem } from './armazem.js';
+import { acesso, capacidadeComum, comidaNoPatio, MADEIRA_NO_PATIO, origem } from './armazem.js';
+import { lugaresLivres, semTumulo } from './cemiterio.js';
+import { podeAmpliar, terraLavrada } from './construcao.js';
 import { buscarConstrucao, casasProntas, indice, prontas } from './estado.js';
-import { consumoDaCasa, levarComida, levarLenha, podeBuscarComida, precisaDeLenha } from './despensa.js';
+import { comidaTotal, consumoDaCasa, consumoDiario, levarComida, levarLenha, podeBuscarComida, precisaDeLenha } from './despensa.js';
 import { margens, porta } from './passagem.js';
+import { chaoDoRebanho } from './rebanho.js';
 
 export const AGUA_CHEIA = 10; // dias de água nos baldes e barris de uma casa
 const AGUA_BAIXA = 3;
@@ -96,26 +99,103 @@ function beber(mundo) {
   for (const p of mundo.pessoas) p.sede = secas.has(p.casaId) ? Math.min(1, p.sede + 0.25) : Math.max(0, p.sede - 0.5);
 }
 
-/** O que a vila sente falta hoje, do mais urgente ao menos: { tipo, quantas, motivo }. */
+export const VONTADE_DE_CONSTRUIR = 50; // de 0 a 100; daqui para cima a vila começa a juntar material
+
+const media = (lista, valor) => (lista.length ? lista.reduce((s, x) => s + valor(x), 0) / lista.length : 0);
+const limitar = (n) => Math.round(Math.max(0, Math.min(100, n)));
+
+/** Quantas já existem ou estão sendo feitas. */
+const quantas = (mundo, tipo) => mundo.construcoes.filter((c) => c.tipo === tipo && !c.ampliaId).length;
+
+/** 50 quando a vila chega ao tamanho que pede mais uma; `primeira` para a primeira, `cada` para as outras. */
+const porGente = (mundo, tipo, primeira, cada) => {
+  const n = quantas(mundo, tipo);
+  return (50 * mundo.pessoas.length) / (n ? n * cada : primeira);
+};
+
+/**
+ * O que a vila sente falta hoje, do mais urgente ao menos: { tipo, vontade, motivo, ampliaId }.
+ * A vontade, de 0 a 100, nasce do que incomoda de verdade: o caminho até a água, o pátio
+ * cheio, os bichos apertados, a doença, a ferramenta gasta, a solidão.
+ */
 export function faltasDaVila(mundo) {
-  const populacao = mundo.pessoas.length;
+  const { pessoas } = mundo;
+  const populacao = pessoas.length;
   const { guarda } = mundo.patio;
-  const cheio = guarda.madeira > MADEIRA_NO_PATIO * 0.6 || guarda.comida > comidaNoPatio(mundo) * 0.7;
-  const armazens = prontas(mundo, 'armazem').length;
-  const pedidas = [
-    ['poco', populacao >= 8 ? 1 + Math.floor(populacao / 45) : 0,
-      populacao < 45 ? 'Buscar água longe toma o dia de muita gente. Decidimos cavar um poço.' : 'Há fila no poço toda manhã. Decidimos cavar outro.'],
-    ['pier', populacao >= 8 ? Math.min(3, 1 + Math.floor(populacao / 60)) : 0, 'Há peixe no rio e bocas em casa. Decidimos fazer um píer.'],
-    ['armazem', Math.max(populacao >= 20 ? 1 + Math.floor(populacao / 100) : 0,
-      cheio && populacao >= 5 ? Math.min(armazens + 1, 1 + Math.floor(populacao / 40)) : 0),
-    'A madeira e a comida já não cabem no pátio. Decidimos levantar um armazém.'],
-    ['curral', populacao >= 12 ? 1 + Math.floor(populacao / 120) : 0, 'O rebanho precisa de cerca antes do inverno. Decidimos fazer um curral.'],
-    ['celeiro', Math.floor(mundo.campos.length / 15), 'As colheitas cresceram. Decidimos levantar um celeiro.'],
-    ['sauna', populacao >= 25 ? 1 + Math.floor(populacao / 150) : 0, 'Tanta gente junta adoece mais. Decidimos fazer uma casa de banhos.'],
-    ['oficina', populacao >= 35 ? 1 + Math.floor(populacao / 100) : 0, 'Faltam mãos que façam ferramentas. Decidimos levantar uma oficina.'],
-    ['salao', populacao >= 45 ? 1 : 0, 'Já não cabemos todos em volta de uma lareira. Decidimos levantar um salão.'],
-    ['igreja', populacao >= 60 ? 1 : 0, 'Os deuses pedem uma casa. Decidimos levantar um templo.'],
-  ];
-  return pedidas.map(([tipo, quantas, motivo]) => ({ tipo, quantas, motivo }))
-    .filter(({ tipo, quantas }) => mundo.construcoes.filter((c) => c.tipo === tipo).length < quantas);
+  const casas = casasProntas(mundo);
+  const lista = [];
+  const pedir = (tipo, vontade, motivo, extras = {}) => {
+    if (vontade > 0) lista.push({ tipo, vontade: limitar(vontade), motivo, ...extras });
+  };
+
+  const caminhada = media(casas, (casa) => { const f = fonteDeAgua(mundo, casa); return f ? longe(porta(mundo, casa), f) : 20; });
+  if (populacao >= 6) {
+    pedir('poco', quantas(mundo, 'poco') ? porGente(mundo, 'poco', 8, 45) + caminhada : caminhada * 3 + populacao * 2.5,
+      quantas(mundo, 'poco') ? 'Há fila no poço toda manhã. Decidimos cavar outro.' : 'Buscar água longe toma o dia de muita gente. Decidimos cavar um poço.');
+  }
+
+  const diasDeComida = comidaTotal(mundo) / Math.max(1, consumoDiario(mundo));
+  if (quantas(mundo, 'pier') < 3) {
+    pedir('pier', porGente(mundo, 'pier', 8, 60) * (diasDeComida < 90 ? 1.4 : diasDeComida < 200 ? 1.1 : 0.9),
+      'Há peixe no rio e bocas em casa. Decidimos fazer um píer.');
+  }
+
+  const patioCheio = Math.max(guarda.madeira / MADEIRA_NO_PATIO, guarda.comida / comidaNoPatio(mundo));
+  if (populacao >= 5 && quantas(mundo, 'armazem') < 1 + Math.floor(populacao / 40)) {
+    pedir('armazem', Math.max(patioCheio * 80, porGente(mundo, 'armazem', 20, 100) * 0.95),
+      'A madeira e a comida já não cabem no pátio. Decidimos levantar um armazém.');
+  }
+
+  const currais = prontas(mundo, 'curral');
+  const chao = currais.reduce((s, c) => s + c.largura * c.altura, 0);
+  const aperto = (50 * chaoDoRebanho(mundo)) / Math.max(1, chao);
+  if (!currais.length) {
+    if (!quantas(mundo, 'curral') && populacao >= 6) {
+      pedir('curral', Math.max(porGente(mundo, 'curral', 12, 120), chaoDoRebanho(mundo) * 5), 'O rebanho anda solto e os lobos sabem disso. Decidimos fazer um curral.');
+    }
+  } else if (!mundo.construcoes.some((c) => c.tipo === 'curral' && c.estado === 'obra') && aperto >= 50) {
+    // Aumenta o que já existe. Se está apertado demais ou sem para onde crescer, o rebanho muda para um cercado novo, maior.
+    const cresce = currais.toSorted((a, b) => b.largura * b.altura - a.largura * a.altura).find((c) => podeAmpliar(mundo, c));
+    if (cresce && currais.length === 1 && aperto < 110) pedir('curral', aperto, 'Os animais já não cabem no curral. Decidimos aumentar a cerca.', { ampliaId: cresce.id });
+    else {
+      const lado = Math.min(14, Math.ceil(Math.sqrt(chaoDoRebanho(mundo) * 1.3)));
+      if (lado * lado > chao * 1.1) pedir('curral', aperto, 'O rebanho cresceu tanto que o curral ficou pequeno demais. Decidimos cercar um bem maior.', { lado });
+    }
+  }
+
+  // Os mortos sem túmulo pesam na vila, mais ainda para quem é devoto.
+  const esperando = semTumulo(mundo).length;
+  const cemiterios = prontas(mundo, 'cemiterio');
+  const fe = 0.7 + media(pessoas, (p) => p.tracos.devoto) / 165;
+  if (!quantas(mundo, 'cemiterio')) {
+    if (populacao >= 8) pedir('cemiterio', Math.min(85, esperando * 14 * fe), 'Os nossos mortos merecem um lugar. Decidimos cercar um cemitério.',
+      { lado: Math.max(4, Math.min(8, Math.ceil(Math.sqrt(esperando * 1.5)))) });
+  } else if (cemiterios.length && !mundo.construcoes.some((c) => c.tipo === 'cemiterio' && c.estado === 'obra') && lugaresLivres(mundo) < 3) {
+    const cresce = cemiterios.find((c) => podeAmpliar(mundo, c));
+    if (cresce) pedir('cemiterio', 52 + esperando * 6, 'Já não há lugar no cemitério. Decidimos aumentá-lo.', { ampliaId: cresce.id });
+    else pedir('cemiterio', 52 + esperando * 6, 'O cemitério não tem mais para onde crescer. Decidimos cercar outro.');
+  }
+
+  const cheio = comidaTotal(mundo) / Math.max(1, capacidadeComum(mundo));
+  pedir('celeiro', (50 * terraLavrada(mundo)) / (15 * (1 + quantas(mundo, 'celeiro'))) * (cheio > 0.9 ? 1.25 : 0.9),
+    'As colheitas cresceram. Decidimos levantar um celeiro.');
+
+  const doentes = media(pessoas, (p) => (p.doenca ? 1 : 0));
+  pedir('sauna', porGente(mundo, 'sauna', 25, 150) * (0.85 + doentes * 3 + media(pessoas, (p) => p.cansaco) / 300),
+    'Tanta gente junta adoece mais. Decidimos fazer uma casa de banhos.');
+
+  const operarios = pessoas.filter((p) => p.profissao);
+  const mal = media(operarios, (p) => (p.ferramenta < 30 ? 1 : p.material === 'pedra' ? 0.5 : 0));
+  pedir('oficina', porGente(mundo, 'oficina', 35, 100) * (0.85 + mal * 0.6),
+    quantas(mundo, 'oficina') ? 'Uma oficina só não dá conta. Decidimos levantar outra.' : 'De pedra as ferramentas quebram logo. Decidimos levantar uma oficina para malhar o ferro.');
+
+  if (!quantas(mundo, 'salao')) {
+    pedir('salao', porGente(mundo, 'salao', 45, 999) * (0.8 + media(pessoas, (p) => p.solidao + p.tedio) / 250),
+      'Já não cabemos todos em volta de uma lareira. Decidimos levantar um salão.');
+  }
+  if (!quantas(mundo, 'igreja')) {
+    pedir('igreja', porGente(mundo, 'igreja', 60, 999) * (0.6 + media(pessoas, (p) => p.tracos.devoto) / 125),
+      'Os deuses pedem uma casa. Decidimos levantar um templo.');
+  }
+  return lista.toSorted((a, b) => b.vontade - a.vontade);
 }
