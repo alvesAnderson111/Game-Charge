@@ -8,14 +8,16 @@ import { bancaAberta } from './comercio.js';
 import { dorDeHoje } from './cemiterio.js';
 import { contato } from './doencas.js';
 import { efeitoDaFerramenta } from './ferramentas.js';
+import { abalar } from './mudanca.js';
+import { pesoDaMemoria, recordar, trocarHistorias } from './memoria.js';
 import { diaUtil, passoDoTempo } from './tempo.js';
 import { buscarPessoa, prontas } from './estado.js';
-import { desejar, satisfazer, sonhar, vontade } from './sonhos.js';
+import { desejar, preparar, satisfazer, sonhar, textoDoDesejo, textoDoSonho, vontade } from './sonhos.js';
 import { TRACOS, diferenca, nascerTracos, peso } from './tracos.js';
 import { turnoDeObra } from './turno.js';
 
-const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor', 'curandeira', 'pedreiro'];
-const MAXIMO_LEMBRANCAS = 14;
+const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor', 'curandeira', 'pedreiro', 'tecelao', 'padeiro'];
+const MAXIMO_LEMBRANCAS = 20;
 const MAXIMO_LACOS = 10;
 
 const entre = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
@@ -32,6 +34,16 @@ export function criarMente(mundo, { pai, mae } = {}) {
   const herdado = chance(mundo, 0.75) ? oficioDeCasa(mundo, pai, mae) : null;
   return {
     tracos,
+    nascenca: { ...tracos }, // como era antes de a vida mexer: é o que os filhos herdam
+    mudando: [], // { traco, resta, de, motivo }: ver mudanca.js
+    mudancas: [],
+    decisoes: [], // { ano, dia, texto, porque }
+    porque: null, // o motivo do que faz hoje
+    fama: 0, // -100..100, o que a vila diz: ver favores.js
+    missao: null, // o que foi fazer na casa de outro: ver trocas.js
+    preparo: 0, // 0..100, para os planos que pedem anos
+    roupa: 0, // vida da roupa de lã; 0 = só peles
+    comPao: false,
     talento: herdado ?? escolher(mundo, TALENTOS),
     vigor: Math.round(entre(normal(mundo, 1, 0.18), 0.5, 1.5) * 100) / 100, // saúde de nascença
     sonho: sonhar(mundo, tracos, (tipo) => tipo !== 'sem_inimigos'),
@@ -53,7 +65,10 @@ export function criarMente(mundo, { pai, mae } = {}) {
     habilidades: {}, // ofício -> 0 a 100
     lavoura: 0, // trabalho posto nos campos desde a primavera
     lacos: [], // { id, valor } de -100 (rixa) a 100 (amizade de vida)
-    lembrancas: [], // { ano, texto }
+    lembrancas: [], // { ano, idade, texto, peso, tom, comId }: o que viveu na própria pele
+    historias: [], // { id do fato, como: 'viveu' | 'ouviu' | 'leu', deId, ano, nitidez }: ver memoria.js
+    licoes: {}, // tema -> 0..1, o que essas histórias ensinaram
+    recordacao: null, // o que está na cabeça nestes dias: { texto, ano, tom, ate }
     rotina: null,
     campoId: null, // onde o lavrador trabalha hoje
     obraId: null, // a obra em que trabalha
@@ -71,9 +86,11 @@ export function criarMente(mundo, { pai, mae } = {}) {
   };
 }
 
-export function lembrar(mundo, pessoa, texto, emocao = 0) {
+export function lembrar(mundo, pessoa, texto, emocao = 0, { comId = null } = {}) {
   if (!pessoa?.vivo) return;
-  pessoa.lembrancas.push({ ano: mundo.ano, idade: pessoa.idade, texto, peso: Math.abs(emocao) });
+  // O que se repete não ocupa dois lugares: fica a vez mais recente.
+  pessoa.lembrancas = pessoa.lembrancas.filter((l) => l.texto !== texto);
+  pessoa.lembrancas.push({ ano: mundo.ano, idade: pessoa.idade, texto, peso: Math.abs(emocao), tom: Math.sign(emocao), comId });
   if (pessoa.lembrancas.length > MAXIMO_LEMBRANCAS) {
     // As lembranças mais fracas somem primeiro.
     const fraca = pessoa.lembrancas.reduce((a, b) => (b.peso < a.peso ? b : a));
@@ -105,7 +122,7 @@ const DIFERENCA_COMUM = 28; // entre duas pessoas quaisquer
 function encontrar(mundo, a, b) {
   contato(mundo, a, b);
   if (talvezBriguem(mundo, a, b)) return;
-  const simpatia = (DIFERENCA_COMUM - diferenca(a, b)) * 0.4;
+  const simpatia = (DIFERENCA_COMUM - diferenca(a, b)) * 0.4 + (a.fama + b.fama) * 0.012;
   const conversa = 1.5 + simpatia + (sortear(mundo) - 0.5) * 4;
   // Quem é sociável faz amigos mais depressa; quem tem empatia se irrita menos.
   const efeito = (p) => conversa * (conversa > 0 ? peso(p, 'sociavel') : 2 - peso(p, 'empatia'));
@@ -114,11 +131,12 @@ function encontrar(mundo, a, b) {
   a.humor = entre(a.humor + (conversa > 0 ? 3 : -1), 0, 100);
   b.humor = entre(b.humor + (conversa > 0 ? 2 : -1), 0, 100);
   if (antes < 70 && depois >= 70) {
-    lembrar(mundo, a, `Descobri em ${b.nome} uma amizade para a vida.`, 8);
-    lembrar(mundo, b, `Descobri em ${a.nome} uma amizade para a vida.`, 8);
+    lembrar(mundo, a, `Descobri em ${b.nome} uma amizade para a vida.`, 8, { comId: b.id });
+    lembrar(mundo, b, `Descobri em ${a.nome} uma amizade para a vida.`, 8, { comId: a.id });
   } else if (antes > -20 && depois <= -20) {
-    lembrar(mundo, a, `Não suporto o jeito de ${b.nome}.`, -4);
+    lembrar(mundo, a, `Não suporto o jeito de ${b.nome}.`, -4, { comId: b.id });
   }
+  if (conversa > 0) trocarHistorias(mundo, a, b);
 }
 
 function companhia(mundo, pessoa) {
@@ -142,29 +160,34 @@ function companhia(mundo, pessoa) {
 /** Cada pessoa pesa vontade e necessidade e escolhe o dia dela. */
 function decidirDia(mundo, p, { igreja, sauna, salao }) {
   const casa = { atividade: 'em_casa', x: p.x, y: p.y };
+  const por = (dia, porque) => { p.porque = porque; return dia; };
+  p.porque = null;
   p.brigaCom = null;
   if (p.idade < 5 || p.isolado) return casa;
   const cena = cenaDeHoje(mundo, p);
-  if (cena) return cena;
+  if (cena) return por(cena, cena.atividade === 'fazer_as_pazes' ? 'cansou de guardar mágoa' : 'a conversa azedou');
   const dor = dorDeHoje(mundo, p);
-  if (dor) return dor;
+  if (dor) return por(dor, 'a saudade pesou');
   if (mundo.festa && !p.doenca && chance(mundo, 0.72 + p.tracos.sociavel / 400)) {
     if (chance(mundo, 0.25)) {
       const outro = companhia(mundo, p);
       if (outro) encontrar(mundo, p, outro);
     }
+    p.porque = `é dia de ${mundo.festa.nome.replace(/^Festa/, 'festa').replace(/^Casamento/, 'casamento')}`;
     const angulo = sortear(mundo) * 2 * Math.PI;
     const raio = 1 + sortear(mundo) * 2.5;
     const meio = { x: mundo.centro.x + 0.5, y: mundo.centro.y + 0.5 };
     const roda = { x: meio.x + Math.cos(angulo) * raio, y: meio.y + Math.sin(angulo) * raio };
     return { atividade: 'festejar', ...(podeAndar(mundo, roda.x, roda.y) ? roda : meio) };
   }
-  if (p.doenca) return { ...casa, atividade: 'de_cama' };
-  if (p.recado) return p.recado;
+  if (p.doenca) return por({ ...casa, atividade: 'de_cama' }, `está com ${p.doenca.nome}`);
+  if (p.recado) return por(p.recado, FALTA_EM_CASA[p.recado.atividade]);
+  if (p.missao) return por(p.missao, p.missao.porque);
   // Quem pegou no serviço da obra fica até o fim do turno.
   const daObra = ['construir', 'carregar'];
-  if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return p.rotina;
+  if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return por(p.rotina, 'a obra não pode parar no meio');
   if (bancaAberta(mundo) && p.idade >= 8 && chance(mundo, 0.05 + p.tracos.curioso / 350 + (p.desejo?.tipo === 'mercador' ? 0.5 : 0))) {
+    p.porque = 'quis ver o que o mercador trouxe';
     return { atividade: 'comerciar', x: mundo.mercador.x, y: mundo.mercador.y };
   }
   const mauTempo = (1 - passoDoTempo(mundo)) * 60;
@@ -173,16 +196,26 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
   const temOficio = p.rotina.atividade !== 'em_casa' && p.rotina.atividade !== 'descansar';
   // O temperamento entra pelo que tem de diferente da média: por isso ninguém vive igual.
   const de = (traco, forca) => (tracos[traco] - 50) * forca;
+  // Cada parcela é [quanto, por quê]; a que mais pesou é o motivo que a ficha mostra.
   const opcoes = [
-    ['oficio', temOficio ? 80 + de('diligente', 0.6) + de('ambicao', 0.2) - p.cansaco * 0.45 + p.fome * 40 + p.frio * 20 - mauTempo * (1 - tracos.coragem / 160) + acaso() : -1],
-    ['visitar', 17 + p.solidao * 0.7 + de('sociavel', 0.6) + acaso()],
-    ['rezar', 25 + de('devoto', 0.8) + (60 - p.humor) * 0.4 + acaso()],
-    ['passear', 17 + p.tedio * 0.6 + de('curioso', 0.6) - (mundo.estacao === 'inverno' ? 25 : 0) - p.frio * 40 - p.fome * 30 - mauTempo * 1.5 + acaso()],
-    ['descansar', p.cansaco * 0.9 - de('diligente', 0.2) + (p.idade > 60 ? 25 : 0) + p.frio * 30 + acaso()],
-    ['banho', sauna ? p.cansaco * 0.55 + (mundo.estacao === 'inverno' ? 10 : 0) + acaso() : -1],
-    ['historias', salao ? p.solidao * 0.4 + p.tedio * 0.4 + de('curioso', 0.3) + (mundo.estacao === 'inverno' ? 15 : 0) + acaso() : -1],
-  ].map(([escolha, nota]) => [escolha, nota < 0 ? nota : nota + vontade(p, escolha)]);
-  const [escolha] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
+    ['oficio', temOficio, [[80], [de('diligente', 0.6), 'gosta de ver o serviço feito'], [de('ambicao', 0.2), 'quer ir mais longe no ofício'], [-p.cansaco * 0.45], [p.fome * 40, 'falta comida em casa'], [p.frio * 20, 'a casa está fria'], [-mauTempo * (1 - tracos.coragem / 160)]]],
+    ['visitar', true, [[17], [p.solidao * 0.7, 'andava só'], [de('sociavel', 0.6), 'gosta de companhia']]],
+    ['rezar', true, [[25], [de('devoto', 0.8), 'a fé é grande'], [(60 - p.humor) * 0.4, 'anda de coração pesado']]],
+    ['passear', true, [[17], [p.tedio * 0.6, 'cansou da mesma rotina'], [de('curioso', 0.6), 'gosta de descobrir coisas'], [mundo.estacao === 'inverno' ? -25 : 0], [-p.frio * 40 - p.fome * 30 - mauTempo * 1.5]]],
+    ['descansar', true, [[p.cansaco * 0.9, 'o corpo pediu descanso'], [-de('diligente', 0.2), 'não tem pressa de trabalhar'], [p.idade > 60 ? 25 : 0, 'a idade já pesa'], [p.frio * 30, 'fazia frio demais lá fora']]],
+    ['banho', sauna, [[p.cansaco * 0.55, 'o corpo estava cansado'], [mundo.estacao === 'inverno' ? 10 : 0, 'queria se aquecer']]],
+    ['historias', salao, [[p.solidao * 0.4, 'andava só'], [p.tedio * 0.4, 'queria se distrair'], [de('curioso', 0.3), 'gosta de uma boa história'], [mundo.estacao === 'inverno' ? 15 : 0, 'as noites de inverno são longas']]],
+  ].filter(([, pode]) => pode).map(([escolha, , parcelas]) => {
+    const { doDesejo, doSonho } = vontade(p, escolha);
+    if (doDesejo) parcelas.push([doDesejo, `queria ${textoDoDesejo(mundo, p) ?? 'isso'}`]);
+    if (doSonho) parcelas.push([doSonho, `sonha em ${textoDoSonho(p.sonho)}`]);
+    const memoria = pesoDaMemoria(mundo, p, escolha);
+    if (memoria) parcelas.push([memoria, 'não esquece o que já passou']);
+    return [escolha, acaso() + parcelas.reduce((s, [n]) => s + n, 0), parcelas];
+  });
+  const [escolha, , parcelas] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const motivo = parcelas.filter(([n, texto]) => texto && n > 4).toSorted((a, b) => b[0] - a[0])[0];
+  p.porque = motivo?.[1] ?? { oficio: 'era dia de trabalho', visitar: 'deu vontade de conversar', rezar: 'é o costume' }[escolha] ?? 'deu vontade';
   switch (escolha) {
     case 'oficio':
       return p.rotina;
@@ -206,6 +239,8 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
       return { ...casa, atividade: 'descansar' };
   }
 }
+
+const FALTA_EM_CASA = { buscar_agua: 'a água de casa está no fim', buscar_comida: 'a despensa está baixa', buscar_lenha: 'a lenha de casa está no fim', buscar_pao: 'acabou o pão em casa' };
 
 function passeio(mundo, p) {
   if (!mundo.caminhos.length) return { x: p.x, y: p.y };
@@ -232,6 +267,9 @@ const EFEITOS = {
   enterrar: [2, -10, 0],
   visitar_tumulo: [-4, -8, 0],
   fazer_as_pazes: [-4, -25, -10],
+  trocar: [2, -12, -12],
+  pedir_ajuda: [2, -5, -5],
+  cuidar_de_vizinho: [8, -20, -5],
 };
 
 export function pensarODia(mundo) {
@@ -239,7 +277,9 @@ export function pensarODia(mundo) {
   for (const p of mundo.pessoas) {
     p.rotina ??= { atividade: 'em_casa', x: p.x, y: p.y };
     desejar(mundo, p);
+    recordar(mundo, p);
     const dia = decidirDia(mundo, p, lugares);
+    preparar(p, dia.atividade);
     satisfazer(p, dia.atividade, { trabalhou: TRABALHO.has(dia.atividade), comQuem: dia.comQuem });
     p.atividade = dia.atividade;
     p.naObra = dia.atividade === 'construir' ? p.naObra + 1 : 0;
@@ -255,14 +295,14 @@ export function pensarODia(mundo) {
     p.solidao = entre(p.solidao + solidao, 0, 100);
     p.tedio = entre(p.tedio + tedio, 0, 100);
     // O humor volta devagar ao normal da pessoa; fome e frio puxam para baixo.
-    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.18 - p.fome * 45 - p.frio * 20 - p.sede * 15 - (p.doenca ? 15 : 0);
+    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.18 - p.fome * 45 - p.frio * 20 - p.sede * 15 - (p.doenca ? 15 : 0) + (p.comPao ? 2 : 0) + p.fama * 0.04;
     if (dia.atividade === 'festejar') p.humor += 1.5;
     p.humor = Math.round(entre(p.humor + (natural - p.humor) * 0.03, 0, 100) * 10) / 10;
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'preparar_remedios', 'tratar', 'quebrar_pedra']);
-const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'quebrar_pedra']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'preparar_remedios', 'tratar', 'quebrar_pedra', 'moer', 'assar', 'tecer', 'tosquiar']);
+const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'quebrar_pedra', 'tosquiar']);
 
 export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
 
@@ -290,7 +330,7 @@ export function ensinarFilhos(mundo) {
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
+  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (p.comPao ? 1.03 : 1) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
     (0.7 + p.humor / 200) * p.ritmo;
 }
 
@@ -301,6 +341,13 @@ export function envelhecerMentes(mundo) {
     // Amizade e mágoa esfriam quando ninguém as alimenta.
     p.lacos = p.lacos.map((l) => ({ ...l, valor: Math.round(l.valor * 0.88) })).filter((l) => l.valor !== 0);
   }
+}
+
+/** Perder um filho ou o par muda a pessoa, cada uma para o seu lado. */
+function marcarLuto(mundo, p, falecido) {
+  if (!chance(mundo, 0.6)) return;
+  const [traco, quanto] = escolher(mundo, [['devoto', p.tracos.devoto >= 45 ? 9 : -9], ['sociavel', -9], ['empatia', 8], ['genioso', p.tracos.empatia >= 50 ? -7 : 8], ['coragem', p.tracos.coragem >= 50 ? 7 : -7]]);
+  abalar(mundo, p, traco, quanto, `perder ${falecido.nome}`);
 }
 
 /** Família e amigos sentem a perda, cada um na medida do laço. */
@@ -315,7 +362,8 @@ export function sentirPerda(mundo, falecido, partiu = false) {
     else if (p.maeId === falecido.id) [texto, dor] = [`Minha mãe, ${falecido.nome}, ${verbo}.`, 25];
     else if (p.paiId != null && p.paiId === falecido.paiId) [texto, dor] = [`${falecido.nome}, ${falecido.sexo === 'F' ? 'minha irmã' : 'meu irmão'}, ${verbo}.`, 15];
     else if (sentimento(p, falecido) >= 60) [texto, dor] = [`Perdi ${falecido.nome}, ${falecido.sexo === 'F' ? 'grande amiga' : 'grande amigo'}: ${verbo}.`, 15];
-    if (texto && p.idade >= 4) lembrar(mundo, p, texto, -(partiu ? dor / 2 : dor) / peso(p, 'devoto'));
+    if (texto && p.idade >= 4) lembrar(mundo, p, texto, -(partiu ? dor / 2 : dor) / peso(p, 'devoto'), { comId: falecido.id });
+    if (dor >= 35 && !partiu) marcarLuto(mundo, p, falecido);
     if (p.lacos.some((l) => l.id === falecido.id)) p.lacos = p.lacos.filter((l) => l.id !== falecido.id);
   }
 }

@@ -154,7 +154,8 @@ test('tudo o que aparece na vila também está no livro do escriba', () => {
   for (let ano = 0; ano < 40; ano++) {
     avancarAnos(mundo, 1);
     const escritos = new Set([...mundo.estante, mundo.livro]
-      .flatMap((l) => l.registros).map((r) => `${r.ano}/${r.dia}/${r.tipo}`));
+      .flatMap((l) => l.registros).flatMap((r) => (r.inclui ?? [r]).map((x) => `${r.ano}/${x.dia}/${x.tipo}`)));
+    for (const r of mundo.escriba.rascunho) escritos.add(`${mundo.ano}/${r.dia}/${r.tipo}`); // a página deste mês
     for (const e of mundo.eventos) assert.ok(escritos.has(`${e.ano}/${e.dia}/${e.tipo}`), e.texto);
     festas += mundo.eventos.filter((e) => e.tipo === 'festa').length;
   }
@@ -163,6 +164,8 @@ test('tudo o que aparece na vila também está no livro do escriba', () => {
 
 test('a festa que o escriba deixou de fora entra no livro, na data certa e uma vez só', () => {
   const mundo = avancarDias(novo(1), 200);
+  // Até a versão 2 o escriba copiava a festa como a vila a contou.
+  for (const r of mundo.livro.registros) if (r.tipo === 'festa') r.texto = mundo.eventos.find((e) => e.tipo === 'festa' && e.dia === r.dia).texto;
   const inteiro = structuredClone(mundo.livro);
   const festa = inteiro.registros.find((r) => r.tipo === 'festa');
   assert.ok(festa);

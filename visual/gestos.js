@@ -74,6 +74,19 @@ export const GESTOS = {
     const u = fase(t, 7), g = passo(0.08, 0.2, u) - passo(0.62, 0.74, u), aperta = passo(0.2, 0.24, u) - passo(0.56, 0.6, u), r = passo(0.76, 0.84, u) - passo(0.9, 0.98, u);
     return { d: 0.15 + g * 1.3 + aperta * onda(t, 9) * 0.14, ad: g * 0.12, e: 0.15 + r * 0.3, ae: 0.1, cx: g * 0.08 + r * 0.45, vai: g * 0.02, gira: (1 - g) * onda(t, 1.4, s * 2) * 0.06 };
   },
+  // moleiro: ergue o saco e despeja o grao na moega; depois passa a farinha na peneira
+  moer: (t) => { const u = fase(t, 6), g = passo(0.05, 0.25, u) - passo(0.8, 0.95, u), vira = passo(0.3, 0.42, u) - passo(0.72, 0.82, u); return { f: 'sacoCheio', d: 0.8 + g * 0.95 + vira * 0.1, e: 0.8 + g * 0.95 + vira * 0.1, ad: -0.25, ae: -0.25, cx: 0.05 + vira * 0.28 }; },
+  peneirar: (t) => ({ f: 'peneira', d: 1.2, e: 1.2, ad: onda(t, 8) * 0.16 - 0.1, ae: -onda(t, 8) * 0.16 - 0.1, cx: 0.1, gira: onda(t, 8) * 0.07 }),
+  amassar: (t) => { const u = fase(t, 1.3), g = golpe(u); return { d: 0.85 + g * 0.45, e: 0.95 + (1 - g) * 0.3, ad: -0.22, ae: -0.22, cx: 0.42 - g * 0.24, u, bate: 'massa' }; },
+  // a pa entra no forno, espera e sai com o pao
+  assar: (t) => { const u = fase(t, 5), g = passo(0.1, 0.25, u) - passo(0.45, 0.62, u); return { md: u > 0.5 ? 'paComPao' : 'pa', d: 1.05 + g * 0.25, e: 0.95 + g * 0.3, ad: -0.1, ae: -0.4, cx: 0.06 + g * 0.2, vai: g * 0.12 - 0.04 }; },
+  tecer: (t) => { const u = fase(t, 2.2), v = Math.sin(u * 6.283), b = passo(0.55, 0.64, u) - passo(0.72, 0.85, u); return { d: 1.45 + b * 0.6, e: 1.45 + b * 0.6, ad: v * 0.4, ae: -v * 0.4, cx: 0.08, md: 'lancadeira', u, bate: 'tear' }; },
+  fiar: (t) => sentado({ banco: true, md: 'fuso', me: 'roca', d: 1.2 + onda(t, 1.4) * 0.22, e: 1.45, ae: 0.1, cx: 0.06 }),
+  tosquiar: (t) => { const u = fase(t, 0.9); return { perna: -1.3, y: -0.075, md: 'tesoura', d: 1 + onda(t, 7) * 0.1, ad: onda(t, 0.9) * 0.4, e: 1.05, ae: -0.15, cx: 0.4, u, bate: 'tesoura' }; },
+  // na porta do vizinho: mostra o que trouxe, aponta, acena que sim
+  trocar: (t, s) => { const u = fase(t + s * 3, 4.5), g = passo(0.05, 0.2, u) - passo(0.45, 0.6, u), sim = passo(0.65, 0.7, u) - passo(0.9, 0.97, u); return { me: 'cesto', e: 0.85 + g * 0.45, d: 0.2 + sim * 0.9, cx: g * 0.12 + sim * Math.max(0, onda(t, 9)) * 0.16 }; },
+  pedir_ajuda: (t) => { const g = Math.max(0, onda(t, 1.3)); return { d: 1 + g * 0.2, e: 1 + g * 0.2, ad: 0.12, ae: 0.12, cx: 0.14 + g * 0.2 }; },
+  cuidar_de_vizinho: (t) => ({ me: 'caneca', e: 1.2, ae: -0.15, md: 'colher', d: 1.2 + onda(t, 5) * 0.08, ad: -0.25 + onda(t, 5, 1.5) * 0.1, cx: 0.15 }),
   esperarBriga: (t) => ({ d: 0.2, e: 0.2, ad: 0.8, ae: 0.8, cx: -0.04, gira: onda(t, 1.6) * 0.25 }),
   parado: (t, s) => ({ d: onda(t, 1.1, s * 6) * 0.05, e: -onda(t, 1.1, s * 6) * 0.05 }),
 };
@@ -88,13 +101,17 @@ export const LEVAR = {
   pedra: { d: 1.1, e: 1.1, malha: 'cPedra' },
   minerio: { d: 1.05, e: 1.05, malha: 'cMinerio' },
   agua: { d: 0.25, e: 0.25, ad: 1.1, ae: 1.1, malha: 'cAgua' },
+  farinha: { d: 1.05, e: 1.05, malha: 'cFarinha' },
+  pao: { d: 1.05, e: 1.05, malha: 'cPao' },
+  la: { d: 1.1, e: 1.1, malha: 'cLa' },
+  roupa: { d: 1.05, e: 1.05, malha: 'cRoupa' },
 };
 
 // ferramenta que se leva na mao ao ir para o trabalho
-export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde', colher_ervas: 'cesto', tratar: 'cesto', quebrar_pedra: 'picareta' };
+export const FERRAMENTA = { lavrar: 'enxada', cortar_lenha: 'machado', pastorear: 'cajado', construir: 'martelo', fabricar: null, pescar: 'vara', coletar: 'cesto', cacar: 'arco', cuidar_animais: 'balde', buscar_agua: 'balde', colher_ervas: 'cesto', tratar: 'cesto', quebrar_pedra: 'picareta', tosquiar: 'tesoura', trocar: 'cesto', cuidar_de_vizinho: 'cesto', buscar_pao: 'cesto' };
 
 /** Segundos de trabalho antes de levar o que se fez ao deposito. */
-export const DURA = { recolher: 2.6, carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, quebrar_pedra: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30 };
+export const DURA = { recolher: 2.6, carregar: 2.6, guardar: 2.6, buscar_lenha: 2.6, buscar_comida: 2.6, buscar_agua: 7, cortar_lenha: 26, quebrar_pedra: 26, pescar: 34, cacar: 34, lavrar: 28, coletar: 30, buscar_pao: 2.6, trocar: 8, pedir_ajuda: 8, tosquiar: 20, moer: 30, assar: 30, tecer: 34 };
 
 /** Qual gesto combina com a atividade; `x` traz o que ha em volta de quem trabalha. */
 export function gestoDe(atividade, x) {
@@ -109,6 +126,9 @@ export function gestoDe(atividade, x) {
     case 'em_casa': return x.crianca ? 'parado' : 'varrer';
     case 'fabricar': return x.vez % 3 === 2 ? 'serrar' : 'forjar';
     case 'coletar': return 'colher';
+    case 'moer': return x.lado ? 'peneirar' : 'moer';
+    case 'assar': return x.lado ? 'amassar' : 'assar';
+    case 'tecer': return x.lado ? 'fiar' : 'tecer';
     case 'enterrar': return 'luto';
     case 'visitar_tumulo': return 'visitarTumulo';
     case 'quebrar_pedra': return 'minerar';
@@ -120,7 +140,7 @@ export function gestoDe(atividade, x) {
   }
 }
 
-const LEVA = { madeira: 'madeira', comida: 'comida', ferro: 'ferro', agua: 'água', pedra: 'pedra', minerio: 'minério de ferro' };
+const LEVA = { madeira: 'madeira', comida: 'comida', ferro: 'ferro', agua: 'água', pedra: 'pedra', minerio: 'minério de ferro', farinha: 'farinha', pao: 'pão', la: 'lã', roupa: 'roupas de lã' };
 const BICHO = { vacas: 'das vacas', ovelhas: 'das ovelhas' };
 /** A mesma coisa em palavras, para a janela da pessoa. */
 export const DIZER = {
@@ -129,5 +149,6 @@ export const DIZER = {
   alimentar: (x) => `dando de comer ${x.bicho === 'vacas' ? 'às vacas' : x.bicho === 'ovelhas' ? 'às ovelhas' : 'aos animais'}`, puxarAgua: 'puxando água do poço', encher: 'enchendo os baldes no rio', varrer: 'varrendo a frente de casa',
   escrever: 'escrevendo a crônica', colher: 'colhendo frutos e raízes na mata', dancar: 'dançando na festa', brindar: 'brindando na festa', negociar: 'negociando com o mercador', aprender: 'estudando', ouvir: 'ouvindo histórias', conversar: 'conversando',
   minerar: (x) => (x.jazida === 'ferro' ? 'tirando minério de ferro do brejo' : 'quebrando pedra na pedreira'), macerar: 'preparando remédios no pilão', colherErvas: (x) => `colhendo ${x.erva || 'ervas'}`,
+  moer: 'despejando o grão na moega', peneirar: 'peneirando a farinha', amassar: 'amassando o pão', assar: 'assando pão no forno', tecer: 'tecendo no tear', fiar: 'fiando a lã no fuso', tosquiar: 'tosquiando uma ovelha',
 };
 export const nomeDaCarga = (c) => LEVA[c] || c;

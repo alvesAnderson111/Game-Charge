@@ -1,4 +1,5 @@
 // Ervas medicinais pelo vale e a curandeira, que as colhe, prepara e leva aos doentes.
+import { anotarFeito } from './favores.js';
 import { chance, escolher, sortear } from './aleatorio.js';
 import { doencaGrave } from './doencas.js';
 import { LIVRE, buscarConstrucao, buscarPessoa, celulasDe, indice, nomeCompleto, novoId, primeiraVez, registrar } from './estado.js';
@@ -138,15 +139,16 @@ function tratar(mundo, p, doente) {
   doente.doenca.ate = mundo.diaTotal + Math.max(3, Math.round(falta * 0.75));
   const pessoas = [p.id, doente.id];
   primeiraVez(mundo, 'primeira_curandeira', `${nomeCompleto(p)} é ${p.sexo === 'F' ? 'a primeira curandeira' : 'o primeiro curandeiro'} da vila: tratou ${doente.nome} com ervas do vale.`, { pessoas });
-  if (doencaGrave(doente)) lembrar(mundo, doente, `${p.nome} veio me tratar com ervas.`, 4);
+  if (doencaGrave(doente)) lembrar(mundo, doente, `${p.nome} veio me tratar com ervas.`, 4, { comId: p.id });
 }
 
 /** Quem saiu de uma doença grave nas mãos da curandeira não esquece. */
 export function agradecerCura(mundo, doente, { nome, por }) {
   const p = buscarPessoa(mundo, por);
   if (!p?.vivo) return;
-  lembrar(mundo, p, `Tratei ${doente.nome}, que sarou.`, 3);
+  lembrar(mundo, p, `Tratei ${doente.nome}, que sarou.`, 3, { comId: doente.id });
+  anotarFeito(mundo, p, 5, `curou ${doente.nome}`, doente.id);
   if (chance(mundo, 0.35)) {
-    registrar(mundo, 'cura', `${nomeCompleto(p)} curou ${nomeCompleto(doente)}, que estava com ${nome}.`, { pessoas: [p.id, doente.id] });
+    registrar(mundo, 'cura', `${nomeCompleto(p)} curou ${nomeCompleto(doente)}, que estava com ${nome}.`, { pessoas: [p.id, doente.id], dados: { doenca: nome } });
   }
 }

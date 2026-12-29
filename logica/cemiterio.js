@@ -66,6 +66,12 @@ export function velar(mundo, morto, amigos) {
   }
 }
 
+/** A saudade leva até o túmulo, mesmo muitos anos depois. */
+export function lembrarDoTumulo(mundo, p, morto) {
+  if (p.luto || !tumuloDe(mundo, morto.id)) return;
+  p.luto = { tumuloDe: morto.id, enterroAte: 0, visitaAte: mundo.diaTotal + 5, ate: mundo.diaTotal + 6, lugar: 0, contou: true };
+}
+
 const aoLado = (tumulo, lugar) => {
   const angulo = lugar * 1.05 + 0.5;
   return { x: tumulo.x + Math.cos(angulo) * 0.4, y: tumulo.y + Math.sin(angulo) * 0.4 };
@@ -88,7 +94,7 @@ export function dorDeHoje(mundo, p) {
     const morto = buscarPessoa(mundo, luto.tumuloDe);
     if (morto && !luto.contou) {
       luto.contou = true;
-      lembrar(mundo, p, `Fui sentar um pouco ao lado do túmulo de ${morto.nome}.`, 3);
+      lembrar(mundo, p, `Fui sentar um pouco ao lado do túmulo de ${morto.nome}.`, 3, { comId: morto.id });
     }
   }
   return luto.visitaAte ? { atividade: 'visitar_tumulo', ...aoLado(tumulo, 0) } : null;

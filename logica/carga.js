@@ -84,7 +84,8 @@ export function escalarCarregadores(mundo) {
       continue;
     }
     if (rotina.atividade === 'quebrar_pedra') {
-      Object.assign(rotina, { carga: cargaDaJazida(mundo, p), entrega: acesso(mundo, mundo.patio) });
+      const carga = cargaDaJazida(mundo, p);
+      if (carga) Object.assign(rotina, { carga, entrega: acesso(mundo, mundo.patio) });
       continue;
     }
     const casa = buscarConstrucao(mundo, p.casaId);

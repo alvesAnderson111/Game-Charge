@@ -3,6 +3,8 @@ import { chance, escolher, inteiro, sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { prontas, registrar } from './estado.js';
 import { agradecerCura } from './ervas.js';
+import { lembrar } from './mente.js';
+import { abalar } from './mudanca.js';
 import { peso } from './tracos.js';
 
 const TIPOS = [
@@ -15,7 +17,7 @@ const TIPOS = [
 // Os males que cada um pega sozinho. `porAno`: quantos casos por pessoa e por ano.
 const MALES = [
   { nome: 'pneumonia', dias: [12, 24], risco: 0.06,
-    porAno: (p, mundo) => 0.022 * (mundo.estacao === 'inverno' ? 2.2 : 0.6) * (p.idade < 5 ? 2.2 : p.idade > 60 ? 2.5 : 1) * (1 + p.frio * 3) },
+    porAno: (p, mundo) => 0.022 * (p.roupa > 0 ? 0.7 : 1) * (mundo.estacao === 'inverno' ? 2.2 : 0.6) * (p.idade < 5 ? 2.2 : p.idade > 60 ? 2.5 : 1) * (1 + p.frio * 3) },
   { nome: 'infecção intestinal', dias: [6, 14], risco: 0.035,
     porAno: (p, mundo) => 0.03 * (mundo.estacao === 'verao' ? 1.8 : 0.7) * (p.idade < 5 ? 2.5 : 1) * (1 + p.sede * 2 + p.fome) },
   { nome: 'mal do coração', dias: [10, 30], risco: 0.3, porAno: (p) => (p.idade < 45 ? 0 : 0.004 + (p.idade - 45) * 0.0006) },
@@ -29,6 +31,7 @@ const ANOS_IMUNE = 12;
 const VIZINHANCA = 16; // células
 
 const tipoDe = (nome) => [...TIPOS, ...MALES].find((t) => t.nome === nome);
+const risco = (nome) => tipoDe(nome).risco;
 const suscetivel = (mundo, p, nome) => !p.doenca && (p.imune[nome] ?? 0) <= mundo.diaTotal;
 
 /** Quem toma banho de vapor adoece menos. */
@@ -46,7 +49,7 @@ export function adoecerSozinho(mundo, protegido) {
   for (const p of mundo.pessoas) {
     if (p.doenca || protegido(p)) continue;
     // A tristeza também adoece.
-    const fragil = (p.humor < 30 ? 1.3 : 1) * asseio(mundo) / p.vigor;
+    const fragil = (p.humor < 30 ? 1.3 : 1) * asseio(mundo) * (p.comPao ? 0.92 : 1) / p.vigor;
     let sorte = sortear(mundo) * DIAS_POR_ANO;
     const mal = MALES.find((m) => (sorte -= m.porAno(p, mundo) * fragil) < 0);
     if (mal) p.doenca = { nome: mal.nome, ate: mundo.diaTotal + inteiro(mundo, ...mal.dias) };
@@ -86,6 +89,8 @@ export function passarDoencas(mundo) {
         const grave = doencaGrave(doente);
         doente.doenca = null;
         if (tratado && grave) agradecerCura(mundo, doente, { nome, por });
+        if (risco(nome) >= 0.06) lembrar(mundo, doente, `Tive ${nome} e escapei.`, -5);
+        if (risco(nome) >= 0.06 && chance(mundo, 0.3)) abalar(mundo, doente, doente.tracos.devoto >= 50 ? 'devoto' : 'coragem', 5, `escapar de ${nome}`);
         if (!tipoDe(nome).contagio) continue;
         doente.imune[nome] = mundo.diaTotal + ANOS_IMUNE * DIAS_POR_ANO;
         continue;
@@ -108,7 +113,7 @@ export function passarDoencas(mundo) {
   if (surto.casos < 6) return;
   const mortes = surto.mortes === 0 ? 'Ninguém morreu' : surto.mortes === 1 ? 'Uma pessoa morreu' : `${surto.mortes} morreram`;
   registrar(mundo, 'epidemia', `A ${surto.nome} passou de casa em casa e deixou ${surto.casos} doentes. ${mortes}.`,
-    { marco: surto.mortes >= 5 });
+    { marco: surto.mortes >= 5, dados: { nome: surto.nome, casos: surto.casos, mortes: `${mortes}.` } });
 }
 
 export const doencaGrave = (p) => tipoDe(p.doenca.nome).risco >= 0.04;
@@ -118,6 +123,6 @@ export function riscoDaDoenca(p) {
   if (!p.doenca) return 0;
   const { risco, dias } = tipoDe(p.doenca.nome);
   const idade = p.idade < 5 || p.idade > 60 ? 2 : 0.7;
-  const remedio = 1 - (p.doenca.tratado ?? 0); // ervas da curandeira
+  const remedio = 1 - Math.max(p.doenca.tratado ?? 0, p.doenca.amparo ?? 0); // ervas da curandeira ou cuidado de vizinho
   return (risco * remedio * idade * (1 + p.fome + p.frio)) / (p.vigor * ((dias[0] + dias[1]) / 2));
 }

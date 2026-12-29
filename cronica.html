@@ -102,7 +102,8 @@ async function livroAtual() {
 let ultimaLeitura = '';
 async function mostrarLivro() {
   const livro = await livroAtual();
-  const marca = `${livro.volume}/${livro.registros.length}/${filtro}`;
+  const rascunho = livro === mundo.livro && filtro === 'tudo' ? mundo.escriba.rascunho : [];
+  const marca = `${livro.volume}/${livro.registros.length}/${filtro}/${rascunho.length}`;
   if (marca === ultimaLeitura) return;
   ultimaLeitura = marca;
   const registros = livro.registros.filter((r) =>
@@ -114,6 +115,11 @@ async function mostrarLivro() {
       ...doAno.toReversed().map((r) => criar('p', { className: r.marco ? 'marco' : r.tipo }, 
         criar('small', { className: 'data', textContent: dataDoDia(r.dia).texto }), ...comNomes(r))),
       criar('span', { className: 'pena', textContent: `Pela mão de ${doAno.at(-1).escriba}` })))));
+  // O que é miúdo espera o fim do mês para virar página, mas já se pode ler.
+  if (rascunho.length) {
+    $('livro').prepend(criar('section', { className: 'ano' }, criar('h2', { textContent: 'Rascunho do mês' }),
+      criar('div', {}, ...rascunho.toReversed().map((r) => criar('p', {}, criar('small', { className: 'data', textContent: dataDoDia(r.dia).texto }), ...comNomes(r))))));
+  }
   if (!anos.length) $('livro').append(criar('p', { className: 'fraco', textContent: 'Nada disso foi escrito neste livro ainda.' }));
 }
 

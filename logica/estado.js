@@ -105,8 +105,8 @@ export const lotacao = (mundo) => mundo.pessoas.length / mundo.configuracao.popu
 
 const MAXIMO_EVENTOS = 400;
 
-export function registrar(mundo, tipo, texto, { marco = false, pessoas = [], lugar = null } = {}) {
-  const evento = { id: novoId(mundo), ano: mundo.ano, dia: mundo.dia, tipo, texto, pessoas, lugar };
+export function registrar(mundo, tipo, texto, { marco = false, pessoas = [], lugar = null, dados = null } = {}) {
+  const evento = { id: novoId(mundo), ano: mundo.ano, dia: mundo.dia, tipo, texto, pessoas, lugar, ...(dados ? { dados } : {}) }; // dados: o que a pena do escriba precisa saber
   mundo.eventos.push(evento);
   if (mundo.eventos.length > MAXIMO_EVENTOS) mundo.eventos.shift();
   if (marco) mundo.marcos.push(evento);

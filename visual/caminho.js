@@ -3,12 +3,21 @@
 const G = 2;   // casas da malha por celula
 
 // meia largura e meia profundidade das paredes, com folga para o corpo passar
-const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72] };
+const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72], moinho: [0.64, 0.74], forno: [0.95, 0.74], tecelagem: [0.88, 0.74] };
 /** Meia largura e meia profundidade, com a porta para a frente; curral e cemiterio crescem com a vila. */
 export const CERCADO = new Set(['curral', 'cemiterio']);
 const medidas = (b) => (CERCADO.has(b.tipo) ? [(b.rotacao % 2 ? b.altura : b.largura) / 2 - 0.05, (b.rotacao % 2 ? b.largura : b.altura) / 2 - 0.05] : PAREDES[b.tipo] || PAREDES.casa);
 // o curral e so cerca, com a porteira aberta do lado da porta: [x, y, meia largura, meia profundidade]
 const cerca = (l, p) => [[0, 0.13 - p, l, 0.14], [0.13 - l, 0, 0.14, p], [l - 0.13, 0, 0.14, p], ...[-1, 1].map((d) => [d * (l + 0.49) / 2, p - 0.13, (l - 0.49) / 2, 0.14])];
+
+const LADOS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+/** Roda do moinho: o lado do rio, `dir` no mapa e `rel` a contar da porta, e a distancia do meio do predio ate a agua. */
+export function rodaDoMoinho(terreno, b) {
+  const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, porta = b.rotacao || 0;
+  const ate = (l) => { for (let d = 0.95; d < 7; d += 0.1) if (terreno.molhado(cx + LADOS[l][0] * d, cy + LADOS[l][1] * d).agua) return d; return Infinity; };
+  const outros = [0, 1, 2, 3].filter((l) => l !== porta), lado = b.roda != null && b.roda !== porta ? b.roda : outros.sort((p, q) => ate(p) - ate(q))[0], longe = ate(lado);
+  return { dir: LADOS[lado], rel: (lado - porta + 4) % 4, longe: longe < 7 ? longe : 1 };
+}
 
 /** Altura em que se apoia o tablado de ponte ou pier: a margem mais alta. */
 export function nivelDoTablado(terreno, b) {
@@ -59,6 +68,10 @@ export function criarCaminhos(terreno) {
       }
       const [l, p] = medidas(b), g = b.rotacao || 0, vira = (x, y) => [[x, y], [-y, x], [-x, -y], [y, -x]][g];
       const pecas = CERCADO.has(b.tipo) ? cerca(l, p).map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
+      if (b.tipo === 'moinho') {                                        // a roda e a levada ate o rio
+        const { dir: [i, j], longe } = rodaDoMoinho(terreno, b), meia = (longe - 0.6) / 2, s = 0.6 + meia;
+        pecas.push({ x: cx + i * 0.8, y: cy + j * 0.8, l: i ? 0.26 : 0.66, p: i ? 0.66 : 0.26 }, { x: cx + i * s, y: cy + j * s, l: i ? meia : 0.27, p: i ? 0.27 : meia });
+      }
       for (const r of pecas) barrar(r);
     }
     for (const m of montes) barrar(m);
@@ -158,6 +171,8 @@ export function criarCaminhos(terreno) {
     const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0];
     return { x: cx + i * d, y: cy + j * d };
   }
+  /** Ponto do chao da construcao, com a porta para +z, levado para o mapa. */
+  function noMapa(b, x, z) { const g = -(b.rotacao || 0) * Math.PI / 2, c = Math.cos(g), s = Math.sin(g); return { x: b.x + b.largura / 2 + x * c + z * s, y: b.y + b.altura / 2 - x * s + z * c }; }
   /** Maior volta que se pode dar em torno de um ponto sem bater em nada. */
   function folga(p, max) {
     for (let r = max; r > 0.08; r *= 0.6) {
@@ -180,5 +195,5 @@ export function criarCaminhos(terreno) {
     }
     return null;
   }
-  return { atualizar, bloqueado, encostar, livre, mancha, tracar, porta, folga, emRiacho: (x, y) => riacho[no(x, y)] === 1, piso: (x, y) => emPassagem(x, y)?.topo ?? 0.04 };
+  return { atualizar, bloqueado, encostar, livre, mancha, tracar, porta, noMapa, folga, emRiacho: (x, y) => riacho[no(x, y)] === 1, piso: (x, y) => emPassagem(x, y)?.topo ?? 0.04 };
 }

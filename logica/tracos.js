@@ -31,7 +31,8 @@ const longe = (valor) => Math.abs(valor - 50);
 export function nascerTracos(mundo, pai, mae) {
   const tracos = {};
   for (const traco of TRACOS) {
-    const base = pai && mae ? 50 + ((pai.tracos[traco] + mae.tracos[traco]) / 2 - 50) * HERANCA : 50;
+    // O filho puxa ao que os pais nasceram, não ao que a vida fez deles.
+    const base = pai && mae ? 50 + (((pai.nascenca ?? pai.tracos)[traco] + (mae.nascenca ?? mae.tracos)[traco]) / 2 - 50) * HERANCA : 50;
     tracos[traco] = dentro(normal(mundo, base, pai && mae ? DESVIO_FILHO : DESVIO));
   }
   return marcar(tracos);
