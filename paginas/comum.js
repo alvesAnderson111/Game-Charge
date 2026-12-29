@@ -69,7 +69,7 @@ export function abrirFicha(id) {
     criar('div', { className: 'topo' }, criar('h2', { textContent: f.nome }), fechar),
     criar('p', { className: 'fraco', textContent: [`Família ${f.familia}`, f.vivo ? `${f.idade} ano${f.idade === 1 ? '' : 's'}` : null, f.atividade, f.doenca && `com ${f.doenca}`, f.chefe && 'chefia a vila'].filter(Boolean).join(', ') }),
     criar('p', { textContent: f.resumo }),
-    ...(f.porque ? [criar('p', { textContent: `Por que faz isso hoje: ${f.porque}.` })] : []),
+    ...(f.porque ? [criar('p', { textContent: `Motivo do dia: ${f.porque}.` })] : []),
     criar('p', {}, criar('a', { href: `arvore.html#${id}`, textContent: 'Ver na árvore das famílias', onclick: () => $('ficha').close() })),
     ...(f.decisoes.length ? [criar('h3', { textContent: 'O que decidiu, e por quê' }), ...f.decisoes.slice(0, 8).map((d) => criar('p', {}, `Ano ${d.ano}: ${d.texto}`, ...(d.porque ? [criar('small', { className: 'fraco', textContent: ` Porque ${d.porque}.` })] : [])))] : []),
     ...(f.plano ? [criar('h3', { textContent: 'Plano de vida' }), criar('p', { textContent: `Quer ${f.plano.objetivo}, desde o ano ${f.plano.desde}.` }), medida('Quanto já andou', f.plano.avanco, `O que faz: ${f.plano.como}. O que custa: ${f.plano.custo}.`)] : []),

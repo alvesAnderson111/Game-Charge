@@ -62,7 +62,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
   }
   const memorias = (titulo, lista) => {
     const s = secao(titulo), l = el('ol');
-    for (const m of lista) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); if (m.nota) i.lastChild.append(el('small', '', m.nota)); l.append(i); }
+    for (const m of lista) { const i = el('li'); i.append(el('span', '', `Ano ${m.ano}`), el('p', '', m.texto)); if (m.nota) { const n = el('small', '', m.nota); n.style.cssText = 'display:block;color:#635c4c'; i.lastChild.append(n); } l.append(i); }
     s.append(l);
   };
   function abrirCasa(id) {
@@ -110,7 +110,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       // o que o boneco faz na tela neste instante; sem boneco, o que diz a simulacao
       const dizer = () => maiuscula(agora?.(id) || f.atividade || ''), s = secao('Agora', dizer() || null), linha = s.querySelector('p');
       if (linha) { clearInterval(relogio); relogio = setInterval(() => { if (caixa.hidden || !linha.isConnected) clearInterval(relogio); else if (linha.textContent !== dizer()) linha.textContent = dizer(); }, 400); }
-      if (f.porque) s.append(el('p', 'motivo', `Por quê: ${f.porque}`));
+      if (f.porque) s.append(el('p', 'motivo', `Motivo do dia: ${f.porque}`));
       if (f.humor != null) {
         const h = Math.round(f.humor), m = el('div', 'humor'), b = el('i'); b.style.width = `${h}%`;
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);

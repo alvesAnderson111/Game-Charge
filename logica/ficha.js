@@ -141,7 +141,7 @@ export function ficha(mundo, id) {
     vinculoComEscriba: escriba ? vinculo(mundo, escriba, p) : null,
     lembrancas: p.lembrancas.toReversed(), // mais recentes primeiro
     porque: p.vivo ? p.porque : null, // o motivo do que faz hoje
-    decisoes: p.decisoes.toReversed(), // { ano, dia, texto, porque }
+    decisoes: p.decisoes.toReversed().filter((d, i, l) => l.findIndex((x) => x.texto === d.texto) === i), // { ano, dia, texto, porque }, sem repetir
     plano: p.vivo ? planoDe(mundo, p) : null,
     reputacao: p.vivo && p.idade >= 10 ? reputacao(mundo, p) : null,
     mudancas: mudancasDe(p),
