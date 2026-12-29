@@ -5,7 +5,7 @@
 // ganho com o volume no maximo; o ouvido pede curva quadrada, e a musica no meio fica bem baixinha
 const MAXIMO = { efeitos: 1.4, musica: 0.36 };
 const FORCA = { rio: 0.5, passaros: 0.4, chuva: 0.5, vento: 0.7, fogo: 0.45, noite: 0.3 };
-const EVENTO = { trovao: 0.8, martelo: 0.5, machado: 0.5, arvore: 0.7, ovelha: 0.35, vaca: 0.4, tora: 0.45, terra: 0.3, mato: 0.22, soco: 0.3, picareta: 0.45 };
+const EVENTO = { trovao: 0.8, martelo: 0.5, machado: 0.5, arvore: 0.7, ovelha: 0.35, vaca: 0.4, tora: 0.45, terra: 0.3, mato: 0.22, soco: 0.3, picareta: 0.45, tear: 0.3, tesoura: 0.25, massa: 0.25, roda: 0.16 };
 const grampo = (v) => Math.min(1, Math.max(0, v));
 
 /** ouvir() devolve quanto cada som continuo deve soar agora, de 0 a 1; estacao() diz em que epoca do ano a vila esta. */
@@ -57,6 +57,10 @@ export function criarSom(ouvir, estacao) {
     terra: (g, a) => { batida(g, 200, 0.09, 2, a, 1.2); batida(g, 1500, 0.06, 0.4, a + 0.02, 0.8); },
     picareta: (g, a) => { batida(g, 2600, 0.05, 1.8, a, 9); batida(g, 700, 0.07, 1.6, a, 3); batida(g, 1400, 0.12, 0.35, a + 0.09, 1); },
     soco: (g, a) => { batida(g, 150, 0.1, 2.4, a, 1.1); batida(g, 800, 0.05, 0.6, a, 0.8); },
+    tear: (g, a) => { batida(g, 620, 0.05, 1.6, a, 5); batida(g, 380, 0.07, 1.3, a + 0.11, 4); },
+    tesoura: (g, a) => { for (const t of [0, 0.13]) { batida(g, 5200, 0.035, 0.7, a + t, 5); batida(g, 3100, 0.03, 0.4, a + t + 0.03, 4); } },
+    massa: (g, a) => { batida(g, 130, 0.11, 2, a, 1); batida(g, 520, 0.05, 0.4, a, 0.7); },
+    roda: (g, a) => { batida(g, 210, 0.16, 1.2, a, 5); batida(g, 1500, 0.3, 0.5, a + 0.06, 0.7); },
     mato: (g, a) => batida(g, 2600, 0.16, 0.7, a, 0.6),
     trovao: (g, a) => {
       const s = ctx.createBufferSource(), v = ctx.createGain(), t = agora() + a; s.buffer = ruido; s.loop = true; s.loopEnd = 3.75; v.connect(g);
