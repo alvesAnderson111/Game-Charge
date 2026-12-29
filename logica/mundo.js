@@ -13,8 +13,16 @@ import {
   rebrotar, sortearInverno,
 } from './economia.js';
 import {
-  completarLivro, cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fundarLinhagem,
+  completarLivro, cuidarDaSucessao, ensinarHerdeiros, escreverODia, fecharLivroDoAno, fecharOMes, fundarLinhagem,
 } from './escriba.js';
+import {
+  contarEmCasa, contarNoSalao, esquecerAosPoucos, guardarOAcontecido, noiteDeHistorias, reconstruirMemoria,
+} from './memoria.js';
+import { acertarDividas, correrABoca } from './favores.js';
+import { amadurecer } from './mudanca.js';
+import { escalarPadaria, fazerPao } from './padaria.js';
+import { escalarTecelagem, tecer } from './tecelagem.js';
+import { baterNaPorta, chamarParaCuidar, cumprirMissoes } from './trocas.js';
 import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
 import { cuidarDaLideranca, festejar } from './tradicoes.js';
 import { comer, comidaTotal } from './despensa.js';
@@ -37,7 +45,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 9;
+const VERSAO = 10;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -66,9 +74,9 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     campos: [],
     caminhos: [],
     madeira: Uint8Array.from(terreno.madeira),
-    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0, pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0 },
+    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0, pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0, farinha: 0, pao: 0, la: 0, roupas: 0 },
     cortes: {}, // célula -> m³ já cortados da árvore que ainda está de pé
-    rebanho: { vacas: 2, ovelhas: 6, filhotes: { vacas: 0, ovelhas: 0 }, noCurral: { vacas: 0, ovelhas: 0 } },
+    rebanho: { vacas: 2, ovelhas: 6, tosquiadas: 0, filhotes: { vacas: 0, ovelhas: 0 }, noCurral: { vacas: 0, ovelhas: 0 } },
     ervas: [], // canteiros de ervas medicinais: { id, x, y, especie, quantidade 0..1 }
     jazidas: [], // { id, x, y, tipo: 'pedra' | 'ferro', resta, total }
     plano: null, // a próxima obra, enquanto se junta o material
@@ -95,6 +103,11 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     chefe: null, // { id, nome, desde, votos }
     chefes: [],
     eventos: [],
+    fatos: [], // os acontecimentos que se contam, ver memoria.js
+    ultimoFato: 0, // até que evento já foi guardado
+    feitos: [], // o que se comenta de cada um, ver favores.js
+    dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
+    ultimoContador: null, // quem contou a história do último Jól
     marcos: [],
     historico: [], // um resumo por ano
     mensal: [], // um resumo por mês, dos últimos dez anos
@@ -127,6 +140,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
   distribuirTrabalho(mundo);
   escalarODia(mundo);
   pensarODia(mundo);
+  guardarOAcontecido(mundo);
   escreverODia(mundo);
   return mundo;
 }
@@ -147,6 +161,8 @@ function escalarODia(mundo) {
   escalarPastores(mundo);
   escalarCacadores(mundo);
   escalarPedreiros(mundo);
+  escalarPadaria(mundo);
+  escalarTecelagem(mundo);
   escalarCurandeiras(mundo);
   escalarCarregadores(mundo);
   escalarRecados(mundo);
@@ -160,6 +176,7 @@ function viverUmDia(mundo) {
   if (dia === 0) {
     fecharAno(mundo);
     envelhecerMentes(mundo);
+    esquecerAosPoucos(mundo);
     cuidarDosSonhos(mundo);
     ensinarHerdeiros(mundo);
     rebrotar(mundo);
@@ -175,8 +192,13 @@ function viverUmDia(mundo) {
   cuidarDaFauna(mundo);
   receberMercador(mundo);
   festejar(mundo);
+  noiteDeHistorias(mundo);
+  baterNaPorta(mundo);
+  chamarParaCuidar(mundo);
   escalarODia(mundo);
   pensarODia(mundo);
+  cumprirMissoes(mundo);
+  contarNoSalao(mundo);
   cuidarDasRixas(mundo);
   passarDoencas(mundo);
   viverODia(mundo);
@@ -187,6 +209,10 @@ function viverUmDia(mundo) {
     planejarObras(mundo);
     distribuirTrabalho(mundo);
     ensinarFilhos(mundo);
+    contarEmCasa(mundo);
+    correrABoca(mundo);
+    acertarDividas(mundo);
+    amadurecer(mundo);
     cuidarDaLideranca(mundo);
   } else if (dia % 10 === 0) {
     posicionar(mundo);
@@ -200,11 +226,15 @@ function viverUmDia(mundo) {
   extrair(mundo);
   cuidarDasErvas(mundo);
   cuidarDasFerramentas(mundo);
+  fazerPao(mundo);
+  tecer(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
   acertarGuarda(mundo);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
+  guardarOAcontecido(mundo);
   escreverODia(mundo);
+  fecharOMes(mundo);
   if (dia === DIAS_POR_ANO - 1) fecharLivroDoAno(mundo, mundo.inicioDoAno);
 }
 
@@ -353,6 +383,21 @@ function povoarVersao9(mundo) {
   acertarGuarda(mundo);
 }
 
+/** Versão 10: memória, favores, planos, pão e lã. Todos começam sem fama nem dívida; as lembranças vêm no fim. */
+function acrescentarVersao10(mundo) {
+  Object.assign(mundo, { fatos: [], ultimoFato: 0, ultimoContador: null, feitos: [], dividas: [] });
+  Object.assign(mundo.recursos, { farinha: 0, pao: 0, la: 0, roupas: 0 });
+  mundo.rebanho.tosquiadas = 0;
+  Object.assign(mundo.escriba, { usadas: {}, rascunho: [] });
+  for (const c of mundo.construcoes) if (c.tipo === 'casa') c.pao = 0;
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) {
+    Object.assign(p, {
+      historias: [], licoes: {}, recordacao: null, nascenca: { ...p.tracos }, mudando: [], mudancas: [], decisoes: [], porque: null,
+      fama: 0, missao: null, preparo: 0, roupa: 0, comPao: false,
+    });
+  }
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -361,6 +406,7 @@ export function carregar(texto, terreno) {
   const mundo = { ...resto, terreno, madeira };
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
+  if (mundo.versao < 10) acrescentarVersao10(mundo);
   if (mundo.versao < 9) acrescentarVersao9(mundo);
   if (mundo.versao < 4) acrescentarVersao4(mundo);
   if (mundo.versao < 5) acrescentarVersao5(mundo);
@@ -379,6 +425,10 @@ export function carregar(texto, terreno) {
   // Versão 8: a obra só anda com gente no canteiro.
   if (mundo.versao < 8) for (const p of [...mundo.pessoas, ...mundo.mortos]) p.naObra = 0;
   if (resto.versao < 9) povoarVersao9(mundo);
+  if (resto.versao < 10) {
+    for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
+    reconstruirMemoria(mundo);
+  }
   mundo.versao = VERSAO;
   return mundo;
 }

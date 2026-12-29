@@ -42,6 +42,9 @@ export const PROJETOS = {
   curral: { madeira: 24, trabalho: 80, nome: 'um curral', lado: 3 },
   cemiterio: { madeira: 10, pedra: 18, trabalho: 90, nome: 'um cemitério', lado: 4 },
   sauna: { madeira: 35, pedra: 15, trabalho: 160, nome: 'uma casa de banhos' },
+  moinho: { madeira: 45, pedra: 24, trabalho: 220, nome: 'um moinho de água' },
+  forno: { madeira: 25, pedra: 30, trabalho: 160, nome: 'um forno de pão' },
+  tecelagem: { madeira: 40, pedra: 12, trabalho: 180, nome: 'uma tecelagem' },
   salao: { madeira: 80, pedra: 36, trabalho: 420, nome: 'um salão' },
 };
 
@@ -179,6 +182,28 @@ function lugarParaPier(mundo) {
   return melhor;
 }
 
+/** O moinho fica o mais perto da água que der: { ...área, roda }, com o lado do rio. */
+function lugarParaMoinho(mundo) {
+  const { agua } = indice(mundo);
+  const { largura, altura } = mundo.terreno;
+  const ateAgua = ({ x, y }) => {
+    let melhor = { passos: 9, roda: null };
+    VIZINHOS.forEach(([dx, dy], roda) => {
+      for (let passos = 1; passos < melhor.passos; passos++) {
+        const [i, j] = [dx > 0 ? x + 1 + passos : dx < 0 ? x - passos : x, dy > 0 ? y + 1 + passos : dy < 0 ? y - passos : y];
+        if (i < 0 || j < 0 || i >= largura || j >= altura) return;
+        if (agua[j * largura + i]) melhor = { passos, roda };
+      }
+    });
+    return melhor;
+  };
+  const lugar = melhorLugar(mundo, 2, 2, 1, (area, distancia) => {
+    const { passos } = ateAgua(area);
+    return distancia + (passos - 1) * 9 + mediaNaArea(mundo, area, mundo.madeira) / 25;
+  });
+  return lugar && { ...lugar, roda: ateAgua(lugar).roda ?? 0 };
+}
+
 /** A porta olha para o centro, a não ser que ali haja uma lavoura ou outra casa. */
 function escolherRotacao(mundo, area) {
   const { ocupacao } = indice(mundo);
@@ -186,6 +211,7 @@ function escolherRotacao(mundo, area) {
   const aqui = regiaoDoCentro(mundo);
   const preferida = virarParaCentro(mundo, area);
   const livre = [0, 1, 3, 2].map((giro) => (preferida + giro) % 4).find((rotacao) => {
+    if (rotacao === area.roda) return false; // do lado do rio fica a roda do moinho
     const porta = celulaDaPorta(mundo, area, rotacao);
     return mapa[porta] === aqui && (ocupacao[porta] === LIVRE || ocupacao[porta] === CAMINHO);
   });
@@ -268,7 +294,7 @@ function limparMata(mundo, area) {
 
 /** Abre uma obra. Devolve null se não houver lugar. */
 export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null } = {}) {
-  const escolher = { pier: lugarParaPier, ponte: lugarParaPonte }[tipo];
+  const escolher = { pier: lugarParaPier, ponte: lugarParaPonte, moinho: lugarParaMoinho }[tipo];
   const lugar = amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : lugarParaConstrucao(mundo, tipo, lado);
   if (!lugar) return null;
   const rotacao = lugar.rotacao ?? escolherRotacao(mundo, lugar);
@@ -288,7 +314,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = 
     diaVazia: null,
     familia: buscarPessoa(mundo, donos[0])?.familia ?? null,
     donos: [...donos],
-    ...(tipo === 'casa' ? { despensa: 0, lenha: 0, agua: 5, ajuda: false } : {}),
+    ...(tipo === 'casa' ? { despensa: 0, lenha: 0, agua: 5, pao: 0, ajuda: false } : {}),
     ...(tipo === 'armazem' || tipo === 'celeiro' ? { guarda: guardaVazia() } : {}),
     rota: [],
   };
@@ -589,7 +615,8 @@ function esvaziar(mundo, casa) {
   casa.donos = [];
   mundo.recursos.comida += casa.despensa;
   mundo.recursos.madeira += casa.lenha;
-  casa.despensa = casa.lenha = casa.agua = 0;
+  mundo.recursos.pao += casa.pao;
+  casa.despensa = casa.lenha = casa.agua = casa.pao = 0;
   casa.diaVazia = mundo.diaTotal;
 }
 
@@ -620,7 +647,10 @@ export function cuidarDasCasas(mundo) {
       if (!chance(mundo, incendioPorCasaAno / 12)) continue;
       const refugio = casaComEspaco(mundo, [...ruinas, casa]);
       if (!refugio) continue;
-      for (const p of moradores(mundo, casa)) p.casaId = refugio.id;
+      for (const p of moradores(mundo, casa)) {
+        p.casaId = refugio.id;
+        if (p.idade >= 5) lembrar(mundo, p, 'A minha casa pegou fogo e ficamos sem nada.', -15);
+      }
       ruinas.push(casa);
       registrar(mundo, 'incendio', `Um incêndio destruiu a casa da família ${casa.familia}. Todos escaparam.`,
         { lugar: { x: casa.x, y: casa.y } });

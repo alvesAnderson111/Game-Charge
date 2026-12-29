@@ -81,7 +81,8 @@ export function escalarPedreiros(mundo) {
   }
 }
 
-export const cargaDaJazida = (mundo, p) => JAZIDAS[mundo.jazidas.find((j) => j.id === p.jazidaId).tipo].carga;
+/** null quando a jazida se esgotou ontem: hoje ele ainda não sabe para onde ir. */
+export const cargaDaJazida = (mundo, p) => JAZIDAS[mundo.jazidas.find((j) => j.id === p.jazidaId)?.tipo]?.carga ?? null;
 
 export function extrair(mundo) {
   for (const p of mundo.pessoas) {

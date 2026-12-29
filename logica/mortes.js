@@ -4,6 +4,7 @@ import { sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { idadeEmDias } from './estado.js';
 import { riscoDaDoenca } from './doencas.js';
+import { licao } from './memoria.js';
 import { peso } from './tracos.js';
 
 const DIAS_DE_PARTO = 20;
@@ -47,7 +48,7 @@ function riscos(mundo, p, protegido) {
   if (p.idade < 1) porAno.push(['fraqueza', 0.04 / p.vigor]);
   if (p.idade > 65) porAno.push(['tombo', 0.004]);
   const perigo = PERIGOS[p.atividade];
-  if (perigo && !p.doenca) porAno.push([perigo[0], perigo[1] * peso(p, 'coragem', 0.5)]);
+  if (perigo && !p.doenca) porAno.push([perigo[0], perigo[1] * peso(p, 'coragem', 0.5) * (1 - licao(p, perigo[0]))]);
   if (p.ultimoParto != null && mundo.diaTotal - p.ultimoParto < DIAS_DE_PARTO && idadeEmDias(mundo, p) > 0) {
     porAno.push(['parto', (0.008 * DIAS_POR_ANO) / DIAS_DE_PARTO / p.vigor]);
   }

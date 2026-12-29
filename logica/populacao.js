@@ -9,9 +9,11 @@ import {
 } from './estado.js';
 import { adoecerSozinho } from './doencas.js';
 import { fraseDaMorte, morreHoje } from './mortes.js';
+import { perderTestemunha } from './memoria.js';
 import { criarMente, lembrar, sentimento, sentirPerda } from './mente.js';
 import { patronimico, sortearFamilia, sortearNome, sortearPai } from './nomes.js';
 import { parentesco } from './parentesco.js';
+import { adiaCasamento } from './sonhos.js';
 import { diferenca } from './tracos.js';
 
 const DIAS_ENTRE_PARTOS = 540;
@@ -97,8 +99,8 @@ function nascer(mundo, mae) {
   const filho = sexo === 'M' ? 'filho' : 'filha';
   const pessoas = [bebe.id, mae.id, pai.id];
   const meu = sexo === 'M' ? 'meu filho' : 'minha filha';
-  lembrar(mundo, mae, `Nasceu ${bebe.nome}, ${meu}.`, 20);
-  lembrar(mundo, pai, `Nasceu ${bebe.nome}, ${meu}.`, 18);
+  lembrar(mundo, mae, `Nasceu ${bebe.nome}, ${meu}.`, 20, { comId: bebe.id });
+  lembrar(mundo, pai, `Nasceu ${bebe.nome}, ${meu}.`, 18, { comId: bebe.id });
   registrar(mundo, 'nascimento', `Nasceu ${bebe.nome}, ${filho} de ${mae.nome} e ${nomeCompleto(pai)}.`, { pessoas });
   primeiraVez(mundo, 'primeiro_nascimento', `${bebe.nome} é a primeira criança nascida aqui.`, { pessoas });
   if (bebe.geracao > mundo.estatisticas.maiorGeracao) {
@@ -157,6 +159,7 @@ export function morrer(mundo, pessoa, causa) {
   if (pessoa.fundador && !mundo.pessoas.some((p) => p.fundador)) {
     registrar(mundo, 'fundadores', `Com ${nomeCompleto(pessoa)} se foi o último dos fundadores.`, { marco: true, pessoas: [pessoa.id] });
   }
+  perderTestemunha(mundo, pessoa);
 }
 
 /** Tira a pessoa da vila (morte ou partida) e a guarda para a genealogia. */
@@ -172,6 +175,8 @@ function sair(mundo, pessoa) {
   pessoa.doenca = null;
   pessoa.imune = {};
   pessoa.lacos = [];
+  pessoa.licoes = {};
+  Object.assign(pessoa, { mudando: [], missao: null, porque: null });
   pessoa.rotina = null;
   mundo.pessoas = mundo.pessoas.filter((p) => p !== pessoa);
   mundo.mortos.push(pessoa);
@@ -195,7 +200,10 @@ export function afinidade(mundo, a, b) {
   const idadeProxima = 20 - Math.abs(a.idade - b.idade) * 2;
   const temperamento = (28 - diferenca(a, b)) * 1.6; // os parecidos se procuram
   const criadosJuntos = a.maeId != null && a.maeId === b.maeId ? 150 : 0;
-  return convivencia * 0.6 + idadeProxima + temperamento - criadosJuntos;
+  // A família dos dois ouve o que a vila diz de cada um, e quem tem um plano maior espera.
+  const nome = Math.min(a.fama, b.fama) * 0.5 + Math.max(a.fama, b.fama) * 0.15;
+  const espera = (adiaCasamento(a) ? 9 : 0) + (adiaCasamento(b) ? 9 : 0);
+  return convivencia * 0.6 + idadeProxima + temperamento + nome - espera - criadosJuntos;
 }
 
 const AFINIDADE_PARA_CASAR = 5;
@@ -217,8 +225,8 @@ function casar(mundo, mulher, homem) {
   mulher.casalSemFilhos = homem.casalSemFilhos = parentesProximos(mundo, mulher, homem);
   mundo.estatisticas.casamentos++;
   const pessoas = [mulher.id, homem.id];
-  lembrar(mundo, mulher, `Casei com ${homem.nome}.`, 25);
-  lembrar(mundo, homem, `Casei com ${mulher.nome}.`, 25);
+  lembrar(mundo, mulher, `Casei com ${homem.nome}.`, 25, { comId: homem.id });
+  lembrar(mundo, homem, `Casei com ${mulher.nome}.`, 25, { comId: mulher.id });
   // A vila para e festeja, se há o que comer.
   if (!mundo.festa && mundo.fome < 0.3) {
     mundo.festa = { nome: `Casamento de ${mulher.nome} e ${homem.nome}`, ate: mundo.diaTotal + 2 };
@@ -299,7 +307,7 @@ function chegarFamilia(mundo) {
   if (abrigo.estado === 'abandonada') ocuparCasa(mundo, abrigo, marido);
   const comFilhos = filhos ? ` com ${filhos} filho${filhos > 1 ? 's' : ''}` : '';
   registrar(mundo, 'chegada', `A família ${marido.familia} chegou de um vale vizinho${comFilhos}.`,
-    { pessoas: [marido.id, esposa.id] });
+    { pessoas: [marido.id, esposa.id], dados: { familia: true, comFilhos } });
 }
 
 function chegarPar(mundo, pessoa) {
@@ -323,6 +331,7 @@ export function partirDaVila(mundo) {
     if (!chance(mundo, Math.min(0.5, pressao * 0.5 * vontade))) continue;
     sair(mundo, jovem);
     jovem.partiu = true;
+    Object.assign(jovem, { historias: [], recordacao: null });
     sentirPerda(mundo, jovem, true);
     mundo.estatisticas.partidas++;
     registrar(mundo, 'partida', `${nomeCompleto(jovem)} partiu para tentar a vida em outro lugar.`, { pessoas: [jovem.id] });

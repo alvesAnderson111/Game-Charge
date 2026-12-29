@@ -4,8 +4,11 @@ import { vinculo } from './escriba.js';
 import { buscarConstrucao, buscarPessoa, idade, nomeCompleto } from './estado.js';
 import { fichaDaFerramenta } from './ferramentas.js';
 import { brigasDe } from './brigas.js';
+import { historiasDe, licoesDe } from './memoria.js';
 import { fraseDaMorte } from './mortes.js';
-import { textoDoDesejo, textoDoSonho } from './sonhos.js';
+import { planoDe, textoDoDesejo, textoDoSonho } from './sonhos.js';
+import { dividasDe, reputacao } from './favores.js';
+import { mudancasDe } from './mudanca.js';
 import { jeito, temperamento } from './tracos.js';
 
 export const NOMES_OFICIO = {
@@ -13,6 +16,7 @@ export const NOMES_OFICIO = {
   construtor: ['construtora', 'construtor'], pescador: ['pescadora', 'pescador'], pastor: ['pastora', 'pastor'],
   artesao: ['artesã', 'artesão'], coletor: ['caçadora e coletora', 'caçador e coletor'],
   escriba: ['escriba', 'escriba'], sacerdote: ['gydja (sacerdotisa)', 'gode (sacerdote)'],
+  moleiro: ['moleira', 'moleiro'], padeiro: ['padeira', 'padeiro'], tecelao: ['tecelã', 'tecelão'],
   curandeira: ['curandeira', 'curandeiro'], pedreiro: ['pedreira', 'pedreiro'],
 };
 
@@ -26,6 +30,8 @@ export const ATIVIDADES = {
   banho: 'na casa de banhos', ouvir_historias: 'ouvindo histórias no salão', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
   discutir: 'discutindo', brigar: 'brigando', fazer_as_pazes: 'fazendo as pazes',
   colher_ervas: 'colhendo ervas', preparar_remedios: 'preparando remédios', tratar: 'cuidando de um doente',
+  moer: 'moendo o grão', assar: 'assando pão', tecer: 'no tear', tosquiar: 'tosquiando as ovelhas', buscar_pao: 'buscando pão',
+  trocar: 'negociando com um vizinho', pedir_ajuda: 'pedindo ajuda a um vizinho', cuidar_de_vizinho: 'cuidando de um vizinho doente',
   quebrar_pedra: 'tirando pedra', enterrar: 'num enterro', visitar_tumulo: 'junto de um túmulo',
 };
 
@@ -114,7 +120,7 @@ export function ficha(mundo, id) {
     habilidades: Object.entries(p.habilidades).filter(([, nivel]) => nivel >= 10)
       .toSorted((a, b) => b[1] - a[1])
       .map(([oficio, nivel]) => ({ oficio: g(p, NOMES_OFICIO[oficio]), nivel: Math.round(nivel) })),
-    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha), agua: Math.round(casa.agua) } : null,
+    despensa: p.vivo && casa?.despensa != null ? { comida: Math.round(casa.despensa), lenha: Math.round(casa.lenha), agua: Math.round(casa.agua), pao: Math.round(casa.pao) } : null,
     humor: p.vivo ? Math.round(p.humor) : null,
     tracos: { ...p.tracos },
     temperamento: temperamento(p),
@@ -134,6 +140,16 @@ export function ficha(mundo, id) {
     desafetos: lacos.filter((l) => l.valor <= -20).toSorted((a, b) => a.valor - b.valor),
     vinculoComEscriba: escriba ? vinculo(mundo, escriba, p) : null,
     lembrancas: p.lembrancas.toReversed(), // mais recentes primeiro
+    porque: p.vivo ? p.porque : null, // o motivo do que faz hoje
+    decisoes: p.decisoes.toReversed(), // { ano, dia, texto, porque }
+    plano: p.vivo ? planoDe(mundo, p) : null,
+    reputacao: p.vivo && p.idade >= 10 ? reputacao(mundo, p) : null,
+    mudancas: mudancasDe(p),
+    dividas: dividasDe(mundo, id).map(({ comId, ...d }) => ({ com: resumido(mundo, buscarPessoa(mundo, comId)), ...d })),
+    roupa: p.vivo ? { nome: p.roupa > 0 ? 'roupa de lã' : 'peles', estado: p.roupa > 60 ? 'nova' : p.roupa > 20 ? 'boa' : p.roupa > 0 ? 'gasta' : null } : null,
+    recordacao: p.vivo && p.recordacao ? { ano: p.recordacao.ano, texto: p.recordacao.texto, tom: p.recordacao.tom } : null,
+    historias: historiasDe(mundo, p), // da mais recente à mais antiga
+    licoes: p.vivo ? licoesDe(p) : [],
     arvore: { ancestrais: ancestrais(mundo, p, 3), descendentes: descendentes(mundo, p, 2) },
   };
 }

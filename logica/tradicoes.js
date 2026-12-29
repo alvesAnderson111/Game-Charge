@@ -1,6 +1,8 @@
 // Festas, crenças nórdicas e a escolha do chefe na assembleia (o "ting").
 import { escolher, sortear } from './aleatorio.js';
 import { buscarPessoa, nomeCompleto, registrar } from './estado.js';
+import { anotarFeito } from './favores.js';
+import { abalar } from './mudanca.js';
 import { lembrar, sentimento } from './mente.js';
 
 const MORADORES_PARA_CHEFE = 30;
@@ -42,7 +44,7 @@ export function festejar(mundo) {
   // Com fome não há banquete.
   if (!festa || mundo.fome > 0.3) return;
   mundo.festa = { nome: festa.nome, ate: mundo.diaTotal + DURACAO_FESTA };
-  registrar(mundo, 'festa', escolher(mundo, festa.textos));
+  registrar(mundo, 'festa', escolher(mundo, festa.textos), { dados: { festa: Object.keys(FESTAS).find((k) => FESTAS[k] === festa) } });
   if (mundo.chefe) oferecerPelaVila(mundo);
 }
 
@@ -60,7 +62,7 @@ function votar(mundo, eleitor, candidatos) {
     const parente = [c.paiId, c.maeId].includes(eleitor.id) || [eleitor.paiId, eleitor.maeId].includes(c.id);
     const nota = sentimento(eleitor, c) + (parente ? 40 : 0) + Math.min(c.idade, 65) * 0.5 +
       c.tracos.coragem * 0.3 + c.tracos.diligente * 0.3 + c.tracos.sociavel * 0.3 -
-      c.tracos.genioso * 0.2 + sortear(mundo) * 25;
+      c.tracos.genioso * 0.2 + c.fama * 0.5 + sortear(mundo) * 25;
     if (nota > maior) [maior, escolhido] = [nota, c];
   }
   return escolhido;
@@ -80,6 +82,7 @@ function escolherChefe(mundo) {
   mundo.chefe = { id: eleito.id, nome: nomeCompleto(eleito), desde: mundo.ano, votos: total };
   mundo.chefes.push({ ...mundo.chefe, ate: null });
   lembrar(mundo, eleito, 'A assembleia me escolheu para chefiar a vila.', 20);
+  abalar(mundo, eleito, 'diligente', 6, 'receber a chefia da vila');
   const titulo = eleito.sexo === 'F' ? 'a chefe' : 'o chefe';
   registrar(mundo, 'chefe', primeiro
     ? `A vila se reuniu pela primeira vez em assembleia e escolheu ${titulo}: ${mundo.chefe.nome}, com ${total} votos.`
@@ -104,6 +107,8 @@ export function cuidarDaLideranca(mundo) {
     if (mundo.fome > 0.35 || animo < 42) {
       registrar(mundo, 'chefe', `A vila perdeu a confiança em ${mundo.chefe.nome}.`, { pessoas: [mundo.chefe.id] });
       lembrar(mundo, chefe, 'A vila me tirou a chefia.', -20);
+      anotarFeito(mundo, chefe, -10, 'perdeu a confiança da vila na chefia');
+      abalar(mundo, chefe, 'ambicao', -8, 'perder a chefia');
       encerrarMandato(mundo);
       escolherChefe(mundo);
       return;

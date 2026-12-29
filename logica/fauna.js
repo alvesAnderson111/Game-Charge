@@ -2,6 +2,7 @@
 // caçam uns aos outros e são caçados.
 import { chance, escolher, sortear } from './aleatorio.js';
 import { LIVRE, indice, novoId, registrar } from './estado.js';
+import { licao } from './memoria.js';
 import { peso } from './tracos.js';
 import { podeAndar, pontoDe, regiaoDoCentro, regioes } from './passagem.js';
 
@@ -112,12 +113,14 @@ function atacarRebanho(mundo) {
   if (!alcateia || rebanho.ovelhas < 8 || !chance(mundo, mundo.invernoRigoroso ? 0.35 : 0.12)) return;
   // De um curral que abriga todos eles quase nunca levam nada.
   if (rebanho.noCurral?.ovelhas >= rebanho.ovelhas && !chance(mundo, 0.3)) return;
+  // Pastor que se lembra dos lobos dorme com um olho aberto.
+  if (chance(mundo, Math.max(0, ...mundo.pessoas.filter((p) => p.profissao === 'pastor').map((p) => licao(p, 'lobos'))))) return;
   const levadas = 1 + Math.floor(sortear(mundo) * 2);
   rebanho.ovelhas -= levadas;
   rebanho.filhotes.ovelhas = Math.min(rebanho.filhotes.ovelhas, rebanho.ovelhas);
   registrar(mundo, 'lobos', levadas === 1
     ? 'Os lobos desceram da mata à noite e levaram uma ovelha.'
-    : `Os lobos desceram da mata à noite e levaram ${levadas} ovelhas.`);
+    : `Os lobos desceram da mata à noite e levaram ${levadas} ovelhas.`, { dados: { quantas: levadas } });
 }
 
 export function cuidarDaFauna(mundo) {

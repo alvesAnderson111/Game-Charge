@@ -9,7 +9,7 @@ import { FERRO_POR_FERRAMENTA, ferramentasNecessarias } from './ferramentas.js';
 import { SEMENTE_POR_CAMPO } from './lavoura.js';
 import { celulaEm, podeAndar, pontoDe, regiaoDoCentro, regioes } from './passagem.js';
 
-const NOMES = ['Ulf', 'Ketil', 'Orm', 'Snorre', 'Egil', 'Hallbjørn', 'Torgeir', 'Asmund'];
+export const NOMES_DE_MERCADOR = ['Ulf', 'Ketil', 'Orm', 'Snorre', 'Egil', 'Hallbjørn', 'Torgeir', 'Asmund'];
 const DIAS_DE_VISITA = [45, 135, 215]; // primavera, verão e outono
 const CHANCE_POR_VISITA = 0.2;
 const ESPERA_MAXIMA = 500; // dias; depois disso ele vem com certeza
@@ -113,7 +113,8 @@ function negociar(mundo) {
   mercador.leva = descrever(pago);
   registrar(mundo, 'mercador', mercador.leva.length
     ? `Trocamos com o mercador ${mercador.nome} ${juntar(mercador.leva)} por ${juntar(descrever(comprado))}.`
-    : `O mercador ${mercador.nome} mostrou o que trazia, mas não tínhamos o que trocar.`);
+    : `O mercador ${mercador.nome} mostrou o que trazia, mas não tínhamos o que trocar.`,
+  { dados: { nome: mercador.nome, leva: juntar(mercador.leva), traz: juntar(descrever(comprado)) } });
 }
 
 export function receberMercador(mundo) {
@@ -126,11 +127,11 @@ export function receberMercador(mundo) {
     if (!chance(mundo, CHANCE_POR_VISITA * fama) && !sumido) return;
     mundo.ultimoMercador = diaTotal;
     mundo.mercador = {
-      nome: escolher(mundo, NOMES), chegada: chegadaAPe(mundo), ...lugarDaBanca(mundo), partida: false,
+      nome: escolher(mundo, NOMES_DE_MERCADOR), chegada: chegadaAPe(mundo), ...lugarDaBanca(mundo), partida: false,
       traz: ['ferro', 'sal', 'sementes', 'ferramentas'], leva: [],
       negocia: diaTotal + 16 + Math.floor(sortear(mundo) * 5), ate: diaTotal + DIAS_NA_PRACA,
     };
-    registrar(mundo, 'mercador', `O mercador ${mundo.mercador.nome} chegou a pé pelo vale, com um cavalo carregado.`);
+    registrar(mundo, 'mercador', `O mercador ${mundo.mercador.nome} chegou a pé pelo vale, com um cavalo carregado.`, { dados: { nome: mundo.mercador.nome, chega: true } });
     return;
   }
   if (diaTotal === mercador.negocia) negociar(mundo);

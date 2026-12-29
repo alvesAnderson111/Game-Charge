@@ -8,6 +8,8 @@ export { fraseDaMorte, grupoDaMorte } from './mortes.js';
 export { ERVAS } from './ervas.js';
 export { JAZIDAS } from './pedreira.js';
 export { pilhaDaObra } from './carga.js';
+export { reputacao } from './favores.js';
+export { memoriaDaVila, oQueAVilaLembra } from './memoria.js';
 export { faltasDaVila } from './necessidades.js';
 export { passoDoTempo } from './tempo.js';
 export { ESPECIES } from './fauna.js';

@@ -7,6 +7,8 @@ import { adoecer } from './doencas.js';
 import { buscarConstrucao, buscarPessoa, nomeCompleto, novoId, registrar } from './estado.js';
 import { lembrar, mudarLaco, sentimento } from './mente.js';
 import { podeAndar, porta } from './passagem.js';
+import { anotarFeito } from './favores.js';
+import { abalar } from './mudanca.js';
 import { influenciaDoChefe } from './tradicoes.js';
 import { diferenca, peso } from './tracos.js';
 import { horaDaVila } from './turno.js';
@@ -79,7 +81,7 @@ export function talvezBriguem(mundo, a, b) {
   const casados = a.conjugeId === b.id ? 0.5 : 1;
   const risco = DESGASTE * peso(a, 'genioso') * peso(b, 'genioso') * (0.35 + (diferenca(a, b) / 27) ** 2) *
     (laco < 0 ? 1 - laco / 30 : 1 - laco / 150) * (1 + (a.fome + b.fome) * 2) * (mundo.festa ? 1.6 : 1) *
-    casados * (1 - influenciaDoChefe(mundo, 'sociavel') * 0.4);
+    casados * (1 - influenciaDoChefe(mundo, 'sociavel') * 0.4) * Math.max(0.6, 1 - (a.fama + b.fama) / 200);
   if (!chance(mundo, risco)) return false;
   brigar(mundo, a, b);
   return true;
@@ -125,20 +127,24 @@ export function brigar(mundo, a, b, { motivo, grau } = {}) {
   const pessoas = [a.id, b.id];
   let ferido = null;
   if (tamanho === 1) {
-    for (const [p, q] of [[a, b], [b, a]]) lembrar(mundo, p, `Discuti com ${q.nome} ${porque}.`, -4);
+    for (const [p, q] of [[a, b], [b, a]]) lembrar(mundo, p, `Discuti com ${q.nome} ${porque}.`, -4, { comId: q.id });
   } else if (tamanho === 2) {
-    for (const [p, q] of [[a, b], [b, a]]) lembrar(mundo, p, `Briguei feio com ${q.nome} ${porque}. Não nos falamos mais.`, -10);
+    for (const [p, q] of [[a, b], [b, a]]) lembrar(mundo, p, `Briguei feio com ${q.nome} ${porque}. Não nos falamos mais.`, -10, { comId: q.id });
+    for (const [p, q] of [[a, b], [b, a]]) anotarFeito(mundo, p, -2 * peso(p, 'genioso', 0.6), `brigou com ${q.nome} ${porque}`);
     registrar(mundo, 'briga', rixa.vezes > 1
       ? `${nomeCompleto(a)} e ${nomeCompleto(b)} voltaram a brigar. Começou ${porque} e não acaba.`
-      : `${nomeCompleto(a)} e ${nomeCompleto(b)} brigaram ${porque} e não se falam mais.`, { pessoas });
+      : `${nomeCompleto(a)} e ${nomeCompleto(b)} brigaram ${porque} e não se falam mais.`, { pessoas, dados: { porque, vezes: rixa.vezes } });
   } else {
     // Quem tem mais vigor e coragem leva vantagem, mas ninguém tem certeza.
     const forca = (p) => p.vigor * peso(p, 'coragem', 0.4) * (0.6 + sortear(mundo) * 0.8);
     const [venceu, perdeu] = forca(a) >= forca(b) ? [a, b] : [b, a];
     ferido = chance(mundo, 0.75) ? perdeu : null;
-    lembrar(mundo, venceu, `Lutei com ${perdeu.nome} ${porque} e levei a melhor.`, -6);
-    lembrar(mundo, perdeu, `Lutei com ${venceu.nome} ${porque} e fui ao chão.`, -14);
-    registrar(mundo, 'briga', `${nomeCompleto(a)} e ${nomeCompleto(b)} se pegaram a socos ${porque}. ${ferido ? `${perdeu.nome} saiu ${perdeu.sexo === 'F' ? 'machucada' : 'machucado'}.` : 'Os vizinhos separaram os dois.'}`, { pessoas });
+    lembrar(mundo, venceu, `Lutei com ${perdeu.nome} ${porque} e levei a melhor.`, -6, { comId: perdeu.id });
+    lembrar(mundo, perdeu, `Lutei com ${venceu.nome} ${porque} e fui ao chão.`, -14, { comId: venceu.id });
+    registrar(mundo, 'briga', `${nomeCompleto(a)} e ${nomeCompleto(b)} se pegaram a socos ${porque}. ${ferido ? `${perdeu.nome} saiu ${perdeu.sexo === 'F' ? 'machucada' : 'machucado'}.` : 'Os vizinhos separaram os dois.'}`, { pessoas, dados: { luta: true, porque, vezes: rixa.vezes, ferido: ferido?.nome ?? null } });
+    anotarFeito(mundo, venceu, -6, `bateu em ${perdeu.nome} ${porque}`, perdeu.id);
+    anotarFeito(mundo, perdeu, -3, `foi às vias de fato com ${venceu.nome} ${porque}`);
+    if (chance(mundo, 0.5)) abalar(mundo, perdeu, perdeu.tracos.genioso > 60 ? 'genioso' : 'coragem', perdeu.tracos.genioso > 60 ? 5 : -6, `apanhar de ${venceu.nome}`);
     // As famílias tomam partido.
     for (const [p, q] of [[a, b], [b, a]]) {
       const daFamilia = new Set(parentesDe(mundo, q).map((x) => x.id));
@@ -166,14 +172,18 @@ function fazerAsPazes(mundo, rixa, a, b, chefe = null) {
   for (const [p, q] of [[a, b], [b, a]]) {
     // Perdoar tira o pior da mágoa; não faz dos dois melhores amigos.
     mudarLaco(p, q, Math.max(ganho, -10 - sentimento(p, q)));
-    if (rixa.grau > 1 || chefe) lembrar(mundo, p, `Fiz as pazes com ${q.nome}.`, 8);
+    if (rixa.grau > 1 || chefe) lembrar(mundo, p, `Fiz as pazes com ${q.nome}.`, 8, { comId: q.id });
     if (p.desejo?.tipo === 'fazer_pazes') p.desejo = null;
+    if (rixa.grau > 1) {
+      anotarFeito(mundo, p, 4, `fez as pazes com ${q.nome}`);
+      if (chance(mundo, 0.35)) abalar(mundo, p, 'genioso', -4, `fazer as pazes com ${q.nome}`);
+    }
   }
   encenar(mundo, a, b, 'fazer_as_pazes');
   if (rixa.grau === 1) return;
   const pessoas = [a.id, b.id];
   if (!chefe) {
-    registrar(mundo, 'pazes', `${nomeCompleto(a)} e ${nomeCompleto(b)} fizeram as pazes.`, { pessoas });
+    registrar(mundo, 'pazes', `${nomeCompleto(a)} e ${nomeCompleto(b)} fizeram as pazes.`, { pessoas, dados: { sozinhos: true } });
     return;
   }
   const [da, recebe] = a.tracos.genioso >= b.tracos.genioso ? [a, b] : [b, a];
@@ -208,7 +218,7 @@ export function cuidarDasRixas(mundo) {
       if (chance(mundo, 0.4 + 0.25 * brandura)) fazerAsPazes(mundo, rixa, a, b);
       else {
         rixa.ultima = mundo.diaTotal; // tentou e não foi ouvido
-        for (const [p, q] of [[a, b], [b, a]]) if (p.desejo?.tipo === 'fazer_pazes') { lembrar(mundo, p, `Procurei ${q.nome} para fazer as pazes e não me quis ouvir.`, -4); p.desejo = null; }
+        for (const [p, q] of [[a, b], [b, a]]) if (p.desejo?.tipo === 'fazer_pazes') { lembrar(mundo, p, `Procurei ${q.nome} para fazer as pazes e não me quis ouvir.`, -4, { comId: q.id }); p.desejo = null; }
       }
     } else if (rixa.grau >= 2 && parado > 60 && chefe?.vivo && chefe !== a && chefe !== b &&
       chance(mundo, 0.002 * peso(chefe, 'empatia'))) {

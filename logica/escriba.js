@@ -1,11 +1,10 @@
 // A linhagem dos escribas. O ofício passa de pai ou mãe para filho desde o
 // primeiro dia, e tudo o que importa na vila é escrito com a voz de quem segura a pena.
-import { chance, escolher } from './aleatorio.js';
 import { buscarPessoa, nomeCompleto, registrar } from './estado.js';
 import { textoDoMotivo } from './brigas.js';
 import { lembrar, sentimento } from './mente.js';
 import { fraseDaMorte } from './mortes.js';
-import { TRACOS } from './tracos.js';
+import { balanco, juntarMes, redigir, variar } from './pena.js';
 
 const IDADE_TITULAR = 14;
 const IDADE_APRENDIZ = 8;
@@ -18,6 +17,8 @@ export function fundarLinhagem(mundo) {
     interino: false,
     lista: [], // todos os que já escreveram, em ordem
     ultimoEvento: 0,
+    usadas: {}, // forma da frase -> as que saíram há pouco: ver pena.js
+    rascunho: [], // o que vai na página do mês
   };
   mundo.livro = novoVolume(mundo, 1);
   mundo.estante = [];
@@ -135,60 +136,12 @@ export function vinculo(mundo, escriba, p) {
   return null;
 }
 
-const COMENTARIOS = {
-  nascimento: {
-    devoto: ['Que Freya proteja a criança.', 'Pedimos às Nornas um fio comprido.'],
-    curioso: ['Quem será, daqui a vinte anos?', 'Anotei a hora e o vento que soprava.'],
-    sociavel: ['Houve festa e cerveja na casa.', 'Meio povoado foi ver o bebê.'],
-    diligente: ['Mais duas mãos para o trabalho, um dia.', 'Já há berço pronto.'],
-    coragem: ['Chorou alto. Bom sinal.', 'Nasceu forte.'],
-    genioso: ['Chorou a noite toda e ninguém dormiu.', 'Mais uma boca para alimentar.'],
-    empatia: ['A mãe chorou de alívio, e eu com ela.', 'Levei um caldo quente à casa.'],
-    ambicao: ['Que faça mais do que nós fizemos.', 'A vila cresce, e isso é bom.'],
-  },
-  morte: {
-    devoto: ['Que os antepassados abram a porta.', 'O fogo ficou aceso até a manhã.'],
-    curioso: ['Levou consigo histórias que não escrevi a tempo.', 'Pergunto-me o que viu no fim.'],
-    sociavel: ['A mesa ficou grande demais.', 'Choramos todos juntos.'],
-    diligente: ['O trabalho que deixou, outros terminarão.', 'Cavamos a terra ao amanhecer.'],
-    coragem: ['Partiu sem medo.', 'Não se queixou nenhuma vez.'],
-    genioso: ['A vida aqui é injusta, e escrevo isto com raiva.', 'Tínhamos contas a acertar, e ficaram.'],
-    empatia: ['Fiquei com a família até o fogo apagar.', 'Dói ver os que ficam.'],
-    ambicao: ['O que fez continua de pé.', 'Que o nome fique neste livro.'],
-  },
-  bebe: {
-    devoto: ['Que descanse em paz.', 'Freya cuida dos pequenos que partem cedo.'],
-    curioso: ['Nem deu tempo de conhecer a sua voz.', 'Pergunto-me quem teria sido.'],
-    sociavel: ['As vizinhas não deixaram a mãe sozinha.', 'Choramos todos juntos.'],
-    diligente: ['O berço voltou para o canto da casa.', 'Ninguém trabalhou naquele dia.'],
-    coragem: ['Lutou até onde pôde.', 'Os pais estão de pé, não sei como.'],
-    genioso: ['A vida aqui é injusta, e escrevo isto com raiva.', 'Não há palavra que sirva.'],
-    empatia: ['Segurei a mão da mãe. Não havia mais o que fazer.', 'A casa ficou muito quieta.'],
-    ambicao: ['Podia ter sido tanta coisa.', 'Ao menos o nome fica escrito.'],
-  },
-  casamento: {
-    devoto: ['O martelo de Thor abençoou a noiva, como manda o costume.', 'Que Frigg lhes dê paz em casa.'],
-    curioso: ['Eu já desconfiava havia meses.', 'Observei os dois: vai dar certo.'],
-    sociavel: ['Dançamos até o sol nascer.', 'Nunca vi tanta gente cantando.'],
-    diligente: ['No dia seguinte já estavam trabalhando.', 'Vão precisar de casa.'],
-    coragem: ['É preciso coragem, e os dois têm.', 'Não hesitaram no sim.'],
-    genioso: ['Veremos quanto dura a paciência.', 'A cerveja acabou cedo demais.'],
-    empatia: ['Olhavam-se como se não houvesse mais ninguém.', 'Alegrei-me por eles.'],
-    ambicao: ['Duas boas famílias ficam mais fortes.', 'Falaram logo em aumentar a casa.'],
-  },
-};
-
-const tracoForte = (p) => Object.entries(p.tracos).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+/** Coisas pequenas, que o escriba junta numa página só no fim do mês. */
+const MIUDAS = new Set(['mercador', 'casa', 'obra', 'lavoura', 'cura', 'necessidade', 'pedra', 'divida', 'negativa', 'mudanca', 'pazes']);
 
 function contar(mundo, escriba, evento) {
   const gente = evento.pessoas.map((id) => buscarPessoa(mundo, id));
   const [p, q] = gente;
-  // Nem todo registro ganha comentário; o temperamento forte aparece mais, não sempre.
-  const comentario = (tipo = evento.tipo) => {
-    if (!chance(mundo, 0.45)) return '';
-    const traco = chance(mundo, 0.7) ? tracoForte(escriba) : escolher(mundo, TRACOS);
-    return ` ${escolher(mundo, COMENTARIOS[tipo][traco])}`;
-  };
   const comVinculo = (pessoa) => {
     const laco = vinculo(mundo, escriba, pessoa);
     return laco && laco !== 'eu' ? `${pessoa.nome}, ${laco}` : nomeCompleto(pessoa);
@@ -197,29 +150,25 @@ function contar(mundo, escriba, evento) {
     const [bebe, mae, pai] = gente;
     if (mae.id === escriba.id || pai.id === escriba.id) {
       const par = mae.id === escriba.id ? pai : mae;
-      return `Hoje escrevo com a mão trêmula: nasceu ${bebe.nome}, ${g(bebe, 'meu filho', 'minha filha')} com ${par.nome}.`;
+      const filho = g(bebe, 'meu filho', 'minha filha');
+      return variar(mundo, 'meu_filho', [
+        `Hoje escrevo com a mão trêmula: nasceu ${bebe.nome}, ${filho} com ${par.nome}.`,
+        `Este registro é meu: ${bebe.nome}, ${filho}, nasceu hoje. ${par.nome} dorme, e eu escrevo.`,
+        `Larguei a pena três vezes antes de conseguir escrever: ${bebe.nome}. É ${filho}, com ${par.nome}.`,
+        `${par.nome} e eu temos mais alguém em casa. Chama-se ${bebe.nome}.`,
+      ]);
     }
-    const laco = vinculo(mundo, escriba, bebe);
-    const quem = laco && !laco.startsWith('com') ? `${bebe.nome}, ${laco}, ` : `${bebe.nome}, `;
-    return `Nasceu ${quem}${g(bebe, 'filho', 'filha')} de ${mae.nome} e ${nomeCompleto(pai)}.${comentario()}`;
   }
   if (evento.tipo === 'morte' && p) {
     const anos = p.idade === 1 ? '1 ano' : `${p.idade} anos`;
     const antigo = mundo.escriba.lista.find((e) => e.id === p.id && !e.interino);
     if (antigo) return `Morreu ${nomeCompleto(p)}, aos ${anos}, ${fraseDaMorte(p)}. Era escriba desde o ano ${antigo.de}. Escrevo agora no mesmo livro, com a mesma pena.`;
-    if (p.idade < 1) {
-      const laco = vinculo(mundo, escriba, p);
-      return `${laco ? `${p.nome}, ${laco},` : nomeCompleto(p)} não chegou a completar um ano: morreu ${fraseDaMorte(p)}.${comentario('bebe')}`;
-    }
-    return `Morreu ${comVinculo(p)}, aos ${anos}, ${fraseDaMorte(p)}.${comentario()}`;
   }
   if (evento.tipo === 'casamento' && p && q) {
     if (p.id === escriba.id || q.id === escriba.id) {
       const par = p.id === escriba.id ? q : p;
-      return `Hoje o registro é meu: casei-me com ${nomeCompleto(par)}.`;
+      return variar(mundo, 'meu_casamento', [`Hoje o registro é meu: casei-me com ${nomeCompleto(par)}.`, `Escrevo de mim mesmo, uma vez na vida: ${nomeCompleto(par)} e eu nos casamos.`.replace('de mim mesmo', g(escriba, 'de mim mesmo', 'de mim mesma')), `Ainda há música lá fora, e eu fugi um instante para anotar: casei-me com ${nomeCompleto(par)}.`]);
     }
-    const ela = comVinculo(p);
-    return `Casaram-se ${ela}${ela.includes(',') ? ',' : ''} e ${comVinculo(q)}.${comentario()}`;
   }
   if (evento.tipo === 'rixa' && p && q && (p.id === escriba.id || q.id === escriba.id)) {
     return `Rompi com ${nomeCompleto(p.id === escriba.id ? q : p)}. Escrevo só isto, para ser justo.`;
@@ -230,7 +179,7 @@ function contar(mundo, escriba, evento) {
     const rixa = mundo.rixas.find((r) => [r.a, r.b].includes(p.id) && [r.a, r.b].includes(q.id));
     return `Briguei com ${nomeCompleto(outro)}${rixa ? ` ${textoDoMotivo(rixa.motivo)}` : ''}. Escrevo só isto, para ser justo.`;
   }
-  return evento.texto;
+  return redigir(mundo, escriba, evento, gente, comVinculo);
 }
 
 /** No fim do dia, o escriba passa a limpo o que aconteceu. */
@@ -245,23 +194,39 @@ export function escreverODia(mundo) {
   const autor = buscarPessoa(mundo, escriba.titularId);
   if (!autor?.vivo) return; // sem ninguém que escreva, a página fica em branco
   for (const evento of novos) {
-    anotar(mundo, autor, evento.tipo, contar(mundo, autor, evento), {
-      marco: mundo.marcos.includes(evento), pessoas: evento.pessoas,
-    });
+    const texto = contar(mundo, autor, evento);
+    const marco = mundo.marcos.includes(evento);
+    if (!marco && MIUDAS.has(evento.tipo)) escriba.rascunho.push({ dia: evento.dia, tipo: evento.tipo, texto, pessoas: evento.pessoas });
+    else anotar(mundo, autor, evento.tipo, texto, { marco, pessoas: evento.pessoas });
   }
 }
 
-function anotar(mundo, autor, tipo, texto, { marco = false, pessoas = [] } = {}) {
+/** No último dia do mês, o que ficou no rascunho vai para o livro numa página só. */
+export function fecharOMes(mundo) {
+  const { escriba } = mundo;
+  if (mundo.dia % 30 !== 29 || !escriba.rascunho.length) return;
+  const autor = buscarPessoa(mundo, escriba.titularId);
+  if (!autor?.vivo) return;
+  const itens = escriba.rascunho;
+  escriba.rascunho = [];
+  // O livro guarda o dia certo de cada coisa, mesmo quando a página é uma só.
+  const inclui = itens.map(({ dia, tipo }) => ({ dia, tipo }));
+  const pessoas = [...new Set(itens.flatMap((r) => r.pessoas))];
+  if (itens.length === 1) anotar(mundo, autor, itens[0].tipo, itens[0].texto, { pessoas, inclui });
+  else anotar(mundo, autor, 'mes', juntarMes(mundo, itens.map((r) => r.texto)), { pessoas, inclui });
+}
+
+function anotar(mundo, autor, tipo, texto, { marco = false, pessoas = [], inclui = null } = {}) {
   mundo.livro.ateAno = mundo.ano;
   mundo.livro.registros.push({
-    ano: mundo.ano, dia: mundo.dia, tipo, texto, marco, pessoas, escriba: nomeCompleto(autor),
+    ano: mundo.ano, dia: mundo.dia, tipo, texto, marco, pessoas, escriba: nomeCompleto(autor), ...(inclui ? { inclui } : {}),
   });
 }
 
 /** Até a versão 2 o escriba pulava festas e mudanças de casa. Escreve as que a vila ainda lembra. */
 export function completarLivro(mundo) {
   const { livro, escriba } = mundo;
-  const escritos = new Set(livro.registros.map((r) => `${r.ano}/${r.dia}/${r.tipo}`));
+  const escritos = new Set(livro.registros.flatMap((r) => (r.inclui ?? [r]).map((x) => `${r.ano}/${x.dia}/${x.tipo}`)));
   for (const e of mundo.eventos) {
     if (!['festa', 'casa'].includes(e.tipo) || e.ano < livro.deAno || e.id > escriba.ultimoEvento) continue;
     if (escritos.has(`${e.ano}/${e.dia}/${e.tipo}`)) continue;
@@ -281,14 +246,7 @@ export function fecharLivroDoAno(mundo, anterior) {
     const { estatisticas: agora } = mundo;
     const nasceram = agora.nascimentos - (anterior?.nascimentos ?? 0);
     const morreram = agora.mortes - (anterior?.mortes ?? 0);
-    const conta = (n, um, muitos, zero) => (n === 0 ? zero : n === 1 ? um : `${n} ${muitos}`);
-    const animo = mundo.fome > 0.2 ? 'A fome ainda ronda as casas.'
-      : autor.humor < 40 ? 'Foi um ano pesado para mim.'
-        : autor.humor > 70 ? 'Fecho o ano de coração leve.' : 'Amanhã começa a primavera.';
-    anotar(mundo, autor, 'balanco',
-      `Fim do ano ${mundo.ano}. Somos ${mundo.pessoas.length}. ` +
-      `${conta(nasceram, 'Nasceu uma criança', 'crianças nasceram', 'Nenhuma criança nasceu')} e ` +
-      `${conta(morreram, 'perdemos uma pessoa', 'pessoas se foram', 'ninguém morreu')}. ${animo}`);
+    anotar(mundo, autor, 'balanco', balanco(mundo, autor, { nasceram, morreram, antes: mundo.historico.at(-1)?.populacao }));
   }
   if (mundo.ano % mundo.configuracao.cronica.anosPorVolume === 0) {
     mundo.estante.push(mundo.livro);

@@ -4,6 +4,8 @@ import { DIAS_POR_ANO } from './configuracao.js';
 import { capacidadeComum } from './armazem.js';
 import { casasProntas, registrar } from './estado.js';
 import { cacar } from './fauna.js';
+import { PARTE_DE_PAO } from './padaria.js';
+import { frioSemRoupa } from './tecelagem.js';
 import { produtividade } from './mente.js';
 
 const DIAS_NA_DESPENSA = 240; // cada casa guarda até isto e entrega o resto
@@ -23,7 +25,8 @@ export const consumoDaCasa = (gente) => gente.reduce((soma, p) => soma + racao(p
 export const despensaCheia = (casa, consumo) => casa.despensa >= consumo * DIAS_NA_DESPENSA;
 
 export const comidaTotal = (mundo) =>
-  mundo.construcoes.reduce((soma, c) => soma + (c.despensa ?? 0), mundo.recursos.comida);
+  mundo.construcoes.reduce((soma, c) => soma + (c.despensa ?? 0) + (c.pao ?? 0),
+    mundo.recursos.comida + mundo.recursos.farinha + mundo.recursos.pao);
 
 export const reservaDeLenha = (mundo) =>
   casasProntas(mundo).length * (mundo.estacao === 'outono' || mundo.estacao === 'inverno' ? 4 : 1);
@@ -130,12 +133,15 @@ export function comer(mundo, leite) {
       recursos.comida -= recebido;
       reserva += recebido;
     }
-    const servido = Math.min(consumo, reserva);
+    const pao = Math.min(consumo * PARTE_DE_PAO, casa?.pao ?? 0);
+    if (pao) casa.pao -= pao;
+    const servido = Math.min(consumo - pao, reserva);
     if (casa) casa.despensa = reserva - servido;
     else recursos.comida += reserva - servido;
-    const falta = 1 - servido / consumo;
+    const falta = 1 - (servido + pao) / consumo;
     for (const p of lar.gente) {
       p.fome = falta > 0.02 ? Math.min(1, p.fome + falta * 0.02) : Math.max(0, p.fome - 0.02);
+      p.comPao = pao > consumo * PARTE_DE_PAO * 0.5;
       somaFome += p.fome;
     }
   }
@@ -164,7 +170,7 @@ export function aquecer(mundo) {
     casa.lenha = Math.max(0, casa.lenha - gasto);
   }
   for (const p of mundo.pessoas) {
-    p.frio = frias.has(p.casaId) ? Math.min(1, p.frio + 0.05) : Math.max(0, p.frio - 0.1);
+    p.frio = frias.has(p.casaId) ? Math.min(1, p.frio + 0.05) : Math.max(frioSemRoupa(mundo, p), p.frio - 0.1);
   }
   mundo.frio = casas > 0 && frias.size / casas > 0.2;
 }

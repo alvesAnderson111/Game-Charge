@@ -1,4 +1,5 @@
 // Trabalho, comida e madeira.
+import { memoriaDaVila } from './memoria.js';
 import { chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { TERRA_NUA, aumentarTerra, encolherCampo, juntarCampos, tamanhoDoCampo, terraLavrada } from './construcao.js';
@@ -9,6 +10,8 @@ import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes 
 import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
 import { procurarCaca } from './fauna.js';
 import { habilidade, produtividade } from './mente.js';
+import { moleirosNecessarios, padeirosNecessarios } from './padaria.js';
+import { teceloesNecessarios } from './tecelagem.js';
 import { pedraReservada, pedreirosNecessarios } from './pedreira.js';
 import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
@@ -85,6 +88,7 @@ export function planejarCampos(mundo) {
 /** O temperamento também empurra para um ofício. */
 const JEITO_PARA = {
   curandeira: ['empatia', 'curioso'], coletor: ['coragem', 'curioso'], pastor: ['empatia', 'devoto'], artesao: ['diligente', 'curioso'],
+  moleiro: ['diligente', 'sociavel'], padeiro: ['sociavel', 'empatia'], tecelao: ['diligente', 'curioso'],
   construtor: ['diligente', 'ambicao'], pedreiro: ['diligente', 'coragem'], sacerdote: ['devoto', 'devoto'],
 };
 const inclinacao = (p, oficio) => (JEITO_PARA[oficio] ?? []).reduce((s, t) => s + (p.tracos[t] - 50) / 200, 0);
@@ -97,7 +101,8 @@ export function distribuirTrabalho(mundo) {
   const casas = casasProntas(mundo).length;
   const lenhaAno = casas * 90 * (madeira.lenhaInverno + 3 * madeira.lenhaResto);
   // Quer sempre lenha para um ano e meio e material para as obras; com o depósito cheio, corta menos.
-  const metaMadeira = lenhaAno * 1.5 + 60 + obras.length * 40 + (mundo.plano?.madeira ?? 0) * 0.5;
+  // Quem passou inverno rigoroso junta mais.
+  const metaMadeira = lenhaAno * (1.5 + memoriaDaVila(mundo, 'frio') * 0.5) + 60 + obras.length * 40 + (mundo.plano?.madeira ?? 0) * 0.5;
   const cortarNoAno = Math.max(0, lenhaAno + metaMadeira - mundo.recursos.madeira);
 
   // Com oficina há sempre artesãos; sem ela, alguém lasca pedra quando faltam ferramentas.
@@ -110,6 +115,9 @@ export function distribuirTrabalho(mundo) {
     ['lenhador', Math.ceil(cortarNoAno / (madeira.cortePorLenhador * DIAS_POR_ANO * RENDIMENTO_MEDIO))],
     ['curandeira', curandeirasNecessarias(mundo)],
     ['pastor', pastoresNecessarios(mundo)],
+    ['moleiro', moleirosNecessarios(mundo)],
+    ['padeiro', padeirosNecessarios(mundo)],
+    ['tecelao', teceloesNecessarios(mundo)],
     ['construtor', obras.length ? Math.min(6, 1 + Math.floor(adultos.length / 8)) : 0],
     ['pedreiro', adultos.length >= 4 ? pedreirosNecessarios(mundo) : 0],
     ['artesao', artesaos],
@@ -200,6 +208,9 @@ export function posicionar(mundo) {
         atividade = 'fabricar';
         local = meio(proximo('fabricar', prontas(mundo, 'oficina'))); // sem oficina, na porta de casa
         break;
+      case 'moleiro':
+      case 'padeiro':
+      case 'tecelao':
       case 'pedreiro':
       case 'curandeira':
         // O destino de cada dia é escolhido em pedreira.js e em ervas.js.

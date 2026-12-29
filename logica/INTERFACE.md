@@ -91,12 +91,27 @@ atividade, x, y, trabalhoX, trabalhoY, humor, tracos, talento, habilidades, fome
 
 O nome se mostra com o patronímico (Leif Eriksson); `familia` é o nome da fazenda da linhagem.
 `x, y` é a casa. Todo dia a pessoa escolhe `atividade` e o lugar dela, `trabalhoX, trabalhoY`.
-`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote`, `curandeira`, `pedreiro` ou `null`.
+`profissao`: `lavrador`, `lenhador`, `construtor`, `pescador`, `pastor`, `artesao`, `coletor`, `escriba`, `sacerdote`, `curandeira`, `pedreiro`, `moleiro`, `padeiro`, `tecelao` ou `null`.
 `brigaCom`: com quem está discutindo, brigando ou fazendo as pazes hoje, ou `null`. `material`: `'pedra'` ou `'ferro'`, de que é a ferramenta.
 As atividades e seus textos estão em `ATIVIDADES`.
 `carga` (`'madeira'`, `'comida'`, `'agua'`, `'pedra'`, `'minerio'` ou `null`): o que leva hoje de `trabalhoX, trabalhoY` até `entregaX, entregaY`, o lugar onde fica guardado.
 `recado`: o que foi buscar hoje para casa (`buscar_agua`, `buscar_lenha`, `buscar_comida`), ou `null`. `sede`: 0..1.
 `ferramenta`: vida de 0 a 100; na ficha vem como `ferramenta {nome, estado}`, com `nova`, `boa`, `gasta` ou `quebrada`.
+
+Atividades da versão 10: `moer`, `assar`, `tecer`, `tosquiar`, `buscar_pao`, `trocar`, `pedir_ajuda`, `cuidar_de_vizinho`.
+
+### Memória, favores e ofícios novos (versão 10)
+
+- `mundo.fatos`: o que marcou a vila (`tema`, `impacto`, `titulo`, `texto`, `pessoas`). `p.historias` diz quem viveu, ouviu ou leu cada um, com a nitidez. `oQueAVilaLembra(mundo)` conta quantos guardam cada história.
+- `mundo.feitos`: atos de que se fala, bons ou maus. Deles sai `p.fama`, de -100 a 100, que pesa em casamento, ajuda e na escolha do chefe.
+- `mundo.dividas`: `{ deId, paraId, coisas, valor, desde, vence }`. Pagam-se com serviço, comida ou lenha.
+- `p.porque`: o motivo do que a pessoa faz hoje. `p.decisoes`: as escolhas que envolveram outra pessoa, com o motivo.
+- `recursos.farinha`, `pao`, `la`, `roupas`; `casa.pao`; `p.roupa` de 0 (peles) a 100 (lã nova). Construções `moinho` (com `roda`, o lado do rio, sempre diferente de `rotacao`), `forno` e `tecelagem`.
+- Eventos novos: `memoria`, `negativa`, `divida`, `mudanca`.
+
+### O texto do escriba
+
+`pena.js` monta cada registro: um núcleo entre várias formas, às vezes algo do passado das pessoas, às vezes um comentário no jeito de quem escreve. `escriba.usadas` guarda as formas recentes, que ficam de fora por um tempo. O `texto` do evento continua simples, porque a memória o lê; `evento.dados` leva o que a pena precisa. Coisas miúdas ficam em `escriba.rascunho` e viram uma página por mês, cujo registro traz `inclui: [{ dia, tipo }]`.
 
 ## Por onde se anda
 
@@ -109,7 +124,7 @@ A simulação só dá casa, campo, trabalho e visita aonde se chega a pé. Quem 
 `ficha(mundo, id)` serve para vivos e mortos. Devolve `null` se a pessoa foi esquecida (130 anos após a morte).
 
 `id, nome (completo), familia, patronimico, sexo, idade, vivo, partiu, anoNascimento, anoMorte,
-morte {ano, dia, causa, frase}, geracao, fundador, chefe, aprendizDeEscriba, resumo, jeito [textos], tracos {0..100}, temperamento [{chave, nome, valor, nivel, efeito}],
+morte {ano, dia, causa, frase}, geracao, fundador, chefe, aprendizDeEscriba, resumo, porque, decisoes [{ano, dia, texto, porque}], plano {objetivo, desde, avanco 0..100, como, custo}, reputacao {valor, texto, motivos [{ano, texto, bom}]}, mudancas [{ano, traco, pontos, texto}], dividas [{com, texto, valor, desdeAno, atrasada}], roupa {nome, estado}, recordacao, historias, licoes, jeito [textos], tracos {0..100}, temperamento [{chave, nome, valor, nivel, efeito}],
 desejo {texto} ou null, sonhosRealizados [{texto, ano}], brigas [{com, motivo, gravidade, ano, vezes, aberta}] recentes primeiro,
 profissao, talento, habilidades [{oficio, nivel}], atividade, doenca,
 necessidades {fome, sede, sono, frio, companhia: 0..100}, despensa {comida, lenha, agua}, humor, sonho {texto, realizadoNoAno}, casa {id, x, y, familia}, conjuge, pais [],

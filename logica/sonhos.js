@@ -3,6 +3,8 @@
 import { chance, escolher, inteiro, sortear } from './aleatorio.js';
 import { bancaAberta } from './comercio.js';
 import { buscarConstrucao, buscarPessoa, nomeCompleto, prontas, registrar } from './estado.js';
+import { anotarDecisao, anotarFeito } from './favores.js';
+import { abalar } from './mudanca.js';
 import { habilidade, lembrar, sentimento } from './mente.js';
 import { rixaAberta } from './brigas.js';
 import { diasAteFesta } from './tradicoes.js';
@@ -37,7 +39,7 @@ const SONHOS = {
   },
   ver_o_mundo: {
     texto: 'conhecer o que há além do vale', tracos: ['curioso'], puxa: 'passear', cabe: (m, p) => p.idade < 50,
-    feito: (m, p) => p.idade >= 18 && p.idade < 50 && chance(m, 0.05 * peso(p, 'coragem', 0.8)),
+    feito: (m, p) => p.idade >= 18 && p.idade < 50 && p.preparo >= 100 && chance(m, 0.5),
     frase: (nome) => `${nome} voltou de uma longa viagem para além do vale, com muitas histórias.`,
   },
   viver_em_paz: {
@@ -47,7 +49,7 @@ const SONHOS = {
   },
   ser_corajoso: {
     texto: 'fazer algo de que se fale por anos', tracos: ['coragem', 'ambicao'], cabe: (m, p) => p.idade < 50,
-    feito: (m, p) => p.idade >= 18 && p.idade < 50 && chance(m, 0.02 * peso(p, 'coragem', 1)),
+    feito: (m, p) => p.idade >= 18 && p.idade < 50 && p.preparo >= 100 && chance(m, 0.4),
     frase: (nome) => `${nome} atravessou as montanhas em pleno inverno, e só se fala nisso.`,
   },
   chefiar: {
@@ -125,7 +127,7 @@ const SONHOS = {
 
 export const OFICIOS = {
   lavrador: 'lavrar', lenhador: 'cortar lenha', construtor: 'construir', pescador: 'pescar', pastor: 'criar animais',
-  artesao: 'fabricar ferramentas', coletor: 'caçar e coletar', escriba: 'escrever', sacerdote: 'cuidar do templo', curandeira: 'curar', pedreiro: 'tirar pedra',
+  moleiro: 'moer', padeiro: 'fazer pão', tecelao: 'tecer', artesao: 'fabricar ferramentas', coletor: 'caçar e coletar', escriba: 'escrever', sacerdote: 'cuidar do templo', curandeira: 'curar', pedreiro: 'tirar pedra',
 };
 
 export const textoDoSonho = (sonho) => SONHOS[sonho.tipo].texto;
@@ -142,6 +144,67 @@ export function sonhar(mundo, tracos, serve = () => true) {
   return melhor && { tipo: melhor, desde: mundo.ano, realizadoNoAno: null };
 }
 
+// --- Planos de vida ------------------------------------------------------
+
+/**
+ * O sonho que depende da pessoa vira um plano: anos fazendo mais de uma coisa e menos de
+ * outra. avanco: 0..100. faz e deixa: a escolha do dia que ganha e a que perde.
+ * adiaCasar: por causa dele, o casamento fica para depois.
+ */
+const PLANOS = {
+  casa_propria: { avanco: (m, p) => (m.construcoes.some((c) => c.tipo === 'casa' && c.donos.includes(p.id)) ? 100 : p.conjugeId != null ? 50 : 10), faz: 'oficio', deixa: 'passear', como: 'trabalha mais', custo: 'quase não passeia' },
+  mestre: { avanco: (m, p) => (p.profissao ? (habilidade(p, p.profissao) / 75) * 100 : 0), faz: 'oficio', deixa: 'visitar', como: 'pratica o ofício todos os dias que pode', custo: 'vê menos os amigos', adiaCasar: true },
+  ver_o_mundo: { avanco: (m, p) => p.preparo, faz: 'passear', deixa: 'oficio', como: 'anda pelo vale para conhecer os caminhos', custo: 'trabalha menos', adiaCasar: true },
+  ser_corajoso: { avanco: (m, p) => p.preparo, faz: 'passear', deixa: 'descansar', como: 'testa a própria força no mato e no frio', custo: 'descansa pouco', adiaCasar: true },
+  chefiar: { avanco: (m, p) => Math.min(100, p.idade * 1.2 + p.fama), faz: 'visitar', deixa: 'oficio', como: 'conversa com cada casa da vila', custo: 'deixa o serviço esperando' },
+  amigos_de_verdade: { avanco: (m, p) => (amigosDeVerdade(p) / 3) * 100, faz: 'visitar', deixa: 'oficio', como: 'visita quem gosta', custo: 'deixa o serviço esperando' },
+  grande_amor: { avanco: (m, p) => { const par = buscarPessoa(m, p.conjugeId); return par ? Math.max(20, (sentimento(p, par) / 60) * 100) : 0; }, faz: 'visitar', deixa: 'historias', como: 'procura companhia', custo: 'vai pouco ao salão' },
+  despensa_farta: { avanco: (m, p) => ((buscarConstrucao(m, p.casaId)?.despensa ?? 0) / 420) * 100, faz: 'oficio', deixa: 'visitar', como: 'guarda tudo o que pode', custo: 'ajuda menos os vizinhos' },
+  varios_oficios: { avanco: (m, p) => (Object.values(p.habilidades).filter((n) => n >= 35).length / 3) * 100, faz: 'historias', deixa: 'descansar', como: 'aprende com quem sabe', custo: 'descansa pouco' },
+  honrar_os_pais: { avanco: (m, p) => (p.profissao ? (habilidade(p, p.profissao) / 55) * 100 : 0), faz: 'oficio', deixa: 'passear', como: 'trabalha como os pais ensinaram', custo: 'quase não passeia' },
+  sem_inimigos: { avanco: (m, p) => 100 - 25 * p.lacos.filter((l) => l.valor <= -20).length, faz: 'visitar', deixa: 'oficio', como: 'procura quem se zangou', custo: 'deixa o serviço esperando' },
+  ser_lembrado: { avanco: (m, p) => (m.livro.registros.filter((r) => r.pessoas.includes(p.id)).length / 9) * 100, faz: 'visitar', deixa: 'descansar', como: 'aparece em tudo o que acontece', custo: 'descansa pouco' },
+};
+const ANOS_ATE_DESISTIR = 12;
+const IDADE_DE_PLANEJAR = 15;
+
+const avancoDoPlano = (mundo, p) => Math.round(Math.max(0, Math.min(100, PLANOS[p.sonho.tipo].avanco(mundo, p))));
+const temPlano = (p) => p.idade >= IDADE_DE_PLANEJAR && p.sonho.realizadoNoAno == null && p.sonho.tipo in PLANOS;
+
+function adotar(p, sonho) {
+  if (sonho === p.sonho) return;
+  p.sonho = sonho;
+  p.preparo = 0;
+}
+
+/** Quanto o plano puxa, de 8 a 26: os ambiciosos e disciplinados não largam. */
+const firmeza = (p) => 8 + (p.tracos.ambicao * 0.6 + p.tracos.diligente * 0.4) * 0.18;
+
+export const adiaCasamento = (p) => temPlano(p) && p.idade < 27 && Boolean(PLANOS[p.sonho.tipo].adiaCasar);
+
+const PREPARA = { ver_o_mundo: { passear: 1.2, comerciar: 1.5, ouvir_historias: 0.8 }, ser_corajoso: { passear: 0.8, cacar: 0.35, cortar_lenha: 0.12, pescar: 0.12, quebrar_pedra: 0.12 } };
+
+/** O que se fez hoje aproxima do plano? */
+export function preparar(p, atividade) {
+  if (!temPlano(p) || p.preparo >= 100) return;
+  const passo = PREPARA[p.sonho.tipo]?.[atividade];
+  if (passo) p.preparo = Math.min(100, Math.round((p.preparo + passo * peso(p, 'coragem', 0.6)) * 100) / 100);
+}
+
+export function planoDe(mundo, p) {
+  if (!temPlano(p)) return null;
+  const { como, custo, adiaCasar } = PLANOS[p.sonho.tipo];
+  return { objetivo: textoDoSonho(p.sonho), desde: p.sonho.desde, avanco: avancoDoPlano(mundo, p), como, custo: custo + (adiaCasar && p.conjugeId == null && p.idade < 27 ? ' e deixa o casamento para depois' : '') };
+}
+
+/** Uma história ouvida na infância pode virar sonho. Devolve se mudou. */
+export function sonharDepoisDe(mundo, p, tipo) {
+  if (p.sonho.tipo === tipo || p.sonho.realizadoNoAno != null) return false;
+  p.sonho = { tipo, desde: mundo.ano, realizadoNoAno: null };
+  p.preparo = 0;
+  return true;
+}
+
 // Os que dependem de sorte no ano não podem ser testados à toa.
 const DE_SORTE = new Set(['ver_o_mundo', 'ser_corajoso']);
 
@@ -155,20 +218,30 @@ export function cuidarDosSonhos(mundo) {
     if (p.idade < 15) continue;
     const { sonho } = p;
     if (sonho.realizadoNoAno != null) {
-      if (mundo.ano - sonho.realizadoNoAno >= ANOS_ATE_OUTRO_SONHO) p.sonho = sonhoNovo(mundo, p) ?? sonho;
+      if (mundo.ano - sonho.realizadoNoAno >= ANOS_ATE_OUTRO_SONHO) adotar(p, sonhoNovo(mundo, p) ?? sonho);
       continue;
     }
     if (SONHOS[sonho.tipo].feito(mundo, p)) {
       sonho.realizadoNoAno = mundo.ano;
       p.sonhosRealizados.push({ tipo: sonho.tipo, ano: mundo.ano });
       lembrar(mundo, p, `Realizei meu sonho: ${textoDoSonho(sonho)}.`, 20);
+      if (sonho.tipo in PLANOS) abalar(mundo, p, 'ambicao', 5, `conseguir ${textoDoSonho(sonho)}`);
+      const valor = { ver_o_mundo: 14, ser_corajoso: 18, mestre: 9, varios_oficios: 6 }[sonho.tipo];
+      if (valor) anotarFeito(mundo, p, valor, { ver_o_mundo: 'viajou para além do vale e voltou', ser_corajoso: 'atravessou as montanhas no inverno', mestre: 'é mestre no ofício', varios_oficios: 'domina três ofícios' }[sonho.tipo]);
       registrar(mundo, 'sonho', SONHOS[sonho.tipo].frase(nomeCompleto(p), p), { pessoas: [p.id] });
     } else if (p.idade > 25 && !(SONHOS[sonho.tipo].cabe?.(mundo, p) ?? true) && !['viver_em_paz', 'vida_longa', 'ter_netos', 'filhos_casados', 'passar_oficio', 'dancar_velho'].includes(sonho.tipo)) {
       // O tempo desse sonho passou: a pessoa aprende a querer outra coisa.
       const outro = sonhoNovo(mundo, p);
       if (!outro) continue;
       lembrar(mundo, p, `Deixei para trás o sonho de ${textoDoSonho(sonho)}.`, -4);
-      p.sonho = outro;
+      adotar(p, outro);
+    } else if (p.sonho.tipo in PLANOS && mundo.ano - sonho.desde >= ANOS_ATE_DESISTIR && avancoDoPlano(mundo, p) < 60 && chance(mundo, 0.15)) {
+      const outro = sonhoNovo(mundo, p);
+      if (!outro) continue;
+      lembrar(mundo, p, `Lutei anos para ${textoDoSonho(sonho)}, e desisti.`, -8);
+      anotarDecisao(mundo, p, `Desistiu de ${textoDoSonho(sonho)}`, `${mundo.ano - sonho.desde} anos se passaram e faltava muito`);
+      abalar(mundo, p, 'ambicao', -6, `desistir de ${textoDoSonho(sonho)}`);
+      adotar(p, outro);
     }
   }
 }
@@ -236,8 +309,12 @@ export function desejar(mundo, p) {
 /** Quanto o sonho e o desejo somam a cada escolha do dia. */
 export function vontade(p, escolha) {
   const doDesejo = p.desejo && DESEJOS[p.desejo.tipo].puxa === escolha ? FORCA_DO_DESEJO : 0;
-  const doSonho = p.sonho.realizadoNoAno == null && p.idade >= 12 && SONHOS[p.sonho.tipo].puxa === escolha ? FORCA_DO_SONHO : 0;
-  return doDesejo + doSonho;
+  let doSonho = p.sonho.realizadoNoAno == null && p.idade >= 12 && SONHOS[p.sonho.tipo].puxa === escolha ? FORCA_DO_SONHO : 0;
+  if (temPlano(p)) {
+    const { faz, deixa } = PLANOS[p.sonho.tipo];
+    doSonho = faz === escolha ? firmeza(p) : deixa === escolha ? -firmeza(p) * 0.6 : 0;
+  }
+  return { doDesejo, doSonho };
 }
 
 /** O dia matou a vontade? */

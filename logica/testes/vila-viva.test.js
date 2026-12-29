@@ -135,7 +135,7 @@ test('o mundo da versão 8 continua, com a mesma gente e o mesmo livro', () => {
     p.atividade = 'em_casa';
   }
   const novoMundo = carregar(JSON.stringify(velho), terreno);
-  assert.equal(novoMundo.versao, 9);
+  assert.equal(novoMundo.versao, 10);
   assert.deepEqual(novoMundo.livro, mundo.livro);
   assert.deepEqual(novoMundo.pessoas.map((p) => p.nome), mundo.pessoas.map((p) => p.nome));
   avancarAnos(novoMundo, 15);
