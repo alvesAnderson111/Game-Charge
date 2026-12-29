@@ -261,10 +261,11 @@ export function criarTerreno(t, fino) {
 
   // --- pintura de campos e caminhos
   const TERRA = { preparo: ['#5a3c26', '#6d4a2e', '#48301f'], broto: ['#5f4029', '#71502f', '#4c3420'], verde: ['#5c4429', '#6b5a30', '#4a3820'],
-    maduro: ['#a47c34', '#c29a45', '#8a6530'], colhido: ['#a08048', '#b79757', '#8a6c3c'], pousio: ['#87954a', '#99a653', '#767f42'] };
+    maduro: ['#a47c34', '#c29a45', '#8a6530'], colhido: ['#a08048', '#b79757', '#8a6c3c'], pousio: ['#87954a', '#99a653', '#767f42'], curral: ['#8d7447', '#b59a5c', '#6f5a38'] };
   let marca = '';
   function pintarUso(mundo) {
-    const nova = `${mundo.campos.map((f) => `${f.x},${f.y},${f.estagio}`).join(';')}|${mundo.caminhos.reduce((s, p) => (s * 31 + p.x * 7 + p.y * 193 + p.uso) % 1e9, mundo.caminhos.length)}`;
+    const currais = mundo.construcoes.filter((b) => b.tipo === 'curral' && b.estado === 'pronta');
+    const nova = `${mundo.campos.map((f) => `${f.x},${f.y},${f.largura}x${f.altura},${f.estagio}`).join(';')}|${currais.map((b) => `${b.x},${b.y},${b.largura}x${b.altura}`)}|${mundo.caminhos.reduce((s, p) => (s * 31 + p.x * 7 + p.y * 193 + p.uso) % 1e9, mundo.caminhos.length)}`;
     if (nova === marca) return;
     marca = nova;
     const L = PX_USO; cu.clearRect(0, 0, N * L, N * L); cu.lineCap = 'round';
@@ -288,8 +289,8 @@ export function criarTerreno(t, fino) {
     cp.clearRect(0, 0, N * L, N * L); cp.fillStyle = '#fff';
     for (const [k, u] of uso) if (u === 3) { cp.beginPath(); cp.arc((k % N + 0.5) * L, (((k / N) | 0) + 0.5) * L, L * 0.62, 0, 7); cp.fill(); }
     texPedra.needsUpdate = true;
-    for (const f of mundo.campos) {
-      const [a, claro, escuro] = TERRA[f.estagio] || TERRA.pousio, w = f.largura * L, h = f.altura * L, quieto = !TERRA[f.estagio] || f.estagio === 'pousio';
+    for (const f of [...mundo.campos, ...currais.map((b) => ({ x: b.x, y: b.y, largura: b.largura, altura: b.altura, estagio: 'curral' }))]) {
+      const [a, claro, escuro] = TERRA[f.estagio] || TERRA.pousio, w = f.largura * L, h = f.altura * L, quieto = !TERRA[f.estagio] || f.estagio === 'pousio' || f.estagio === 'curral';
       // beirada irregular: a terra avanca e recua um pouco no capim
       for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
         const s = sorte(f.x * L + x, f.y * L + y), g = sorte((f.x * L + x) >> 1, (f.y * L + y) >> 1), borda = Math.min(x, y, w - 1 - x, h - 1 - y);

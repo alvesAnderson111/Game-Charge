@@ -26,6 +26,9 @@ function fachada(tela, cores, tipo, abandonada) {
   const c = tela.getContext('2d'), P = (cor, x, y, l, h) => { c.fillStyle = cor; c.fillRect(x, y, l, h); };
   P('#5d8f7a', 0, 0, 24, 24); P('#7fae5a', 0, 18, 24, 6);
   if (tipo === 'pier') { P('#2f8f96', 0, 10, 24, 14); for (const x of [5, 16]) P('#6b3820', x, 9, 3, 13); P('#b07a42', 3, 11, 18, 4); P('#8a4a26', 3, 15, 18, 1); return; }
+  const pedra = (x, y, c) => { P(c, x + 1, y, 3, 1); P(c, x, y + 1, 5, 6); P('#a8412f', x + 2, y + 2, 1, 3); };
+  if (tipo === 'cemiterio') { P('#7d8885', 0, 11, 24, 2); P('#9aa39a', 0, 12, 24, 2); pedra(2, 12, '#b4baa8'); pedra(10, 10, '#a4aba0'); pedra(17, 13, '#b9bdac'); P('#6d4a2e', 9, 18, 7, 3); P('#f6c945', 10, 17, 1, 1); P('#ffffff', 14, 17, 1, 1); return; }
+  if (tipo === 'curral') { P('#b59a5c', 0, 15, 24, 9); P('#f2ead6', 8, 11, 8, 6); P('#3a3030', 6, 12, 3, 3); P('#3a3030', 9, 17, 1, 2); P('#3a3030', 14, 17, 1, 2); for (const y of [15, 19]) P('#b07a42', 0, y, 24, 1); for (const x of [2, 11, 20]) P('#8a4a26', x, 13, 2, 9); return; }
   const parede = { celeiro: '#b8472f', oficina: '#8f9a84', igreja: '#a5603a', armazem: '#b07a42' }[tipo] || '#d9c9a0';
   P(parede, 5, 12, 14, 8); P('#75836f', 4, 19, 16, 2); P('#8a4a26', 5, 12, 1, 8); P('#8a4a26', 18, 12, 1, 8);
   for (let i = 0; i < 8; i++) { P(cores[i % 3 === 2 ? 1 : 0], 10 - i, 4 + i, 4 + i * 2, 1); P(cores[2], 10 - i + (i * 5) % (4 + i * 2), 4 + i, 1, 1); }
@@ -74,7 +77,12 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       }
       s.append(l);
     }
-    if (d.despensa.length) { const s = secao(d.tipo === 'casa' ? 'Despensa' : 'Estoque'); for (const x of d.despensa) s.append(el('p', '', x)); }
+    if (d.despensa.length) { const s = secao(d.tipo === 'casa' ? 'Despensa' : d.tipo === 'curral' ? 'Rebanho' : 'Estoque'); for (const x of d.despensa) s.append(el('p', '', x)); }
+    if (d.tumulos?.length) {
+      const s = secao(`Aqui descansam (${d.tumulos.length})`), l = el('ol');
+      for (const x of d.tumulos) { const i = el('li'), b = el('button', '', x.nome); b.type = 'button'; b.onclick = () => abrir(x.id); i.append(el('span', '', `Ano ${x.ano}`), b); l.append(i); }
+      s.append(l);
+    }
     if (d.historia.length) memorias('O que aconteceu aqui', d.historia);
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ casa: id }); return true;
   }
@@ -92,7 +100,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
     const f = buscar(id); if (!f) return false;
     const { tela, t } = comecar(); retrato(tela, aparencia(f), f);
     t.append(el('h2', '', f.nome), el('p', '', [f.chefe && 'Chefe da vila', f.profissao && maiuscula(f.profissao), f.idade != null && `${f.idade} ${f.idade === 1 ? 'ano' : 'anos'}`].filter(Boolean).join(', ')));
-    const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu no ano ${f.morte.ano}${f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
+    const vida = [f.partiu && 'Partiu do vale', f.morte && `Morreu${f.morte.frase ? ` ${f.morte.frase}` : ''} no ano ${f.morte.ano}${!f.morte.frase && f.morte.causa ? ` (${f.morte.causa})` : ''}`].filter(Boolean).join(', ');
     if (vida) t.append(el('p', 'vida', vida));
     if (f.resumo) caixa.append(el('p', 'resumo', f.resumo));
     if (f.vivo && (f.humor != null || f.atividade)) {
@@ -104,9 +112,18 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
         const trilho = el('div'); trilho.append(b); m.append(el('span', '', `Humor: ${h > 75 ? 'feliz' : h > 45 ? 'bem' : h > 25 ? 'abatido' : 'sofrendo'}`), trilho); s.append(m);
       }
     }
-    if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
-    if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
-    if (f.sonho) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
+    if (f.vivo && f.ferramenta?.nome) secao('Ferramenta', `${maiuscula(f.ferramenta.nome)}${f.ferramenta.material && !/ de (pedra|ferro)/.test(f.ferramenta.nome) ? ` de ${f.ferramenta.material}` : ''}${f.ferramenta.estado ? `, ${f.ferramenta.estado}` : ''}`);
+    if (f.temperamento?.length) {
+      const s = secao('Temperamento');
+      for (const x of f.temperamento) {
+        const v = Math.round(Math.min(100, Math.max(0, x.valor))), d = el('div', 'traco'), linha = el('div'), trilho = el('div', 'trilho'), b = el('i');
+        b.style.width = `${v}%`; trilho.append(b); linha.append(el('span', '', maiuscula(x.nome)), el('b', '', `${v}%`)); d.append(linha, trilho);
+        if (x.efeito) d.append(el('small', '', maiuscula(x.efeito))); s.append(d);
+      }
+    } else if (f.jeito?.length) secao('Jeito de ser', maiuscula(f.jeito.join(', ')));
+    if (f.vivo && f.desejo?.texto) secao('Vontade do momento', maiuscula(f.desejo.texto));
+    if (f.sonho?.texto) secao('Sonho', maiuscula(f.sonho.texto) + (f.sonho.realizadoNoAno ? ` (realizado no ano ${f.sonho.realizadoNoAno})` : ''));
+    if (f.sonhosRealizados?.length) memorias('Sonhos realizados', f.sonhosRealizados.map((x) => ({ ano: x.ano, texto: maiuscula(x.texto) })));
     if ([f.conjuge, ...(f.pais || []), ...(f.irmaos || []), ...(f.filhos || [])].some(Boolean)) {
       const s = secao('Família');
       if (arvore?.()) { const a = el('a', '', 'Ver na árvore'); a.href = `arvore.html#${f.id}`; s.append(a); }
@@ -116,7 +133,17 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, aparencia
       const b = el('button', '', `Ver a casa${f.casa.familia ? ` da família ${f.casa.familia}` : ''}`); b.type = 'button'; b.onclick = () => abrirCasa(f.casa.id);
       secao('Onde mora').append(b);
     }
-    if (f.amigos?.length || f.desafetos?.length) { const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos); }
+    if (f.amigos?.length || f.desafetos?.length || f.brigas?.length) {
+      const s = secao('Convívio'); grupo(s, 'Amigos', f.amigos); grupo(s, 'Desafetos', f.desafetos);
+      if (f.brigas?.length) {
+        const d = el('div', 'grupo brigas'); d.append(el('span', '', 'Brigas'));
+        for (const x of f.brigas.slice(0, 6)) {
+          const quem = x.com?.id != null && (buscar(x.com.id) || { ...x.com, vivo: true }), i = el('div', 'briga'); if (quem) i.append(parente(quem));
+          i.append(el('p', '', [x.motivo && maiuscula(x.motivo), typeof x.gravidade === 'string' && x.gravidade, x.ano != null && `ano ${x.ano}`].filter(Boolean).join(', ')), el('small', x.aberta ? 'aberta' : '', x.aberta ? 'Ainda sem acordo' : 'Já resolvida')); d.append(i);
+        }
+        s.append(d);
+      }
+    }
     if (f.lembrancas?.length) memorias('Memórias', f.lembrancas.slice(0, 12));
     caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.({ pessoa: id }); return true;
   }

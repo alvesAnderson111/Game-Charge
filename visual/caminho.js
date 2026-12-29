@@ -3,9 +3,12 @@
 const G = 2;   // casas da malha por celula
 
 // meia largura e meia profundidade das paredes, com folga para o corpo passar
-const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72], curral: [1.45, 1.45] };
+const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72] };
+/** Meia largura e meia profundidade, com a porta para a frente; curral e cemiterio crescem com a vila. */
+export const CERCADO = new Set(['curral', 'cemiterio']);
+const medidas = (b) => (CERCADO.has(b.tipo) ? [(b.rotacao % 2 ? b.altura : b.largura) / 2 - 0.05, (b.rotacao % 2 ? b.largura : b.altura) / 2 - 0.05] : PAREDES[b.tipo] || PAREDES.casa);
 // o curral e so cerca, com a porteira aberta do lado da porta: [x, y, meia largura, meia profundidade]
-const CERCA = [[0, -1.32, 1.45, 0.14], [-1.32, 0, 0.14, 1.45], [1.32, 0, 0.14, 1.45], [-0.97, 1.32, 0.48, 0.14], [0.97, 1.32, 0.48, 0.14]];
+const cerca = (l, p) => [[0, 0.13 - p, l, 0.14], [0.13 - l, 0, 0.14, p], [l - 0.13, 0, 0.14, p], ...[-1, 1].map((d) => [d * (l + 0.49) / 2, p - 0.13, (l - 0.49) / 2, 0.14])];
 
 /** Altura em que se apoia o tablado de ponte ou pier: a margem mais alta. */
 export function nivelDoTablado(terreno, b) {
@@ -41,11 +44,12 @@ export function criarCaminhos(terreno) {
   const LADO = { 1: 1, [L]: 2, [L + 1]: 4, [L - 1]: 8 }, aberto = (k, d) => !(d > 0 ? corte[k] & LADO[d] : corte[k + d] & LADO[-d]);
   /** `montes`: pilhas do estoque, que tambem barram a passagem. */
   function atualizar(mundo, montes = []) {
-    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length + montes.map((m) => `${m.x},${m.y}`).join();
+    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.largura},${b.altura},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length + montes.map((m) => `${m.x},${m.y}`).join();
     if (nova === marca) return false;
     marca = nova; retangulos = new Map(); passagens = [];
     for (const b of mundo.construcoes) {
       const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, deitada = b.rotacao % 2 === 1;
+      if (b.ampliaId != null && b.estado === 'obra') continue;         // estacas do curral que cresce: passa-se entre elas
       if (b.tipo === 'ponte' || b.tipo === 'pier') {
         if (b.estado !== 'pronta') continue;
         const comprido = Math.max(b.largura, b.altura) / 2, fora = b.tipo === 'ponte' ? 0.6 : 0.35, eixoX = b.largura > b.altura;
@@ -53,8 +57,8 @@ export function criarCaminhos(terreno) {
         passagens.push({ x: cx, y: cy, l: eixoX ? comprido + fora : 0.27, p: eixoX ? 0.27 : comprido + fora, topo: nivelDoTablado(terreno, b) + 0.19 });
         continue;
       }
-      const [l, p] = PAREDES[b.tipo] || PAREDES.casa, g = b.rotacao || 0, vira = (x, y) => [[x, y], [-y, x], [-x, -y], [y, -x]][g];
-      const pecas = b.tipo === 'curral' ? CERCA.map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
+      const [l, p] = medidas(b), g = b.rotacao || 0, vira = (x, y) => [[x, y], [-y, x], [-x, -y], [y, -x]][g];
+      const pecas = CERCADO.has(b.tipo) ? cerca(l, p).map(([x, y, a, c]) => { const [i, j] = vira(x, y); return { x: cx + i, y: cy + j, l: deitada ? c : a, p: deitada ? a : c }; }) : [{ x: cx, y: cy, l: deitada ? p : l, p: deitada ? l : p }];
       for (const r of pecas) barrar(r);
     }
     for (const m of montes) barrar(m);
@@ -150,7 +154,7 @@ export function criarCaminhos(terreno) {
 
   /** Ponto em frente a porta. */
   function porta(b) {
-    const [l, p] = PAREDES[b.tipo] || PAREDES.casa, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = (b.tipo === 'curral' ? 1.75 : p + 0.08);
+    const [l, p] = medidas(b), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, d = p + (CERCADO.has(b.tipo) ? 0.3 : 0.08);
     const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0];
     return { x: cx + i * d, y: cy + j * d };
   }
@@ -165,7 +169,7 @@ export function criarCaminhos(terreno) {
   }
   /** Lugar junto da parede, de frente para ela; a `semente` espalha quem trabalha na mesma construcao. */
   function encostar(b, semente, soFrente = false, longe = 0.14) {
-    const [l0, p0] = PAREDES[b.tipo] || PAREDES.casa, deitada = b.rotacao % 2 === 1, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2; let l = (deitada ? p0 : l0) + longe, p = (deitada ? l0 : p0) + longe;
+    const [l0, p0] = medidas(b), deitada = b.rotacao % 2 === 1, cx = b.x + b.largura / 2, cy = b.y + b.altura / 2; let l = (deitada ? p0 : l0) + longe, p = (deitada ? l0 : p0) + longe;
     const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0], frente = Math.atan2(i, j);
     for (let k = 0; k < 48; k++) {
       if (k === 24) { l += 0.2; p += 0.2; }   // predio pequeno: a malha so abre um pouco mais longe
