@@ -69,6 +69,11 @@ export const GESTOS = {
     if (ataca) return { d: 1.05 + j1 * 0.6 + emp * 0.5, e: 1.15 + j2 * 0.55 + emp * 0.4, ad: -0.2, ae: -0.2, cx: 0.1 + (j1 + j2) * 0.08 + emp * 0.22, gira: (j1 - j2) * 0.3, vai: (j1 + j2) * 0.04 + emp * 0.1, y: pulo, u, bate: 'soco', grito: emp > 0.4 };
     return { d: 1.75 - emp * 0.5, e: 1.75 - emp * 0.7, ad: -0.3 + emp * 1.1, ae: -0.3 + emp * 1.1, cx: 0.06 - (j1 + j2) * 0.14 - emp * 0.42, vai: -(j1 + j2) * 0.02 - emp * 0.15, y: pulo * (1 - emp), poeira: u > 0.68 ? (u - 0.68) / 0.32 : 0 };
   },
+  // aperto de mao: os dois se aproximam, estendem a mesma mao, sacodem e fazem uma reverencia
+  fazer_as_pazes: (t, s) => {
+    const u = fase(t, 7), g = passo(0.08, 0.2, u) - passo(0.62, 0.74, u), aperta = passo(0.2, 0.24, u) - passo(0.56, 0.6, u), r = passo(0.76, 0.84, u) - passo(0.9, 0.98, u);
+    return { d: 0.15 + g * 1.3 + aperta * onda(t, 9) * 0.14, ad: g * 0.12, e: 0.15 + r * 0.3, ae: 0.1, cx: g * 0.08 + r * 0.45, vai: g * 0.02, gira: (1 - g) * onda(t, 1.4, s * 2) * 0.06 };
+  },
   esperarBriga: (t) => ({ d: 0.2, e: 0.2, ad: 0.8, ae: 0.8, cx: -0.04, gira: onda(t, 1.6) * 0.25 }),
   parado: (t, s) => ({ d: onda(t, 1.1, s * 6) * 0.05, e: -onda(t, 1.1, s * 6) * 0.05 }),
 };

@@ -12,7 +12,7 @@ const CABELOS = ['#5a3220', '#8a4a22', '#d9a441', '#c4602c', '#2f2430', '#b98a55
 const PASSO = 2.1;   // celulas por segundo
 const VELORIO = 16;      // segundos de despedida a beira do tumulo, mesmo que a simulacao ja tenha seguido
 const AO_LADO = 0.17;   // meia distancia entre os dois de uma briga, em cada eixo
-const BRIGA = new Set(['discutir', 'brigar']), ENCONTRO = 14;   // a dupla fica ao menos estes segundos frente a frente
+const BRIGA = new Set(['discutir', 'brigar', 'fazer_as_pazes']), ENCONTRO = 14;   // a dupla fica ao menos estes segundos frente a frente
 const LARGAR = 1.8;  // segundos abaixado para por a carga na pilha
 const B = '#ffffff', PAU = '#b98a55', ACO = '#aab4bd';
 const cil = (r0, r1, a, cor, x, y, z, rx = 0, rz = 0) => peca(new THREE.CylinderGeometry(r0, r1, a, 8), cor, x, y, z, 0, rx, rz);
@@ -232,6 +232,7 @@ export function criarPessoas(terreno, caminhos) {
       if (v.etapa === 'festa') return v.rota ? 'indo para a festa' : fala || 'na festa';
       if (v.t.atividade === 'passear') return 'passeando';
       const outro = v.t.com != null && lista.find((q) => q.id === v.t.com)?.nome;
+      if (v.t.com != null) { const com = outro ? ` com ${outro}` : ''; if (v.t.atividade === 'fazer_as_pazes') return v.rota || v.espera ? `indo fazer as pazes${com}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para fazer as pazes` : `fazendo as pazes${com}`; }
       if (v.t.com != null) return v.rota || v.espera ? `indo tirar satisfação${outro ? ` com ${outro}` : ''}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para tirar satisfação` : `${v.t.atividade === 'brigar' ? 'brigando' : 'discutindo'}${outro ? ` com ${outro}` : ''}`;
       if (['enterrar', 'visitar_tumulo'].includes(v.t.atividade)) { const quem = v.tumulo ? ` de ${v.tumulo}` : ''; return v.t.atividade === 'enterrar' ? (v.rota || v.espera ? `indo ao enterro${quem}` : `despedindo-se${quem}`) : v.rota || v.espera ? 'indo ao cemitério' : `visitando o túmulo${quem}`; }
       if (v.t.atividade === 'tratar') return `${v.rota || v.espera ? 'indo cuidar' : v.dentro ? 'cuidando' : 'preparando o remédio'} ${v.dentro || v.rota || v.espera ? 'de' : 'para'} ${v.doente || 'quem está doente'}`;
