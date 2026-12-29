@@ -1,9 +1,10 @@
 // Construcoes da vila: base de pedra, enxaimel, telhados coloridos, toldos e flores.
 import * as THREE from './lib/three.module.js';
 import { materialNeve, comum } from './neve.js';
-import { nivelDoTablado, CERCADO } from './caminho.js';
+import { nivelDoTablado, rodaDoMoinho, CERCADO } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { lampiao } from './estacoes.js';
+import { modelosDeOficio, formaDaRoda, formaDaLevada, RAIO_RODA, TELHA_MOINHO, TELHA_FORNO, TELHA_TEAR } from './oficios.js';
 
 const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
 const REBOCO = ['#d9c9a0', '#cbbf9f', '#dcbf8c', '#bcc2a2', '#d8b7a0'];
@@ -140,6 +141,8 @@ const MODELOS = {
   }),
 };
 
+Object.assign(MODELOS, modelosDeOficio({ telhas, porta, janela, toldo, barril, canteiro, vidro }));
+
 /** Cerca do curral, do tamanho que ele tiver, acompanhando o chao; porteira aberta para +z. `alt(x, z)` da a altura do
     chao; `fase` 1 a 3 e a obra: estacas, uma volta de tabuas, cerca quase inteira. */
 function cercado(l, p, alt, fase = 0) {
@@ -184,7 +187,7 @@ function murado(l, p, alt, fase = 0) {
 const variante = (b) => (b.tipo === 'casa' ? Math.floor(sorte(b.id, 77) * 10) : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
 export function telhadoDe(b) {
-  return { armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+  return { moinho: TELHA_MOINHO, forno: TELHA_FORNO, tecelagem: TELHA_TEAR, armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
 }
 
 export function criarConstrucoes(terreno) {
@@ -192,7 +195,7 @@ export function criarConstrucoes(terreno) {
   const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
   const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0 }); luz.color.setScalar(1.6);
   // obra em tres fases: 1 tabuas e estacas, 2 vigas e porta, 3 casa em pe com andaime
-  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9], poco: [0.5, 0.5, 0.6, 0.2], sauna: [1.24, 0.84, 0.48, 0.42], salao: [1.76, 1.12, 0.6, 0.92] };
+  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9], poco: [0.5, 0.5, 0.6, 0.2], sauna: [1.24, 0.84, 0.48, 0.42], salao: [1.76, 1.12, 0.6, 0.92], moinho: [1.06, 0.94, 0.93, 0.7], forno: [1.2, 0.8, 0.58, 0.54], tecelagem: [1.2, 0.8, 0.6, 0.58] };
   const obras = {};
   const pilha = (x, z, n) => Array.from({ length: n }, (_, i) => caixa(0.56 - (i % 2) * 0.05, 0.05, 0.09, ['#e0b06a', TABUA, '#c98f4e'][i % 3], x + (i % 2) * 0.03, ((i / 3) | 0) * 0.055, z + (i % 3) * 0.1));
   function etapa(tipo, fase, n) {
@@ -221,14 +224,16 @@ export function criarConstrucoes(terreno) {
     return (obras[k] = juntar(r));
   }
   const compr = (b) => (b.tipo === 'ponte' ? Math.max(b.largura, b.altura) : 0);
+  /** Altura do chao em um ponto da construcao, a contar do piso dela. */
+  const altLocal = (b, h) => { const g = -(b.rotacao || 0) * Math.PI / 2, co = Math.cos(g), se = Math.sin(g), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2; return (x, z) => Math.max(0.02, terreno.altura(cx + x * co + z * se, cy - x * se + z * co)) - h; };
+  let geoRoda = null;
   /** Curral e cemiterio: cada um tem a sua forma, refeita quando cresce. */
   const cercas = new Map();
   function curral(b, h) {
     const k = `${b.x},${b.y},${b.largura}x${b.altura},${b.rotacao}`; let c = cercas.get(b.id);
     if (!c || c.k !== k) {
       if (c) for (const g of Object.values(c.fases)) g.dispose();
-      const g = -(b.rotacao || 0) * Math.PI / 2, co = Math.cos(g), se = Math.sin(g), cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
-      c = { k, fases: {}, medida: b.rotacao % 2 ? [b.altura, b.largura] : [b.largura, b.altura], alt: (x, z) => Math.max(0.02, terreno.altura(cx + x * co + z * se, cy - x * se + z * co)) - h }; cercas.set(b.id, c);
+      c = { k, fases: {}, medida: b.rotacao % 2 ? [b.altura, b.largura] : [b.largura, b.altura], alt: altLocal(b, h) }; cercas.set(b.id, c);
     }
     return (fase) => (c.fases[fase] ??= juntar((b.tipo === 'curral' ? cercado : murado)(...c.medida, c.alt, fase)));
   }
@@ -241,8 +246,8 @@ export function criarConstrucoes(terreno) {
   // seta sobre a construcao escolhida
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
-  let escolhida = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95 };
+  let escolhida = null, corria = null;
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95, moinho: 2, forno: 1.6, tecelagem: 1.65 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();
@@ -273,6 +278,11 @@ export function criarConstrucoes(terreno) {
         }
         v.corpo = new THREE.Mesh(m.corpo, mat); v.corpo.castShadow = v.corpo.receiveShadow = true;
         v.obra = new THREE.Mesh(m.corpo, mat); v.obra.castShadow = true; v.add(v.corpo, v.obra);
+        if (b.tipo === 'moinho') {
+          const { rel, longe } = rodaDoMoinho(terreno, b), { pecas, nivel } = formaDaLevada(rel, longe, altLocal(b, v.position.y)), eixo = new THREE.Group(), [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][rel];
+          v.levada = new THREE.Mesh(juntar(pecas), mat); v.levada.receiveShadow = true;
+          v.roda = new THREE.Mesh(geoRoda ??= juntar(formaDaRoda()), mat); v.roda.castShadow = true; eixo.add(v.roda); eixo.position.set(i * 0.8, nivel + RAIO_RODA - 0.07, j * 0.8); eixo.rotation.y = i ? 0 : Math.PI / 2; v.add(v.levada, eixo);
+        }
         if (m.luz) { v.luz = new THREE.Mesh(m.luz, luz.clone()); v.add(v.luz); }
         v.updateMatrixWorld(); vivas.set(b.id, v); grupo.add(v);
       }
@@ -281,16 +291,16 @@ export function criarConstrucoes(terreno) {
       v.obra.visible = obra; if (obra) v.obra.geometry = eCurral ? curral(b, v.position.y)(fase) : etapa(b.tipo, fase, compr(b));
       v.corpo.visible = !obra || (fase === 3 && !deAgua && !eCurral && b.tipo !== 'poco');
       v.corpo.material = b.estado === 'abandonada' ? velho : mat;
-      v.pronta = b.estado === 'pronta';
+      v.pronta = b.estado === 'pronta'; if (v.roda) v.roda.visible = v.levada.visible = v.corpo.visible;
       if (m.fumaca && b.estado === 'pronta') focos.push(new THREE.Vector3(...m.fumaca).applyMatrix4(v.matrixWorld));
     }
-    for (const [id, v] of vivas) if (!vistos.has(id)) { grupo.remove(v); vivas.delete(id); const c = cercas.get(id); if (c) { for (const g of Object.values(c.fases)) g.dispose(); cercas.delete(id); } }
+    for (const [id, v] of vivas) if (!vistos.has(id)) { grupo.remove(v); vivas.delete(id); v.levada?.geometry.dispose(); const c = cercas.get(id); if (c) { for (const g of Object.values(c.fases)) g.dispose(); cercas.delete(id); } }
     let n = 0;
     focos.forEach((f, i) => { for (let q = 0; q < 6 && n < MAX; q++, n++) { pf.set([f.x, f.y, f.z], n * 3); fases[n] = q / 6 + sorte(i, q) * 0.13; } });
     geoF.setDrawRange(0, n); geoF.attributes.position.needsUpdate = geoF.attributes.fase.needsUpdate = true;
   }
   return {
-    grupo, atualizar,
+    grupo, atualizar, aoBater: null,
     escolher(id) { escolhida = id; },
     /** Construcao atingida pelo raio, ou null. */
     em(raio) {
@@ -305,6 +315,9 @@ export function criarConstrucoes(terreno) {
       const v = vivas.get(escolhida); seta.visible = !!v;
       if (v) { seta.position.copy(v.position); seta.position.y += (ALTURA[v.tipo] || 1.75) + Math.sin(comum.uTempo.value * 3) * 0.08; }
       for (const [id, k] of vivas) if (k.luz) { const l = k.pronta ? lampiao(id, hora, noite) : 0; k.luz.visible = l > 0.02; k.luz.material.opacity = l; }
+      // a roda gira com o rio: mais depressa na cheia, parada quando ele gela
+      const gira = (comum.uCorre.value - (corria ?? comum.uCorre.value)) * (1 - comum.uGelo.value) * 0.9; corria = comum.uCorre.value;
+      for (const k of vivas.values()) if (k.roda && k.pronta && gira) { const antes = Math.floor(k.roda.rotation.x * 6 / Math.PI / 2); k.roda.rotation.x += gira; if (Math.floor(k.roda.rotation.x * 6 / Math.PI / 2) !== antes) this.aoBater?.('roda', k.position); }
       matF.uniforms.uEscala.value = pxPorCelula;
     },
   };

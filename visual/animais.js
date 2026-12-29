@@ -90,8 +90,8 @@ export function criarAnimais(terreno, caminhos) {
           o.position.set(v.x - N / 2, terreno.altura(v.x, v.y) + (anda ? Math.abs(Math.sin(f)) * (e.salta ? 0.09 : 0.018) : 0), v.y - N / 2);
           const pe = Math.floor(f / Math.PI); if (anda && pe !== v.pe) this.aoPisar?.(o.position, e.peso); v.pe = pe;
           // parado, abaixa de vez em quando para pastar
-          o.rotation.set(!anda && Math.sin(tempo * 0.4 + s * 20) > 0.3 ? 0.13 : 0, v.giro, 0, 'YXZ'); o.scale.setScalar((filhote ? 0.62 : 1.05 + s * 0.2)); o.updateMatrix();
-          m.setColorAt(m.count, c.set(e.cores[Math.floor(s * e.cores.length)])); m.setMatrixAt(m.count++, o.matrix);
+          o.rotation.set(!anda && Math.sin(tempo * 0.4 + s * 20) > 0.3 ? 0.13 : 0, v.giro, 0, 'YXZ'); o.scale.setScalar((filhote ? 0.62 : 1.05 + s * 0.2)); if (v.tosada > 0) { v.tosada -= dt; o.scale.x *= 0.72; o.scale.y *= 0.9; } o.updateMatrix();
+          m.setColorAt(m.count, v.tosada > 0 ? c.set('#e6bfa6') : c.set(e.cores[Math.floor(s * e.cores.length)])); m.setMatrixAt(m.count++, o.matrix);
         }
       }
       for (const k of bichos.keys()) if (!vistos.has(k)) bichos.delete(k);
@@ -99,8 +99,8 @@ export function criarAnimais(terreno, caminhos) {
     },
     bichos,
     /** Bicho mais perto do ponto; `criacao` escolhe entre o rebanho e a caca. `pula` serve para variar. */
-    perto(x, y, criacao, raio, pula = 0) {
-      const l = []; for (const v of bichos.values()) { const d = Math.hypot(v.x - x, v.y - y); if (!!v.criacao === criacao && d < raio) l.push([d, v]); }
+    perto(x, y, criacao, raio, pula = 0, serve = null) {
+      const l = []; for (const v of bichos.values()) { if (serve && !serve(v)) continue; const d = Math.hypot(v.x - x, v.y - y); if (!!v.criacao === criacao && d < raio) l.push([d, v]); }
       l.sort((a, b) => a[0] - b[0]); return l.length ? l[pula % Math.min(l.length, 5)][1] : null;
     },
   };

@@ -47,7 +47,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     s.aoPisar(chao, peso, forca, v.x);
   };
   pessoas.aoPisar = animais.aoPisar = mercador.aoPisar = pisar;
-  pessoas.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
+  pessoas.aoBater = construcoes.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
   cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, ervas.grupo, jazidas.grupo, tumulos.grupo, pranchas.grupo, estoque.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
@@ -118,7 +118,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
       if (madeiraEm(x, y) > 30) mata += 1 / 40;
     }
     // lareira: a de cada casa acesa; no frio ela queima o dia todo
-    for (const b of predios) if (b.estado === 'pronta' && (b.tipo === 'casa' || b.tipo === 'oficina')) {
+    for (const b of predios) if (b.estado === 'pronta' && ['casa', 'oficina', 'forno', 'tecelagem'].includes(b.tipo)) {
       const d = Math.hypot(b.x + 1 - cx, b.y + 1 - cy); if (d < raio) lareira = Math.max(lareira, Math.max(lampiao(b.id, s.hora, comum.uNoite.value), 0.6 * comum.uGelo.value) * (1 - d / raio * 0.7));
     }
     const noite = comum.uNoite.value, quente = 1 - comum.uGelo.value, calma = 1 - Math.max(e.chuva, e.neve);

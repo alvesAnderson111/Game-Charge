@@ -13,6 +13,9 @@ const LUGARES = {
   curral: { nome: 'Curral', texto: 'Onde o rebanho é alimentado e fica protegido no inverno.', oficio: 'pastor' },
   cemiterio: { nome: 'Cemitério', texto: 'Onde a vila enterra e lembra os seus mortos.', oficio: null },
   sauna: { nome: 'Sauna', texto: 'Casa de banho a vapor, como nas aldeias do norte.', oficio: null },
+  moinho: { nome: 'Moinho', texto: 'O rio gira a roda, e a roda gira a pedra que faz do grão farinha.', oficio: 'moleiro' },
+  forno: { nome: 'Forno', texto: 'Onde a farinha vira pão para a vila.', oficio: 'padeiro' },
+  tecelagem: { nome: 'Tecelagem', texto: 'A lã das ovelhas vira fio no fuso e pano no tear.', oficio: 'tecelao' },
   salao: { nome: 'Salão', texto: 'A casa comprida onde a vila se reúne, ouve histórias e festeja.', oficio: null },
 };
 const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
@@ -39,7 +42,7 @@ export function dadosDaCasa(mundo, id) {
   } else {
     d.nome = b.ampliaId != null && b.estado === 'obra' ? `Ampliação do ${lugar.nome.toLowerCase()}` : lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
     if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
-    d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila' }[b.tipo] : null;
+    d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila', moinho: 'Moleiros da vila', forno: 'Padeiros da vila', tecelagem: 'Tecelões da vila' }[b.tipo] : null;
     const consumo = consumoDiario(mundo);
     if (b.tipo === 'curral' && b.estado === 'pronta' && mundo.rebanho?.noCurral) {
       const { vacas = 0, ovelhas = 0 } = mundo.rebanho.noCurral, quantos = mundo.construcoes.filter((c) => c.tipo === 'curral' && c.estado === 'pronta').length;
@@ -63,6 +66,8 @@ export function dadosDaCasa(mundo, id) {
     if (ferramentas != null) d.despensa.push(`Ferramentas prontas: ${Math.floor(typeof ferramentas === 'number' ? ferramentas : Object.values(ferramentas).reduce((s, v) => s + v, 0))}`);
     if (ferro != null) d.despensa.push(`Ferro: ${Math.floor(ferro)}`);
   }
+  const R = mundo.recursos, conta = { moinho: [['Farinha', R.farinha]], forno: [['Farinha', R.farinha], ['Pão', R.pao]], tecelagem: [['Lã', R.la], ['Roupas prontas', R.roupas]] }[b.tipo];
+  if (conta && b.estado === 'pronta') for (const [nome, v] of conta) if (v != null) d.despensa.push(`${nome}: ${Math.floor(v)}`);
   // o que aconteceu neste lugar
   const vistos = new Set();
   d.historia = [...mundo.marcos, ...mundo.eventos].filter((e) => e.lugar && e.lugar.x === b.x && e.lugar.y === b.y && !vistos.has(e.id) && vistos.add(e.id))
