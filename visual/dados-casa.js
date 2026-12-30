@@ -17,6 +17,7 @@ const LUGARES = {
   forno: { nome: 'Forno', texto: 'Onde a farinha vira pão para a vila.', oficio: 'padeiro' },
   defumadouro: { nome: 'Defumadouro', texto: 'A fumaça seca o peixe e a carne, que assim duram até o inverno acabar.', oficio: null },
   tecelagem: { nome: 'Tecelagem', texto: 'A lã das ovelhas vira fio no fuso e pano no tear.', oficio: 'tecelao' },
+  guilda: { nome: 'Guilda de Mestres', texto: 'Onde os mestres ensinam o seu ofício a quem quer aprender.', oficio: null },
   salao: { nome: 'Salão', texto: 'A casa comprida onde a vila se reúne, ouve histórias e festeja.', oficio: null },
 };
 const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
@@ -46,6 +47,7 @@ export function dadosDaCasa(mundo, id) {
     d.nome = b.ampliaId != null && b.estado === 'obra' ? `Ampliação do ${lugar.nome.toLowerCase()}` : lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
     if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
     d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila', moinho: 'Moleiros da vila', forno: 'Padeiros da vila', tecelagem: 'Tecelões da vila' }[b.tipo] : null;
+    if (b.tipo === 'guilda') { d.gente = mundo.pessoas.filter((p) => p.guilda?.titulo).sort((p, q) => q.idade - p.idade).map((p) => p.id); d.tituloGente = d.gente.length ? 'Mestres e instrutores' : null; }
     const consumo = consumoDiario(mundo);
     if (b.tipo === 'curral' && b.estado === 'pronta' && mundo.rebanho?.noCurral) {
       const { vacas = 0, ovelhas = 0 } = mundo.rebanho.noCurral, quantos = mundo.construcoes.filter((c) => c.tipo === 'curral' && c.estado === 'pronta').length;

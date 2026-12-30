@@ -5,7 +5,7 @@ import { nivelDoTablado, rodaDoMoinho, CERCADO } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { lampiao } from './estacoes.js';
 import { varianteDaCasa } from './quintal.js';
-import { modelosDeOficio, formaDaRoda, formaDaLevada, RAIO_RODA, TELHA_MOINHO, TELHA_FORNO, TELHA_TEAR, TELHA_FUMO } from './oficios.js';
+import { modelosDeOficio, formaDaRoda, formaDaLevada, RAIO_RODA, TELHA_MOINHO, TELHA_FORNO, TELHA_TEAR, TELHA_FUMO, TELHA_GUILDA } from './oficios.js';
 
 const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
 const REBOCO = ['#d9c9a0', '#cbbf9f', '#dcbf8c', '#bcc2a2', '#d8b7a0'];
@@ -188,7 +188,7 @@ function murado(l, p, alt, fase = 0) {
 const variante = (b) => (b.tipo === 'casa' ? varianteDaCasa(b) : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
 export function telhadoDe(b) {
-  return { defumadouro: TELHA_FUMO, moinho: TELHA_MOINHO, forno: TELHA_FORNO, tecelagem: TELHA_TEAR, armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+  return { guilda: TELHA_GUILDA, defumadouro: TELHA_FUMO, moinho: TELHA_MOINHO, forno: TELHA_FORNO, tecelagem: TELHA_TEAR, armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
 }
 
 export function criarConstrucoes(terreno) {
@@ -196,7 +196,7 @@ export function criarConstrucoes(terreno) {
   const mat = materialNeve({ vertexColors: true }), velho = materialNeve({ vertexColors: true, color: '#8f958a' });
   const luz = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0 }); luz.color.setScalar(1.6);
   // obra em tres fases: 1 tabuas e estacas, 2 vigas e porta, 3 casa em pe com andaime
-  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9], poco: [0.5, 0.5, 0.6, 0.2], sauna: [1.24, 0.84, 0.48, 0.42], salao: [1.76, 1.12, 0.6, 0.92], moinho: [1.06, 0.94, 0.93, 0.7], forno: [1.2, 0.8, 0.58, 0.54], tecelagem: [1.2, 0.8, 0.6, 0.58], defumadouro: [0.9, 0.8, 0.8, 0.6] };
+  const MEDIDA = { casa: [1.42, 0.8, 0.6, 0.62], celeiro: [1.6, 1, 0.72, 0.74], armazem: [1.12, 0.9, 0.95, 0.56], oficina: [1.24, 0.86, 0.6, 0.54], igreja: [1.6, 1.1, 1, 0.9], poco: [0.5, 0.5, 0.6, 0.2], sauna: [1.24, 0.84, 0.48, 0.42], salao: [1.76, 1.12, 0.6, 0.92], moinho: [1.06, 0.94, 0.93, 0.7], forno: [1.2, 0.8, 0.58, 0.54], tecelagem: [1.2, 0.8, 0.6, 0.58], defumadouro: [0.9, 0.8, 0.8, 0.6], guilda: [1.3, 0.84, 0.95, 0.7] };
   const obras = {};
   const pilha = (x, z, n) => Array.from({ length: n }, (_, i) => caixa(0.56 - (i % 2) * 0.05, 0.05, 0.09, ['#e0b06a', TABUA, '#c98f4e'][i % 3], x + (i % 2) * 0.03, ((i / 3) | 0) * 0.055, z + (i % 3) * 0.1));
   function etapa(tipo, fase, n) {
@@ -248,7 +248,7 @@ export function criarConstrucoes(terreno) {
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
   let escolhida = null, corria = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95, moinho: 2, forno: 1.6, tecelagem: 1.65, defumadouro: 1.75 };
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95, moinho: 2, forno: 1.6, tecelagem: 1.65, defumadouro: 1.75, guilda: 2.05 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();

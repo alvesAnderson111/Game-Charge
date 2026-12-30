@@ -1,16 +1,16 @@
 // Moradores cabecudos, cada um com cabelo e roupa proprios. Andam no relogio do
 // desenho, mais lento que o da simulacao, sempre contornando agua e paredes, e o
 // corpo faz o que a atividade diz. Quem leva uma carga vai, larga na pilha e volta.
+import { CABELOS, PELES, ROUPAS } from './retrato.js';
 import * as THREE from './lib/three.module.js';
 import { materialNeve } from './neve.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
-import { POSTOS } from './oficios.js';
+import { AULA, POSTOS } from './oficios.js';
 import { lugarDaHorta, lugarDoPoleiro } from './quintal.js';
 import { NOME_DA_ERVA } from './ervas.js';
 import { GESTOS, LEVAR, FERRAMENTA, DURA, DIZER, agachar, gestoDe, nomeDaCarga } from './gestos.js';
 
-const MAX = 1500, ROUPAS = ['#c9453b', '#3f6fc4', '#e0a030', '#4d9a58', '#8c55b0', '#d9703a', '#2f9a96', '#d9c08a'];
-const CABELOS = ['#5a3220', '#8a4a22', '#d9a441', '#c4602c', '#2f2430', '#b98a55'], PELES = ['#f0b98a', '#e3a273', '#d08d5f'];
+const MAX = 1500;
 const PASSO = 2.1;   // celulas por segundo
 const VELORIO = 16;      // segundos de despedida a beira do tumulo, mesmo que a simulacao ja tenha seguido
 const AO_LADO = 0.17;   // meia distancia entre os dois de uma briga, em cada eixo
@@ -194,6 +194,15 @@ export function criarPessoas(terreno, caminhos) {
         const vez = lista.filter((q) => q.atividade === t.atividade && q.id < p.id && vidas.get(q.id)?.t?.atividade === t.atividade).length; v.lado = (v.vez + vez) % 2; const [x, z, ox, oz] = POSTOS[tipo][v.lado], m = caminhos.noMapa(b, x + (vez / 2 | 0) * 0.3, z);
         return { ...m, olha: caminhos.noMapa(b, ox, oz) };
       }
+      // aula na frente da sede; antes dela existir, no lugar de trabalho do mestre
+      case 'ensinar': case 'aprender_oficio': {
+        const mestre = t.atividade === 'ensinar' ? p : lista.find((q) => q.id === t.quem), livre = (q) => !caminhos.bloqueado(q.x, q.y); if (!mestre) break;
+        const c = { x: meio(mestre.trabalhoX ?? mestre.x), y: meio(mestre.trabalhoY ?? mestre.y) }, b = perto(c.x, c.y, ['guilda']);
+        const vez = lista.filter((q) => q.atividade === 'aprender_oficio' && (q.comQuem ?? q.missao?.comQuem) === mestre.id && q.id < p.id).length;
+        if (b) { const m = caminhos.noMapa(b, ...AULA.mestre), al = caminhos.noMapa(b, ...AULA.alunos[vez % 4]); return mestre === p ? { ...m, olha: caminhos.noMapa(b, 0.3, 1.5) } : { ...al, olha: m }; }
+        let m = c; for (let k = 0; k < 40 && !livre(m); k++) { const d = Math.sqrt(k) * 0.3; m = { x: c.x + Math.sin(k * 2.4) * d, y: c.y + Math.cos(k * 2.4) * d }; }
+        for (let k = 0; k < 9; k++) { const g = 0.8 + (mestre === p ? 0 : vez) * 0.75 + k * 0.7, q = { x: m.x + Math.cos(g) * 0.42, y: m.y + Math.sin(g) * 0.42 }; if (livre(q)) return mestre === p ? { ...m, olha: q } : { ...q, olha: m }; } break;
+      }
       case 'cuidar_da_horta': {
         const c = casas.get(p.casaId), b = c?.horta ? c : perto(t.x, t.y, ['casa'], 1.6); v.horta = b?.horta?.fase | 0; if (!b?.horta) break; const h = lugarDaHorta(b), g = (s - 0.5) * 0.5, q = { x: h.px + (h.l > h.p ? g : 0), y: h.py + (h.l > h.p ? 0 : g) };
         if (caminhos.bloqueado(q.x, q.y)) break; return { ...q, olha: { x: h.x + q.x - h.px, y: h.y + q.y - h.py } };
@@ -273,7 +282,7 @@ export function criarPessoas(terreno, caminhos) {
       if (p.atividade === 'de_cama') return 'de cama';
       if (v.etapa === 'casa') return v.rota || v.espera ? 'voltando para casa' : v.hora > 20.5 || v.hora < 6 ? 'dormindo' : 'dentro de casa';
       if (v.etapa === 'leva' || v.etapa === 'larga') {
-        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
+        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro', 'guilda'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
         return v.etapa === 'leva' ? `levando ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.levou)}`;
       }
       const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva, jazida: v.jazida }) : g;
@@ -284,6 +293,7 @@ export function criarPessoas(terreno, caminhos) {
       if (v.t.com != null) return v.rota || v.espera ? `indo tirar satisfação${outro ? ` com ${outro}` : ''}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para tirar satisfação` : `${v.t.atividade === 'brigar' ? 'brigando' : 'discutindo'}${outro ? ` com ${outro}` : ''}`;
       if (['enterrar', 'visitar_tumulo'].includes(v.t.atividade)) { const quem = v.tumulo ? ` de ${v.tumulo}` : ''; return v.t.atividade === 'enterrar' ? (v.rota || v.espera ? `indo ao enterro${quem}` : `despedindo-se${quem}`) : v.rota || v.espera ? 'indo ao cemitério' : `visitando o túmulo${quem}`; }
       if (v.t.atividade === 'cuidar_da_horta' && !v.rota) return { arar: 'revirando a terra da horta', capinar: 'limpando a horta' }[v.gesto] || fala || 'cuidando da horta';
+      if (['ensinar', 'aprender_oficio'].includes(v.t.atividade)) { const o = lista.find((q) => q.id === v.t.quem)?.nome, ensina = v.t.atividade === 'ensinar'; return `${v.rota || v.espera ? (ensina ? 'indo ensinar' : 'indo aprender') : ensina ? 'ensinando' : 'aprendendo'} o ofício${o ? ` ${ensina ? 'a' : 'com'} ${o}` : ''}`; }
       if (['trocar', 'pedir_ajuda', 'cuidar_de_vizinho'].includes(v.t.atividade)) {
         const vizinho = lista.find((q) => q.id === v.t.quem)?.nome || (v.t.atividade === 'cuidar_de_vizinho' && v.doente) || null, indo = v.rota || v.espera, a = v.t.atividade;
         return a === 'trocar' ? `${indo ? 'indo fazer uma troca' : 'fazendo uma troca'} com ${vizinho || 'a família vizinha'}` : a === 'pedir_ajuda' ? `${indo ? 'indo pedir' : 'pedindo'} ajuda a ${vizinho || 'uma família vizinha'}` : `${indo ? 'indo cuidar' : 'cuidando'} de ${vizinho || 'um vizinho doente'}`;

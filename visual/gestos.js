@@ -94,6 +94,9 @@ export const GESTOS = {
   juntarOvos: (t) => { const u = fase(t, 3.2), g = passo(0.05, 0.25, u) - passo(0.5, 0.7, u); return { me: 'ovos', e: 1, cx: 0.15 + g * 0.45, d: 0.6 + g * 0.8, ad: -(1 - g) * 0.3 }; },
   pendurar: (t) => { const u = fase(t, 4.2), g = passo(0.2, 0.4, u) - passo(0.7, 0.85, u), b = passo(0, 0.08, u) - passo(0.12, 0.2, u); return { md: u < 0.68 ? 'peixe' : null, d: 0.9 + g * 1.4, e: 0.7 + g * 1.5, ae: -0.1, cx: b * 0.7 - g * 0.05 }; },
   abanar: (t) => ({ md: 'abano', d: 1.05 + onda(t, 8) * 0.28, e: 0.4, cx: 0.4 }),
+  // mestre: mostra a peca, explica com a mao livre e aponta como se faz; o aluno olha, tenta e acena que entendeu
+  ensinar: (t, s) => { const u = fase(t + s * 5, 7), mostra = passo(0.05, 0.15, u) - passo(0.42, 0.5, u), fala = passo(0.52, 0.6, u) - passo(0.92, 1, u); return { md: 'martelo', d: 0.5 + mostra * (1 + onda(t, 5) * 0.22), ad: -mostra * 0.15, e: 0.3 + mostra * 0.8 + fala * (0.9 + onda(t, 4) * 0.35), ae: fala * 0.35 - mostra * 0.2, cx: mostra * 0.16, gira: fala * onda(t, 1.2) * 0.22 }; },
+  aprenderOficio: (t, s) => { const u = fase(t + s * 5, 8), tenta = passo(0.4, 0.48, u) - passo(0.82, 0.9, u), sim = passo(0.9, 0.93, u) - passo(0.98, 1, u); return { md: u > 0.4 && u < 0.88 ? 'martelo' : null, d: 0.35 + tenta * (0.95 + onda(t, 6) * 0.35), e: 0.35 + tenta * 0.7, ae: -tenta * 0.25, ad: -0.1 * (1 - tenta), cx: 0.06 + tenta * 0.2 + sim * 0.14 }; },
   esperarBriga: (t) => ({ d: 0.2, e: 0.2, ad: 0.8, ae: 0.8, cx: -0.04, gira: onda(t, 1.6) * 0.25 }),
   parado: (t, s) => ({ d: onda(t, 1.1, s * 6) * 0.05, e: -onda(t, 1.1, s * 6) * 0.05 }),
 };
@@ -141,6 +144,7 @@ export function gestoDe(atividade, x) {
     case 'moer': return x.lado ? 'peneirar' : 'moer';
     case 'assar': return x.lado ? 'amassar' : 'assar';
     case 'tecer': return x.lado ? 'fiar' : 'tecer';
+    case 'aprender_oficio': return 'aprenderOficio';
     case 'enterrar': return 'luto';
     case 'visitar_tumulo': return 'visitarTumulo';
     case 'quebrar_pedra': return 'minerar';
@@ -159,7 +163,7 @@ export const DIZER = {
   arar: 'preparando a terra', semear: 'semeando', capinar: 'limpando a plantação', ceifar: 'colhendo', derrubar: 'derrubando uma árvore', rachar: 'cortando o tronco em toras',
   pregar: 'pregando as tábuas da obra', pregarNoChao: 'montando a base da obra', serrar: 'serrando tábuas', forjar: 'forjando na bigorna', ordenhar: 'ordenhando uma vaca', escovar: (x) => `escovando o pelo ${BICHO[x.bicho] || 'dos animais'}`,
   alimentar: (x) => `dando de comer ${x.bicho === 'vacas' ? 'às vacas' : x.bicho === 'ovelhas' ? 'às ovelhas' : 'aos animais'}`, puxarAgua: 'puxando água do poço', encher: 'enchendo os baldes no rio', varrer: 'varrendo a frente de casa',
-  escrever: 'escrevendo a crônica', colher: 'colhendo frutos e raízes na mata', dancar: 'dançando na festa', brindar: 'brindando na festa', negociar: 'negociando com o mercador', aprender: 'estudando', ouvir: 'ouvindo histórias', conversar: 'conversando',
+  escrever: 'escrevendo a crônica', colher: 'colhendo frutos e raízes na mata', dancar: 'dançando na festa', brindar: 'brindando na festa', negociar: 'negociando com o mercador', aprender: 'estudando', ensinar: 'ensinando o ofício', aprenderOficio: 'aprendendo o ofício', ouvir: 'ouvindo histórias', conversar: 'conversando',
   minerar: (x) => (x.jazida === 'ferro' ? 'tirando minério de ferro do brejo' : 'quebrando pedra na pedreira'), macerar: 'preparando remédios no pilão', colherErvas: (x) => `colhendo ${x.erva || 'ervas'}`,
   regar: 'regando a horta', colherHorta: 'colhendo verduras da horta', darMilho: 'dando milho às galinhas', juntarOvos: 'juntando os ovos', pendurar: 'pendurando peixe para defumar', abanar: 'cuidando do fogo do defumadouro',
   moer: 'despejando o grão na moega', peneirar: 'peneirando a farinha', amassar: 'amassando o pão', assar: 'assando pão no forno', tecer: 'tecendo no tear', fiar: 'fiando a lã no fuso', tosquiar: 'tosquiando uma ovelha',

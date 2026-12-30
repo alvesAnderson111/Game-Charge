@@ -8,7 +8,7 @@ const cil = (r0, r1, a, cor, x, y, z, rx = 0, rz = 0, n = 9) => peca(new THREE.C
 const pao = (x, y, z, i = 0) => peca(new THREE.SphereGeometry(0.05, 7, 5).scale(1.25, 0.75, 1), i % 2 ? '#c98238' : '#dba052', x, y, z, i);
 const saco = (x, z, cor = CREME) => [cil(0.075, 0.1, 0.17, cor, x, 0.085, z, 0, 0, 7), cil(0.05, 0.03, 0.05, '#d9c9a0', x, 0.19, z, 0, 0, 6)];
 
-export const TELHA_MOINHO = ['#b0713c', '#8f5a30', '#cc9150'], TELHA_FORNO = ['#d8433f', '#b93040', '#ec6a55'], TELHA_FUMO = ['#6f5a4a', '#584638', '#8a7260'], TELHA_TEAR = ['#7a5fc0', '#6149a0', '#9c84d8'];
+export const TELHA_MOINHO = ['#b0713c', '#8f5a30', '#cc9150'], TELHA_FORNO = ['#d8433f', '#b93040', '#ec6a55'], TELHA_FUMO = ['#6f5a4a', '#584638', '#8a7260'], TELHA_TEAR = ['#7a5fc0', '#6149a0', '#9c84d8'], TELHA_GUILDA = ['#2b7f8c', '#1f6472', '#4fa3ac'];
 
 /** Onde cada um fica, no chao da construcao (porta para +z): [x, z, para onde olha x, z]. O primeiro e o da tarefa principal. */
 export const POSTOS = {
@@ -17,6 +17,8 @@ export const POSTOS = {
   defumadouro: [[0.5, 0.94, 0.5, 0.3], [-0.3, 0.92, -0.3, 0.4]],
   tecelagem: [[-0.32, 0.92, -0.32, 0.4], [0.42, 0.95, 0.42, 2]],
 };
+/** Aula na frente da sede da guilda: quem ensina fica junto da bancada, e os alunos, em meia roda diante dele. */
+export const AULA = { mestre: [0.36, 0.98], alunos: [[0.1, 1.5], [0.62, 1.6], [-0.3, 1.2], [1.02, 1.3]] };
 
 /** Usa as mesmas telhas, portas e janelas das outras casas da vila. */
 export const modelosDeOficio = ({ telhas, porta, janela, toldo, barril, canteiro, vidro }) => ({
@@ -49,6 +51,20 @@ export const modelosDeOficio = ({ telhas, porta, janela, toldo, barril, canteiro
       ...[0.4, 0.58, 0.76].flatMap((x, i) => [caixa(0.012, 0.07, 0.012, '#e6d3a8', x, 0.49, 0.12), peca(new THREE.SphereGeometry(0.055, 7, 5).scale(0.85, 1.45, 0.75), i % 2 ? '#8f3f2c' : '#a84a34', x, 0.42, 0.12), caixa(0.02, 0.06, 0.02, CREME, x, 0.3, 0.12)]),
       ...[0, 1, 2, 3, 4].map((i) => cil(0.035, 0.035, 0.24, i % 2 ? VIGA : '#8a5a35', -0.82, 0.04 + (i / 3 | 0) * 0.065, -0.2 + (i % 3) * 0.075 + (i / 3 | 0) * 0.035, 0, Math.PI / 2, 7)), ...barril(-0.72, 0.52, 0.95)],
     luz: [peca(new THREE.BoxGeometry(0.17, 0.07, 0.05), '#ff8a3a', -0.3, 0.13, 0.37)], fumaca: [[-0.44, 1.5, -0.08], [-0.04, 1.5, -0.08]],
+  }),
+  guilda: () => ({    // casa alta de oficio: pedra embaixo, paredes claras com vigas, estandartes, placa e uma bancada de aula na frente
+    corpo: [caixa(1.4, 0.72, 0.9, PEDRA2, 0, -0.5, -0.12), ...Array.from({ length: 14 }, (_, i) => caixa(0.15 + sorte(i, 5) * 0.05, 0.08, 0.03, i % 3 ? PEDRA3 : PEDRA, -0.6 + (i % 7) * 0.2, 0.03 + (i / 7 | 0) * 0.1, 0.335)),
+      caixa(1.3, 0.72, 0.8, '#ead9b0', 0, 0.22, -0.12), ...[-0.65, -0.22, 0.22, 0.65].flatMap((x) => [caixa(0.06, 0.72, 0.05, VIGA, x, 0.22, 0.285), caixa(0.06, 0.72, 0.05, VIGA, x, 0.22, -0.525)]), caixa(1.36, 0.06, 0.05, VIGA, 0, 0.56, 0.29), caixa(1.4, 0.07, 0.88, VIVA, 0, 0.92, -0.12),
+      ...telhas(1.56, 1.16, 0.7, 0.98, TELHA_GUILDA, 53, '#ead9b0').map((g) => g.translate(0, 0, -0.12)), ...[-0.74, 0.74].map((x) => cil(0.03, 0.015, 0.2, '#f0c24c', x, 1.74, -0.12)),
+      ...porta(0, 0.24, 0.22, 0.36), ...janela(-0.43, 0.7, 0.29, 2), ...janela(0.43, 0.7, 0.29, 2), caixa(0.17, 0.44, 0.17, PEDRA, -0.44, 1.12, -0.36), caixa(0.22, 0.05, 0.22, PEDRA2, -0.44, 1.55, -0.36),
+      // estandartes dos dois lados da porta, com uma faixa dourada e a ponta em V
+      ...[-0.22, 0.22].flatMap((x) => [cil(0.012, 0.012, 0.2, '#f0c24c', x, 0.86, 0.33, 0, Math.PI / 2, 6), caixa(0.16, 0.36, 0.015, '#b8323a', x, 0.49, 0.33), caixa(0.16, 0.035, 0.02, '#f0c24c', x, 0.76, 0.33), caixa(0.07, 0.09, 0.02, '#f0c24c', x, 0.6, 0.33), ...[-0.05, 0.05].map((d) => caixa(0.06, 0.06, 0.015, '#b8323a', x + d, 0.44, 0.33))]),
+      // placa pendurada na quina, com o martelo da guilda
+      caixa(0.04, 0.04, 0.36, VIGA2, 0.68, 0.86, 0.42), ...[0.36, 0.54].map((z) => caixa(0.012, 0.09, 0.012, '#e6d3a8', 0.68, 0.78, z)), caixa(0.035, 0.24, 0.27, VIGA2, 0.68, 0.55, 0.45), caixa(0.045, 0.2, 0.23, CLARA, 0.68, 0.57, 0.45), caixa(0.055, 0.13, 0.025, VIGA2, 0.68, 0.59, 0.45), caixa(0.055, 0.05, 0.12, '#5b6b80', 0.68, 0.7, 0.45),
+      // bancada de aula com ferramentas e uma peca pela metade
+      caixa(0.56, 0.035, 0.2, CLARA, 0.36, 0.2, 0.62), ...[0.13, 0.59].flatMap((x) => [0.55, 0.69].map((z) => caixa(0.035, 0.2, 0.035, VIGA, x, 0, z))), caixa(0.14, 0.025, 0.025, VIGA2, 0.22, 0.235, 0.62), caixa(0.03, 0.045, 0.07, '#5b6b80', 0.16, 0.235, 0.62), caixa(0.1, 0.06, 0.09, TABUA, 0.4, 0.235, 0.62), cil(0.04, 0.03, 0.07, '#3f6fc4', 0.55, 0.27, 0.62),
+      ...canteiro(-0.52, 0.42, 6, 9)],
+    luz: [vidro(-0.43, 0.7, 0.295), vidro(0.43, 0.7, 0.295)], fumaca: [-0.44, 1.62, -0.36],
   }),
   tecelagem: () => ({    // tear de pesos encostado na parede e panos secando no varal
     corpo: [caixa(1.28, 0.6, 0.82, PEDRA2, 0, -0.48, -0.1), caixa(1.2, 0.5, 0.74, '#e4d8b4', 0, 0.1, -0.1), ...[-0.6, -0.02, 0.6].flatMap((x) => [caixa(0.055, 0.5, 0.04, VIGA, x, 0.1, 0.275), caixa(0.055, 0.5, 0.04, VIGA, x, 0.1, -0.475)]), caixa(1.26, 0.06, 0.8, VIVA, 0, 0.57, -0.1),

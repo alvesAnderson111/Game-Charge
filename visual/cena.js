@@ -119,7 +119,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
       if (madeiraEm(x, y) > 30) mata += 1 / 40;
     }
     // lareira: a de cada casa acesa; no frio ela queima o dia todo
-    for (const b of predios) if (b.estado === 'pronta' && ['casa', 'oficina', 'forno', 'tecelagem', 'defumadouro'].includes(b.tipo)) {
+    for (const b of predios) if (b.estado === 'pronta' && ['casa', 'oficina', 'forno', 'tecelagem', 'defumadouro', 'guilda'].includes(b.tipo)) {
       const d = Math.hypot(b.x + 1 - cx, b.y + 1 - cy); if (d < raio) lareira = Math.max(lareira, Math.max(lampiao(b.id, s.hora, comum.uNoite.value), 0.6 * comum.uGelo.value) * (1 - d / raio * 0.7));
     }
     const noite = comum.uNoite.value, quente = 1 - comum.uGelo.value, calma = 1 - Math.max(e.chuva, e.neve);

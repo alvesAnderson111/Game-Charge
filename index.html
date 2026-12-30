@@ -4,83 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Charge</title>
-<style>
-  :root { --papel: #f3eee1; --tinta: #2b2a24; --musgo: #56683a; }
-  * { box-sizing: border-box; }
-  body { margin: 0; height: 100dvh; overflow: hidden; background: #cfdde2; color: var(--tinta); font: 15px/1.4 Georgia, 'Iowan Old Style', serif; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-  canvas:active { cursor: grabbing; }
-  .placa { position: fixed; background: var(--papel); border-radius: 4px; padding: 10px 14px; box-shadow: 0 1px 6px #0003; }
-  a { color: var(--musgo); }
-  /* barra de madeira no alto, como a de um jogo */
-  #barra { position: fixed; z-index: 3; top: 0; left: 0; right: 0; min-height: 60px; display: flex; align-items: center; gap: 10px 18px; padding: 6px 12px; background: linear-gradient(#8a4a26 0 4px, #6b3820 4px); border-bottom: 3px solid #c8692f; box-shadow: 0 3px 0 #2a1c1c, 0 7px 0 #0003; color: #f3eee1; }
-  .icone { position: static; width: 24px; height: 24px; image-rendering: pixelated; cursor: inherit; flex: none; }
-  #data { display: flex; align-items: center; gap: 10px; min-width: 0; } #ceu { display: grid; place-items: center; width: 42px; height: 42px; background: #35607a; border: 2px solid #c8692f; }
-  #data strong { display: block; font-size: 18px; line-height: 1.2; font-weight: 600; } #detalhe { font-size: 14px; color: #f0d9b8; }
-  #numeros { display: flex; gap: 6px; flex: 1; justify-content: center; }
-  .numero { display: grid; grid-template-columns: 24px auto; column-gap: 8px; align-items: center; padding: 3px 12px 3px 8px; background: #4d2716; border: 2px solid #3a1c10; }
-  .numero .icone { grid-row: span 2; } .numero b { font-size: 16px; line-height: 1.2; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .numero small { font-size: 13px; line-height: 1.1; color: #f0d9b8; }
-  #barra nav { display: flex; gap: 6px; margin-left: auto; }
-  #barra nav a, #volume summary { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 4px 11px 4px 8px; background: #f3eee1; color: #4d2716; border: 2px solid #c8692f; box-shadow: inset 0 -3px 0 #dccfa9; font-size: 15px; text-decoration: none; cursor: pointer; list-style: none; }
-  #barra nav a[hidden] { display: none; } #volume summary::-webkit-details-marker { display: none; }
-  #barra nav a:hover, #volume summary:hover { background: #fffaf0; } #barra nav a[aria-current=true], #volume[open] summary { background: #f0c24c; box-shadow: inset 0 3px 0 #d39f2c; }
-  #barra :focus-visible, #painel :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
-  #volume { position: relative; } #ajustes { position: absolute; right: 0; top: calc(100% + 14px); width: 270px; padding: 8px 14px; background: var(--papel); color: var(--tinta); border: 3px solid #6b3820; box-shadow: 0 0 0 3px #c8692f; }
-  #volume label { display: grid; grid-template-columns: 56px 1fr 44px; gap: 8px; align-items: center; min-height: 40px; font-size: 14px; } #volume input { width: 100%; accent-color: #c8692f; } #volume output { text-align: right; }
-  #eventos { top: 82px; left: 14px; width: 290px; max-width: calc(100% - 28px); padding: 4px 14px 8px; }
-  #eventos:empty { display: none; }
-  #eventos > * { display: block; width: 100%; margin: 6px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: inherit; text-align: left; } #eventos > * + * { padding-top: 6px; border-top: 1px solid #d3c9ab; }
-  #eventos button { cursor: pointer; } #eventos button:hover { color: #8a4a26; }
-  #plano { left: 14px; bottom: 38px; width: 260px; max-width: calc(100% - 28px); padding: 8px 14px 10px; } #plano[hidden], .numero[hidden] { display: none; } #plano small { display: block; color: #8a4a26; font-size: 13px; } #plano b { font-size: 16px; } #plano p { margin: 2px 0 0; font-size: 14px; } #plano p:empty { display: none; }
-  #plano-vontade { display: block; width: 100%; height: 8px; margin-top: 7px; appearance: none; background: #d8cfb3; border: 0; } #plano-vontade::-webkit-meter-bar { height: 8px; background: #d8cfb3; border: 0; border-radius: 0; } #plano-vontade::-webkit-meter-optimum-value { background: #c8692f; } #plano-vontade::-moz-meter-bar { background: #c8692f; }
-  #painel { position: fixed; z-index: 2; top: 84px; bottom: 20px; left: 50%; width: min(1240px, calc(100% - 40px)); transform: translateX(-50%); display: flex; flex-direction: column; background: var(--papel); border: 4px solid #6b3820; box-shadow: 0 0 0 3px #c8692f, 0 0 0 100vmax #0006; }
-  #painel[hidden] { display: none; } #painel header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; background: #6b3820; color: #f3eee1; }
-  #painel h2 { margin: 0; font-size: 20px; font-weight: 600; } #painel iframe { flex: 1; width: 100%; border: 0; }
-  #fechar-painel { width: 40px; height: 40px; border: 2px solid #c8692f; background: #f3eee1; color: #4d2716; font: 24px/1 Georgia, serif; cursor: pointer; }
-  #credito { position: fixed; left: 14px; bottom: 10px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
-  #ficha { top: 84px; right: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100dvh - 104px); overflow-y: auto; padding: 0 18px 18px; border: 3px solid #6b3820; border-radius: 0; box-shadow: 0 0 0 3px #c8692f, 0 6px 0 3px #0004; }
-  #ficha[hidden] { display: none; }
-  #ficha header { position: sticky; top: 0; background: var(--papel); display: grid; grid-template-columns: 76px 1fr 36px; gap: 12px; padding: 16px 0 10px; }
-  #ficha header canvas, .gente canvas { image-rendering: pixelated; }
-  #ficha header canvas { position: static; width: 72px; height: 72px; border: 2px solid #6b3820; cursor: default; }
-  #ficha h2 { margin: 0; font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; } #ficha h3 { margin: 16px 0 3px; font-size: 15px; color: #8a4a26; }
-  #ficha p { margin: 2px 0; } #ficha .vida { color: #635c4c; font-size: 14px; } #ficha .resumo { margin-top: 4px; }
-  #ficha button { font: inherit; color: #35502a; background: #e4ddc6; border: 0; padding: 5px 9px; min-height: 32px; cursor: pointer; }
-  #ficha button:hover { background: #d6cda9; } #ficha button.morta { color: #6b6457; } #ficha .fechar { width: 36px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
-  .gente button { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; width: 100%; margin-top: 6px; text-align: left; } .gente canvas { position: static !important; width: 40px; height: 40px; }
-  .gente b, .gente small { display: block; } .gente small { font-size: 14px; color: #635c4c; }
-  .grupo { margin: 6px 0; } .grupo > span { font-size: 14px; color: #635c4c; } .grupo > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
-  .humor > div { height: 10px; background: #d8cfb3; margin-top: 4px; } .humor i { display: block; height: 100%; background: #c8692f; }
-  .traco { margin: 9px 0; } .traco > div:first-child { display: flex; justify-content: space-between; gap: 10px; } .trilho { height: 8px; background: #d8cfb3; margin-top: 3px; } .trilho i { display: block; height: 100%; background: #4d7f4a; }
-  .traco small, .briga small { font-size: 14px; color: #635c4c; } #ficha .grupo > .briga { display: block; border-left: 3px solid #c8692f; padding: 2px 0 2px 10px; margin-top: 8px; } .briga small.aberta { color: #a03a22; }
-  #ficha ol { list-style: none; margin: 4px 0 0; padding: 0; } #ficha li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; margin: 6px 0; } #ficha li span { color: #635c4c; font-size: 14px; padding-top: 2px; }
-  @media (max-width: 1180px) { #barra nav a, #volume summary { padding: 4px 8px; } #barra nav span, #volume summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-  @media (max-width: 860px) {
-    #barra { flex-wrap: wrap; padding: 6px 8px; } #numeros { order: 3; flex: 1 0 100%; gap: 4px; } .numero { flex: 1; padding: 2px 4px; column-gap: 4px; } .numero small { display: none; } .numero .icone { grid-row: auto; } .numero b { font-size: 14px; }
-    #ceu { display: none; } #data strong { font-size: 16px; } #barra nav { gap: 4px; } #barra nav a, #volume summary { padding: 4px 7px; }
-    #eventos { top: 120px; } #ficha { top: 120px; max-height: calc(100dvh - 140px); } #painel { top: 116px; bottom: 8px; width: calc(100% - 16px); }
-  }
-  @media (max-width: 480px) { .numero { grid-template-columns: 16px auto; } .numero .icone { width: 16px; height: 16px; } .numero b { font-size: 13px; } }
-  @media (max-width: 620px) { #plano { width: 210px; padding: 6px 10px 8px; } #plano-motivo { display: none; } #eventos { width: 230px; } #eventos > :nth-child(n+2) { display: none; } #ficha { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 62dvh; } }
-</style>
+<link rel="stylesheet" href="paginas/estilo.css">
+<link rel="stylesheet" href="paginas/hud.css">
 </head>
 <body>
 <canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
 <header id="barra">
   <div id="data"><div id="ceu"></div><div><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span></div></div>
   <div id="numeros"></div>
-  <nav aria-label="Menus">
+  <nav id="menus" aria-label="Menus">
     <a href="arvore.html" data-icone="arvore" title="Árvore das famílias" hidden><span>Famílias</span></a>
     <a href="graficos.html" data-icone="graficos" title="Gráficos da vila" hidden><span>Gráficos</span></a>
     <a href="cronica.html" data-icone="cronica" title="Crônica do escriba" hidden><span>Crônica</span></a>
     <details id="volume"><summary data-icone="som" title="Volume"><span>Som</span></summary><div id="ajustes"><label>Efeitos<input id="efeitos" type="range" min="0" max="100" step="5"><output for="efeitos"></output></label><label>Música<input id="musica" type="range" min="0" max="100" step="5"><output for="musica"></output></label></div></details>
   </nav>
 </header>
-<div class="placa" id="eventos"></div>
-<div class="placa" id="plano" hidden><small>Próxima obra</small><b id="plano-nome"></b><p id="plano-motivo"></p><p id="plano-falta"></p><meter id="plano-vontade" min="0" max="100" aria-label="Vontade da vila"></meter></div>
-<section id="painel" role="dialog" aria-labelledby="nome-do-painel" hidden><header><h2 id="nome-do-painel"></h2><button type="button" id="fechar-painel" aria-label="Voltar para a vila">×</button></header></section>
+<section class="flutua" id="avisos" aria-label="Últimos acontecimentos" hidden><h2>Aconteceu na vila</h2><div id="eventos"></div></section>
+<section class="flutua" id="plano" aria-label="Próxima obra" hidden><h2>Próxima obra</h2><strong id="plano-nome"></strong><p id="plano-motivo"></p><p id="plano-falta"></p><div class="linha"><span>Vontade da vila</span><span id="plano-quanto"></span></div><div class="trilho meio"><i id="plano-vontade"></i></div></section>
+<section id="painel" role="dialog" aria-labelledby="nome-do-painel" hidden><div id="folha"><header><h2 id="nome-do-painel"></h2><button type="button" class="fechar" id="fechar-painel" aria-label="Voltar para a vila"></button></header></div></section>
 <small id="credito">Skjolden, Noruega. Relevo © Kartverket</small>
-<aside class="placa" id="ficha" aria-label="Relatório" hidden></aside>
+<aside class="flutua janela" id="ficha" aria-label="Relatório" hidden></aside>
 <script type="module">
 import { criarCena } from './visual/cena.js';
 import { telhadoDe } from './visual/construcoes.js';
@@ -103,7 +46,7 @@ try {
   const cena = criarCena($('tela'), terreno, fino);
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
   let coberta = false;                      // com um painel aberto a vila desenha menos
-  const barra = criarBarra({ aoAbrir: (sim) => { coberta = sim; }, existe: (pagina) => { if (pagina === 'arvore.html') temArvore = true; } });
+  const barra = criarBarra({ aoAbrir: (sim) => { coberta = sim; }, existe: (pagina) => { if (pagina === 'arvore.html') temArvore = true; }, buscar: (id) => fichaDe(mundo, id), abrirPessoa: (id) => ficha.abrir(id) });
   const som = criarSom(cena.ouvir, () => mundo.estacao); cena.estado.aoSoar = som.evento; cena.estado.aoPisar = som.passada;
   // o navegador so deixa tocar depois do primeiro toque na pagina; o volume escolhido fica guardado
   const PADRAO = { efeitos: 70, musica: 50 }; let tocou = false;
@@ -113,17 +56,12 @@ try {
   for (const n of ['pointerup', 'keydown']) addEventListener(n, () => { if (!tocou) { tocou = true; for (const id in PADRAO) aplicar(id); } }, { capture: true });
 
   const ficha = criarFicha($('ficha'), {
-    buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, aparencia: cena.pessoas.aparencia, arvore: () => temArvore,
+    buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, arvore: () => temArvore,
     aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
   });
   const mostrar = () => {
     cena.atualizar(mundo);
     barra.atualizar(mundo);
-    $('eventos').replaceChildren(...mundo.eventos.slice(-3).reverse().map((e) => {
-      const quem = (e.pessoas || []).find((id) => fichaDe(mundo, id)), b = document.createElement(quem == null ? 'p' : 'button');
-      b.textContent = e.texto; if (quem != null) { b.type = 'button'; b.onclick = () => ficha.abrir(quem); }
-      return b;
-    }));
   };
   mostrar();
 
