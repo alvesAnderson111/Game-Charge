@@ -68,14 +68,12 @@ function responderConvite(mundo, p) {
   const pequenos = mundo.pessoas.filter((q) => q.idade < 6 && [q.paiId, q.maeId].includes(p.id)).length;
   pesar(-pequenos * 9, null, 'tem crianças pequenas em casa');
   if (p.sonho.tipo === 'mestre') pesar(25, 'sempre sonhou em ser mestre no ofício');
-  for (const outro of mundo.pessoas) {
-    if (outro === p || outro.guilda?.titulo !== 'mestre') continue;
-    const laco = sentimento(p, outro);
-    if (laco <= -20) pesar(laco * 0.4, null, `não quer sentar à mesma mesa que ${outro.nome}`);
-    else if (laco >= 40) pesar(10, `${outro.nome}, ${g(outro, 'mestra', 'mestre')} e ${g(outro, 'amiga', 'amigo')}, pediu que aceitasse`);
-  }
+  const mestres = mundo.pessoas.filter((q) => q !== p && q.guilda?.titulo === 'mestre').toSorted((a, b) => sentimento(p, b) - sentimento(p, a) || a.id - b.id);
+  const [amigo, rival] = [mestres[0], mestres.at(-1)];
+  if (rival && sentimento(p, rival) <= -20) pesar(sentimento(p, rival) * 0.4, null, `não quer sentar à mesma mesa que ${rival.nome}`);
+  if (amigo && sentimento(p, amigo) >= 40) pesar(10, `${amigo.nome}, ${g(amigo, 'mestra e amiga', 'mestre e amigo')}, pediu que aceitasse`);
   if (p.convite?.resposta === 'recusou') pesar(8, 'da outra vez se arrependeu de recusar');
-  const total = 14 + razoes.reduce((s, [n]) => s + n, 0) + (sortear(mundo) - 0.5) * 24;
+  const total = 2 + razoes.reduce((s, [n]) => s + n, 0) + (sortear(mundo) - 0.5) * 24;
   const sim = total >= 0;
   const forte = razoes.filter(([n, texto]) => texto && (sim ? n > 0 : n < 0)).toSorted((a, b) => Math.abs(b[0]) - Math.abs(a[0]))[0];
   return { sim, justo: false, porque: forte?.[1] ?? (sim ? 'achou que era a sua vez de ensinar' : 'não quis largar o serviço') };
@@ -85,10 +83,18 @@ function responderConvite(mundo, p) {
 const emPerigo = (mundo, oficio) => !mundo.pessoas.some((p) => p.guilda?.oficio === oficio && p.guilda.titulo === 'mestre') &&
   mundo.pessoas.filter((p) => habilidade(p, oficio) >= SABE_ENSINAR && p.idade < 65).length <= 1;
 
+/** Um ofício precisa de mestre se não tem nenhum, se os que tem estão cheios ou velhos, ou se cresceu muito. */
+function precisaDeMestre(mundo, oficio) {
+  const mestres = mundo.pessoas.filter((p) => p.guilda?.titulo === 'mestre' && p.guilda.oficio === oficio);
+  const comLugar = mestres.some((p) => p.idade < 60 && alunosDe(mundo, p).length < vagasDe(p));
+  const praticam = mundo.pessoas.filter((p) => p.profissao === oficio).length;
+  return !mestres.length || (!comLugar && mestres.length < 1 + Math.ceil(praticam / 7));
+}
+
 function convidar(mundo) {
   // Primeiro os ofícios que ainda não têm mestre.
   const temMestre = ({ profissao }) => mundo.pessoas.filter((q) => q.guilda?.titulo === 'mestre' && q.guilda.oficio === profissao).length;
-  const quem = mundo.pessoas.filter((p) => podeSerMestre(p) && !p.isolado &&
+  const quem = mundo.pessoas.filter((p) => podeSerMestre(p) && !p.isolado && precisaDeMestre(mundo, p.profissao) &&
     (!p.convite || mundo.ano - p.convite.ano >= ANOS_ENTRE_CONVITES || (mundo.ano - p.convite.ano >= 1 && emPerigo(mundo, p.profissao))))
     .toSorted((a, b) => temMestre(a) - temMestre(b) || habilidade(b, b.profissao) - habilidade(a, a.profissao) || a.id - b.id)[0];
   if (!quem) return;
@@ -277,7 +283,7 @@ export function darAulas(mundo) {
     const ate = Math.min(100, sabe + (aluno.talento === oficio ? 8 : 0));
     if (ate > atual) aluno.habilidades[oficio] = atual + (ate - atual) * APRENDE_POR_AULA * jeito;
     aluno.aprendendo.aulas++;
-    if (talvezBriguem(mundo, aluno, mestre)) continue;
+    if (chance(mundo, 0.25) && talvezBriguem(mundo, aluno, mestre)) continue;
     const combina = (30 - diferenca(aluno, mestre)) * 0.06 + (sortear(mundo) - 0.4) * 1.5;
     mudarLaco(aluno, mestre, combina);
     mudarLaco(mestre, aluno, combina);

@@ -109,6 +109,14 @@ Atividades da versão 10: `moer`, `assar`, `tecer`, `tosquiar`, `buscar_pao`, `t
 - `recursos.farinha`, `pao`, `la`, `roupas`; `casa.pao`; `p.roupa` de 0 (peles) a 100 (lã nova). Construções `moinho` (com `roda`, o lado do rio, sempre diferente de `rotacao`), `forno` e `tecelagem`.
 - Eventos novos: `memoria`, `negativa`, `divida`, `mudanca`.
 
+### Comida, quintais e Guilda de Mestres (versão 11)
+
+- `comidaPorTipo(mundo)`: `[{ tipo, nome, quantidade }]`, da maior para a menor. A soma é sempre `Math.round(comidaTotal(mundo))`. Por dentro é `mundo.mantimentos` (rações guardadas por tipo) mais farinha e pão. `recursos.defumado` é a reserva do defumadouro.
+- `mundo.fontes` e `fontesPassadas`: de onde veio a comida deste ano e do anterior. `mundo.rendePorCampo`: o que a vila aprendeu sobre a própria terra. `campo.semDescanso`: anos seguidos plantando; na primavera, perto de um terço da terra fica em `pousio`.
+- A reserva que a vila quer ter (`metaDeDias`) e o quanto está longe dela (`folga`) ficam em `fartura.js`. Com pouca folga: mais lavoura e pesca, porção menor (`p.porcao`, 0,7 a 1), mais caça, compra de comida ao mercador, menos filhos e chegadas, e celeiro, armazém, píer e defumadouro na frente das outras obras.
+- `casa.horta`: `{ desde, fase 0..3, cuidado 0..1 }`, ou ausente. `casa.galinhas`: 0 a 8, ou ausente. Atividades `cuidar_da_horta`, `cuidar_das_galinhas`, `defumar`. Construções `defumadouro` e `guilda`.
+- `mundo.guilda`: `null` ou `{ desde }`. `p.guilda`: `null` ou `{ titulo: 'mestre' | 'instrutor', oficio, desde, alunos: quantos }`; `p.aprendendo`: `{ mestreId, oficio, desde, aulas }`; `p.convite`: `{ ano, resposta, porque }`. Nas aulas, `ensinar` e `aprender_oficio` acontecem no mesmo ponto, e `p.comQuem` é o id do outro.
+
 ### O texto do escriba
 
 `pena.js` monta cada registro: um núcleo entre várias formas, às vezes algo do passado das pessoas, às vezes um comentário no jeito de quem escreve. `escriba.usadas` guarda as formas recentes, que ficam de fora por um tempo. O `texto` do evento continua simples, porque a memória o lê; `evento.dados` leva o que a pena precisa. Coisas miúdas ficam em `escriba.rascunho` e viram uma página por mês, cujo registro traz `inclui: [{ dia, tipo }]`.
@@ -132,6 +140,8 @@ irmaos [], filhos [], amigos [], desafetos [], vinculoComEscriba, lembrancas [{a
 arvore {ancestrais: {…, pai, mae}, descendentes: {…, filhos}}`
 
 Parentes e amigos vêm como `{id, nome, sexo, vivo, partiu, idade, anoNascimento, anoMorte}`, prontos para abrir outra ficha.
+
+`ficha().racao` é `{ parte, texto }` quando a casa come porção menor. `ficha().guilda` é `null` ou `{ titulo, oficio, desde, alunos, mestre, aprendendo, progresso 0..100, convite }`, com nomes de ofício prontos para mostrar.
 
 ## Árvore genealógica
 
