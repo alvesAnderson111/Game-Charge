@@ -5,8 +5,12 @@ import { capacidadeComum } from './armazem.js';
 import { terraLavrada } from './construcao.js';
 import { SAL_POR_ANO, consumoDiario, reservaDeLenha } from './despensa.js';
 import { CAMINHO, LIVRE, indice, prontas, registrar } from './estado.js';
+import { anotarFonte, folga, metaDeDias } from './fartura.js';
 import { FERRO_POR_FERRAMENTA, ferramentasNecessarias } from './ferramentas.js';
 import { SEMENTE_POR_CAMPO } from './lavoura.js';
+import { semRoupa } from './tecelagem.js';
+import { guardarTipo } from './mantimentos.js';
+import { comprarGalinhas } from './quintal.js';
 import { celulaEm, podeAndar, pontoDe, regiaoDoCentro, regioes } from './passagem.js';
 
 export const NOMES_DE_MERCADOR = ['Ulf', 'Ketil', 'Orm', 'Snorre', 'Egil', 'Hallbjørn', 'Torgeir', 'Asmund'];
@@ -15,9 +19,11 @@ const CHANCE_POR_VISITA = 0.2;
 const ESPERA_MAXIMA = 500; // dias; depois disso ele vem com certeza
 const DIAS_NA_PRACA = 34; // a caminhada da borda até a praça já conta
 const DIAS_DE_PARTIDA = 14;
-const PRECO = { ferro: 28, sal: 36, sementes: 32, ferramentas: 16 }; // em rações
-const VALE = { peles: 20, madeira: 20, comida: 1 };
-const CABE_NA_CARGA = { peles: 40, madeira: 40, comida: 400 };
+const PRECO = { comida: 1.25, ferro: 28, sal: 36, sementes: 32, ferramentas: 16 }; // em rações
+const VALE = { peles: 20, madeira: 20, roupas: 30, la: 12, comida: 1 };
+const CABE_NA_CARGA = { peles: 40, madeira: 40, roupas: 6, la: 40, comida: 400 };
+const RACOES_QUE_TRAZ = 900; // quando se manda pedir, vem com mais cavalos
+const RESERVA_CURTA = 0.6; // ver folga, em fartura.js
 
 function chegadaAPe(mundo) {
   const { largura, altura } = mundo.terreno;
@@ -59,7 +65,11 @@ function pedidos(mundo) {
   const { recursos, pessoas } = mundo;
   const faltam = Math.max(0, ferramentasNecessarias(mundo) - recursos.ferramentas);
   const ferreiro = prontas(mundo, 'oficina').length > 0;
+  // Compra-se comida antes de a fome chegar, e isso vem primeiro.
+  const quanto = folga(mundo);
+  const comida = quanto < RESERVA_CURTA ? Math.min(RACOES_QUE_TRAZ, consumoDiario(mundo) * metaDeDias(mundo) * (RESERVA_CURTA - quanto)) : 0;
   return [
+    ['comida', comida],
     ['ferro', ferreiro ? Math.max(0, (faltam + ferramentasNecessarias(mundo)) * FERRO_POR_FERRAMENTA + 2 - recursos.ferro) : 0],
     ['ferramentas', ferreiro ? 0 : Math.min(2, faltam)],
     ['sal', Math.max(0, pessoas.length * SAL_POR_ANO * 1.2 - recursos.sal)],
@@ -72,7 +82,11 @@ function sobras(mundo) {
   const temos = {
     peles: Math.floor(recursos.peles),
     madeira: Math.floor(Math.max(0, recursos.madeira - 40 - reservaDeLenha(mundo) * 3)),
-    comida: Math.floor(Math.max(0, recursos.comida - Math.min(consumoDiario(mundo) * 120, capacidadeComum(mundo) * 0.7)) * 0.5),
+    roupas: Math.floor(Math.max(0, recursos.roupas - semRoupa(mundo))),
+    la: Math.floor(Math.max(0, recursos.la - 20)),
+    // Grão só sai se a vila tem mais do que precisa guardar, ou se já não tem onde pôr.
+    comida: folga(mundo) < 1.05 && recursos.comida < capacidadeComum(mundo) ? 0
+      : Math.floor(Math.max(0, recursos.comida - Math.min(consumoDiario(mundo) * 120, capacidadeComum(mundo) * 0.7)) * 0.5),
   };
   return Object.fromEntries(Object.entries(temos).map(([nome, n]) => [nome, Math.min(n, CABE_NA_CARGA[nome])]));
 }
@@ -83,6 +97,8 @@ const conta = {
   sal: (n) => (n === 1 ? 'um saco de sal' : `${n} sacos de sal`),
   sementes: (n) => (n === 1 ? 'um saco de sementes' : `${n} sacos de sementes`),
   peles: (n) => (n === 1 ? 'uma pele' : `${n} peles`),
+  roupas: (n) => (n === 1 ? 'uma roupa de lã' : `${n} roupas de lã`),
+  la: (n) => (n === 1 ? 'um saco de lã' : `${n} sacos de lã`),
   madeira: (n) => (n === 1 ? 'uma carga de madeira' : `${n} cargas de madeira`),
   comida: (n) => (n === 1 ? 'uma ração de comida' : `${n} rações de comida`),
 };
@@ -109,7 +125,9 @@ function negociar(mundo) {
     recursos[nome] -= quantos;
     divida -= quantos * vale;
   }
+  if (pago.comida) guardarTipo(mundo, 'grao', -pago.comida);
   for (const [nome, n] of Object.entries(comprado)) recursos[nome] += n;
+  if (comprado.comida) anotarFonte(mundo, 'comprada', comprado.comida);
   mercador.leva = descrever(pago);
   registrar(mundo, 'mercador', mercador.leva.length
     ? `Trocamos com o mercador ${mercador.nome} ${juntar(mercador.leva)} por ${juntar(descrever(comprado))}.`
@@ -124,17 +142,22 @@ export function receberMercador(mundo) {
     const fama = Math.min(1.8, 0.8 + mundo.pessoas.length / 100);
     if (!DIAS_DE_VISITA.includes(mundo.dia)) return;
     const sumido = diaTotal - mundo.ultimoMercador > ESPERA_MAXIMA;
-    if (!chance(mundo, CHANCE_POR_VISITA * fama) && !sumido) return;
+    // Com a reserva curta manda-se recado pelos vales, e ele vem quase sempre.
+    const chamado = folga(mundo) < RESERVA_CURTA && mundo.pessoas.length >= 15 ? 3 : 1;
+    if (!chance(mundo, CHANCE_POR_VISITA * fama * chamado) && !sumido) return;
     mundo.ultimoMercador = diaTotal;
     mundo.mercador = {
       nome: escolher(mundo, NOMES_DE_MERCADOR), chegada: chegadaAPe(mundo), ...lugarDaBanca(mundo), partida: false,
-      traz: ['ferro', 'sal', 'sementes', 'ferramentas'], leva: [],
+      traz: ['ferro', 'sal', 'sementes', 'ferramentas', 'galinhas', ...(folga(mundo) < RESERVA_CURTA ? ['comida'] : [])], leva: [],
       negocia: diaTotal + 16 + Math.floor(sortear(mundo) * 5), ate: diaTotal + DIAS_NA_PRACA,
     };
     registrar(mundo, 'mercador', `O mercador ${mundo.mercador.nome} chegou a pé pelo vale, com um cavalo carregado.`, { dados: { nome: mundo.mercador.nome, chega: true } });
     return;
   }
-  if (diaTotal === mercador.negocia) negociar(mundo);
+  if (diaTotal === mercador.negocia) {
+    negociar(mundo);
+    comprarGalinhas(mundo);
+  }
   if (diaTotal >= mercador.ate) mercador.partida = true;
   if (diaTotal >= mercador.ate + DIAS_DE_PARTIDA) mundo.mercador = null;
   // Se construíram onde estava a banca, ele muda de lugar.

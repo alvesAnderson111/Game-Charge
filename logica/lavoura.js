@@ -5,6 +5,8 @@ import { normal } from './aleatorio.js';
 import { TERRA_NUA, tamanhoDoCampo } from './construcao.js';
 import { repartirColheita } from './despensa.js';
 import { prontas, registrar } from './estado.js';
+import { anotarFonte } from './fartura.js';
+import { guardarTipo } from './mantimentos.js';
 import { produtividade } from './mente.js';
 import { ajudaDaTerra } from './tempo.js';
 
@@ -59,6 +61,44 @@ export function escalarLavradores(mundo) {
       ? { atividade: campo.feixes > 0 ? 'recolher' : 'lavrar', x: campo.x + campo.largura / 2, y: campo.y + campo.altura / 2 }
       : { ...p.descanso, atividade: 'cuidar_animais' };
   }
+}
+
+const PARTE_EM_DESCANSO = 1 / 3;
+const DESCANSO_MINIMO = 0.22; // na falta de comida, a terra descansa menos
+const DESCANSO_MAXIMO = 0.5; // com os celeiros cheios, não se cansa a terra à toa
+const CANSADA_DEPOIS_DE = 2; // anos seguidos plantando
+const CANSACO = 0.88; // por ano a mais, quanto ainda rende
+
+/** Quanto rende uma terra que não descansa quando devia. */
+export const vigorDaTerra = (campo) => CANSACO ** Math.max(0, campo.semDescanso - CANSADA_DEPOIS_DE);
+
+/**
+ * Que campos descansam este ano: os que somam perto de um terço da terra, a começar
+ * pelos que estão há mais tempo sem parar. Os campos têm tamanhos diferentes, por isso
+ * não basta revezar um por vez. `plantar`: quanto a vila precisa plantar.
+ */
+export function escolherDescanso(mundo, plantar) {
+  const { campos } = mundo;
+  if (campos.length < 3) return new Set();
+  const total = campos.reduce((s, c) => s + tamanhoDoCampo(c), 0);
+  const alvo = total * Math.max(DESCANSO_MINIMO, Math.min(DESCANSO_MAXIMO, 1 - plantar / total));
+  const cansados = campos.toSorted((a, b) => b.semDescanso - a.semDescanso || a.id - b.id);
+  const custo = (escolhidos) => {
+    const area = escolhidos.reduce((s, c) => s + tamanhoDoCampo(c), 0);
+    const forcados = campos.reduce((s, c) => s + (escolhidos.includes(c) ? 0 : tamanhoDoCampo(c) * Math.max(0, c.semDescanso + 1 - CANSADA_DEPOIS_DE)), 0);
+    const cedo = escolhidos.reduce((s, c) => s + (c.semDescanso === 0 ? tamanhoDoCampo(c) : 0), 0);
+    return Math.abs(area - alvo) / total + (forcados * 0.12 + cedo * 0.1) / total;
+  };
+  let melhor = [];
+  let menor = custo(melhor);
+  // Com muitos campos basta olhar os doze mais cansados.
+  const olhar = cansados.slice(0, 12);
+  for (let combinacao = 1; combinacao < 2 ** olhar.length; combinacao++) {
+    const escolhidos = olhar.filter((_, i) => combinacao & (1 << i));
+    const valor = custo(escolhidos);
+    if (valor < menor - 1e-9) [menor, melhor] = [valor, escolhidos];
+  }
+  return new Set(melhor);
 }
 
 function sortearClima(mundo) {
@@ -130,16 +170,18 @@ function crescer(mundo, campo) {
 function colher(mundo, campo, parte = 1) {
   const colhido = mundo.configuracao.comida.producaoPorCampo * tamanhoDoCampo(campo) * (campo.fertilidade / 100) * parte *
     Math.min(1.15, cuidadoRelativo(mundo, campo)) * mundo.clima * bonusOficina(mundo) *
-    campo.saude * (campo.semente ? 1.1 : 1);
+    campo.saude * (campo.semente ? 1.1 : 1) * vigorDaTerra(campo);
   // Os feixes ficam no chão até alguém levar.
   Object.assign(campo, TERRA_NUA, { estagio: 'colhido', colheita: colhido, feixes: colhido });
   mundo.colheitaDoAno += colhido;
+  anotarFonte(mundo, 'colheita', colhido);
 }
 
 /** Sai do campo e vai para as casas: cada um recebe conforme o que trabalhou na terra. */
 function guardarFeixes(mundo, campo, quanto) {
   const leva = campo.feixes - quanto < 1 ? campo.feixes : quanto;
   campo.feixes -= leva;
+  guardarTipo(mundo, 'grao', leva);
   const total = mundo.pessoas.reduce((soma, p) => soma + p.lavoura, 0);
   if (total > 0) {
     repartirColheita(mundo, new Map(mundo.pessoas.map((p) => [p, (leva * p.lavoura) / total])));
@@ -163,6 +205,9 @@ function perderParaGeada(mundo) {
 function terminarColheita(mundo) {
   mundo.fimDaColheita = mundo.diaTotal;
   mundo.ultimaColheita = Math.round(mundo.colheitaDoAno);
+  // A vila aprende quanto a terra dela dá, sem contar a sorte do tempo.
+  const deu = mundo.colheitaDoAno / Math.max(1, cultivados(mundo)) / mundo.clima;
+  mundo.rendePorCampo = Math.round((mundo.rendePorCampo ?? deu) * 0.65 + Math.max(300, deu) * 0.35);
   if (mundo.clima < 0.72) registrar(mundo, 'colheita', 'O verão foi frio e a colheita foi fraca. O inverno preocupa.');
   else if (mundo.clima > 1.25) registrar(mundo, 'colheita', 'Colheita farta! Os depósitos estão cheios.');
 }

@@ -8,6 +8,8 @@ import { bancaAberta } from './comercio.js';
 import { dorDeHoje } from './cemiterio.js';
 import { contato } from './doencas.js';
 import { efeitoDaFerramenta } from './ferramentas.js';
+import { ajudaDosAlunos } from './guilda.js';
+import { folga } from './fartura.js';
 import { abalar } from './mudanca.js';
 import { pesoDaMemoria, recordar, trocarHistorias } from './memoria.js';
 import { diaUtil, passoDoTempo } from './tempo.js';
@@ -44,6 +46,13 @@ export function criarMente(mundo, { pai, mae } = {}) {
     preparo: 0, // 0..100, para os planos que pedem anos
     roupa: 0, // vida da roupa de lã; 0 = só peles
     comPao: false,
+    guilda: null, // { titulo: 'mestre' | 'instrutor', oficio, desde, alunos }: ver guilda.js
+    aprendendo: null, // { mestreId, oficio, desde, aulas }
+    formado: false, // já terminou de aprender com um mestre
+    convite: null, // o último da guilda: { ano, resposta, porque }
+    aula: null, // a de hoje
+    comQuem: null, // com quem está hoje
+    porcao: 1, // 0,7..1: quanto do prato normal se serve em casa
     talento: herdado ?? escolher(mundo, TALENTOS),
     vigor: Math.round(entre(normal(mundo, 1, 0.18), 0.5, 1.5) * 100) / 100, // saúde de nascença
     sonho: sonhar(mundo, tracos, (tipo) => tipo !== 'sem_inimigos'),
@@ -158,7 +167,7 @@ function companhia(mundo, pessoa) {
 }
 
 /** Cada pessoa pesa vontade e necessidade e escolhe o dia dela. */
-function decidirDia(mundo, p, { igreja, sauna, salao }) {
+function decidirDia(mundo, p, { igreja, sauna, salao }, aperto) {
   const casa = { atividade: 'em_casa', x: p.x, y: p.y };
   const por = (dia, porque) => { p.porque = porque; return dia; };
   p.porque = null;
@@ -183,6 +192,7 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
   if (p.doenca) return por({ ...casa, atividade: 'de_cama' }, `está com ${p.doenca.nome}`);
   if (p.recado) return por(p.recado, FALTA_EM_CASA[p.recado.atividade]);
   if (p.missao) return por(p.missao, p.missao.porque);
+  if (p.aula) return por(p.aula, p.aula.porque);
   // Quem pegou no serviço da obra fica até o fim do turno.
   const daObra = ['construir', 'carregar'];
   if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return por(p.rotina, 'a obra não pode parar no meio');
@@ -193,12 +203,13 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
   const mauTempo = (1 - passoDoTempo(mundo)) * 60;
   const { tracos } = p;
   const acaso = () => sortear(mundo) * 30;
+  const daComida = DA_COMIDA.has(p.profissao);
   const temOficio = p.rotina.atividade !== 'em_casa' && p.rotina.atividade !== 'descansar';
   // O temperamento entra pelo que tem de diferente da média: por isso ninguém vive igual.
   const de = (traco, forca) => (tracos[traco] - 50) * forca;
   // Cada parcela é [quanto, por quê]; a que mais pesou é o motivo que a ficha mostra.
   const opcoes = [
-    ['oficio', temOficio, [[80], [de('diligente', 0.6), 'gosta de ver o serviço feito'], [de('ambicao', 0.2), 'quer ir mais longe no ofício'], [-p.cansaco * 0.45], [p.fome * 40, 'falta comida em casa'], [p.frio * 20, 'a casa está fria'], [-mauTempo * (1 - tracos.coragem / 160)]]],
+    ['oficio', temOficio, [[80], [de('diligente', 0.6), 'gosta de ver o serviço feito'], [de('ambicao', 0.2), 'quer ir mais longe no ofício'], [-p.cansaco * 0.45], [p.fome * 40, 'falta comida em casa'], [daComida ? aperto * 35 : 0, 'a comida guardada na vila está curta'], [p.frio * 20, 'a casa está fria'], [-mauTempo * (1 - tracos.coragem / 160)]]],
     ['visitar', true, [[17], [p.solidao * 0.7, 'andava só'], [de('sociavel', 0.6), 'gosta de companhia']]],
     ['rezar', true, [[25], [de('devoto', 0.8), 'a fé é grande'], [(60 - p.humor) * 0.4, 'anda de coração pesado']]],
     ['passear', true, [[17], [p.tedio * 0.6, 'cansou da mesma rotina'], [de('curioso', 0.6), 'gosta de descobrir coisas'], [mundo.estacao === 'inverno' ? -25 : 0], [-p.frio * 40 - p.fome * 30 - mauTempo * 1.5]]],
@@ -240,13 +251,15 @@ function decidirDia(mundo, p, { igreja, sauna, salao }) {
   }
 }
 
-const FALTA_EM_CASA = { buscar_agua: 'a água de casa está no fim', buscar_comida: 'a despensa está baixa', buscar_lenha: 'a lenha de casa está no fim', buscar_pao: 'acabou o pão em casa' };
+const FALTA_EM_CASA = { buscar_agua: 'a água de casa está no fim', buscar_comida: 'a despensa está baixa', buscar_lenha: 'a lenha de casa está no fim', buscar_pao: 'acabou o pão em casa', cuidar_da_horta: 'a horta pede mão', cuidar_das_galinhas: 'era a sua vez de tratar das galinhas' };
 
 function passeio(mundo, p) {
   if (!mundo.caminhos.length) return { x: p.x, y: p.y };
   const { x, y } = escolher(mundo, mundo.caminhos);
   return { x: x + 0.5, y: y + 0.5 };
 }
+
+const DA_COMIDA = new Set(['lavrador', 'pescador', 'coletor', 'pastor']);
 
 const EFEITOS = {
   // cansaço, solidão, tédio
@@ -262,11 +275,15 @@ const EFEITOS = {
   banho: [-35, -10, -10],
   ouvir_historias: [-10, -40, -35],
   aprender: [2, -4, -8],
+  aprender_oficio: [4, -10, -10],
+  ensinar: [5, -12, -6],
   discutir: [4, -5, -10],
   brigar: [12, -5, -10],
   enterrar: [2, -10, 0],
   visitar_tumulo: [-4, -8, 0],
   fazer_as_pazes: [-4, -25, -10],
+  cuidar_da_horta: [4, 1, -10],
+  cuidar_das_galinhas: [2, 0, -10],
   trocar: [2, -12, -12],
   pedir_ajuda: [2, -5, -5],
   cuidar_de_vizinho: [8, -20, -5],
@@ -274,14 +291,16 @@ const EFEITOS = {
 
 export function pensarODia(mundo) {
   const lugares = Object.fromEntries(['igreja', 'sauna', 'salao'].map((tipo) => [tipo, prontas(mundo, tipo)[0]]));
+  const aperto = Math.max(0, Math.min(1, 1 - folga(mundo)));
   for (const p of mundo.pessoas) {
     p.rotina ??= { atividade: 'em_casa', x: p.x, y: p.y };
     desejar(mundo, p);
     recordar(mundo, p);
-    const dia = decidirDia(mundo, p, lugares);
+    const dia = decidirDia(mundo, p, lugares, aperto);
     preparar(p, dia.atividade);
     satisfazer(p, dia.atividade, { trabalhou: TRABALHO.has(dia.atividade), comQuem: dia.comQuem });
     p.atividade = dia.atividade;
+    p.comQuem = dia.comQuem ?? null;
     p.naObra = dia.atividade === 'construir' ? p.naObra + 1 : 0;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
@@ -301,7 +320,7 @@ export function pensarODia(mundo) {
   }
 }
 
-const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'preparar_remedios', 'tratar', 'quebrar_pedra', 'moer', 'assar', 'tecer', 'tosquiar']);
+const TRABALHO = new Set(['lavrar', 'cuidar_animais', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'fabricar', 'coletar', 'cacar', 'escrever', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'preparar_remedios', 'tratar', 'quebrar_pedra', 'moer', 'assar', 'tecer', 'tosquiar', 'defumar']);
 const AO_AR_LIVRE = new Set(['lavrar', 'pastorear', 'cortar_lenha', 'construir', 'pescar', 'coletar', 'cacar', 'carregar', 'guardar', 'recolher', 'colher_ervas', 'quebrar_pedra', 'tosquiar']);
 
 export const habilidade = (p, oficio) => p.habilidades[oficio] ?? 5;
@@ -330,7 +349,7 @@ export function ensinarFilhos(mundo) {
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (p.comPao ? 1.03 : 1) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
+  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (p.comPao ? 1.03 : 1) * ajudaDosAlunos(p) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
     (0.7 + p.humor / 200) * p.ritmo;
 }
 

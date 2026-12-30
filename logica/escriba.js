@@ -137,7 +137,7 @@ export function vinculo(mundo, escriba, p) {
 }
 
 /** Coisas pequenas, que o escriba junta numa página só no fim do mês. */
-const MIUDAS = new Set(['mercador', 'casa', 'obra', 'lavoura', 'cura', 'necessidade', 'pedra', 'divida', 'negativa', 'mudanca', 'pazes']);
+const MIUDAS = new Set(['mercador', 'casa', 'obra', 'lavoura', 'cura', 'necessidade', 'pedra', 'divida', 'negativa', 'mudanca', 'pazes', 'quintal', 'aprendizado']);
 
 function contar(mundo, escriba, evento) {
   const gente = evento.pessoas.map((id) => buscarPessoa(mundo, id));

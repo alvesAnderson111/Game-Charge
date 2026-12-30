@@ -1,5 +1,6 @@
 // Pecas simples com cor por vertice, juntadas em uma so malha.
 import * as THREE from './lib/three.module.js';
+export { sorte } from './sorte.js';
 
 export function peca(geo, cor, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -28,10 +29,4 @@ export function juntar(pecas) {
     g.setAttribute(n, new THREE.BufferAttribute(a, 3));
   }
   return g;
-}
-/** Aleatorio fixo por celula, para o mundo nao mudar a cada visita. */
-export function sorte(a, b = 0) {
-  let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }

@@ -45,6 +45,8 @@ export const PROJETOS = {
   moinho: { madeira: 45, pedra: 24, trabalho: 220, nome: 'um moinho de água' },
   forno: { madeira: 25, pedra: 30, trabalho: 160, nome: 'um forno de pão' },
   tecelagem: { madeira: 40, pedra: 12, trabalho: 180, nome: 'uma tecelagem' },
+  defumadouro: { madeira: 25, pedra: 9, trabalho: 110, nome: 'um defumadouro' },
+  guilda: { madeira: 50, pedra: 18, trabalho: 220, nome: 'uma casa da guilda' },
   salao: { madeira: 80, pedra: 36, trabalho: 420, nome: 'um salão' },
 };
 
@@ -382,7 +384,7 @@ export function abrirCampo(mundo) {
   const campo = {
     id: novoId(mundo), ...area, ...TERRA_NUA, estagio: 'preparo',
     fertilidade: Math.round(mediaNaArea(mundo, area, fertilidade)),
-    rodizio: mundo.campos.length % 3, anosSobrando: 0,
+    semDescanso: mundo.campos.length % 3, // anos seguidos plantando
   };
   mundo.campos.push(campo);
   refazerOcupacao(mundo);

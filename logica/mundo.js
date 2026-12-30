@@ -26,6 +26,7 @@ import { baterNaPorta, chamarParaCuidar, cumprirMissoes } from './trocas.js';
 import { ensinarFilhos, envelhecerMentes, pensarODia } from './mente.js';
 import { cuidarDaLideranca, festejar } from './tradicoes.js';
 import { comer, comidaTotal } from './despensa.js';
+import { fontesVazias, virarContas } from './fartura.js';
 import { passarDoencas, talvezComeceSurto } from './doencas.js';
 import { cuidarDosCampos, escalarLavradores } from './lavoura.js';
 import { cuidarDoRebanho, escalarPastores, recolherAoCurral } from './rebanho.js';
@@ -36,16 +37,19 @@ import { cuidarDosSonhos } from './sonhos.js';
 import { realcarTracos } from './tracos.js';
 import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
+import { acertarMantimentos, semMantimentos } from './mantimentos.js';
+import { colherQuintais, cuidarDosQuintais, defumar, escalarDefumadouro } from './quintal.js';
+import { contarAlunos, cuidarDaGuilda, darAulas, escalarAulas } from './guilda.js';
 import { cumprirRecados, escalarRecados } from './necessidades.js';
 import { receberMercador } from './comercio.js';
 import { cuidarDaFauna, povoarMata } from './fauna.js';
 import { cuidarDasFerramentas } from './ferramentas.js';
 import { mudarTempo, tempoInicial } from './tempo.js';
 import {
-  criarCasal, esquecerAntigos, formarCasais, partirDaVila, receberChegadas, viverODia,
+  criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 10;
+const VERSAO = 11;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -74,7 +78,8 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     campos: [],
     caminhos: [],
     madeira: Uint8Array.from(terreno.madeira),
-    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0, pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0, farinha: 0, pao: 0, la: 0, roupas: 0 },
+    recursos: { comida: 1800, madeira: 60, ferro: 0, ferramentas: 0, sal: 0, sementes: 0, peles: 0, pedra: 0, minerio: 0, ferramentasPedra: 0, ervas: 0, farinha: 0, pao: 0, la: 0, roupas: 0, defumado: 0 },
+    mantimentos: { ...semMantimentos(), grao: 1800 }, // as rações guardadas, por tipo: ver mantimentos.js
     cortes: {}, // célula -> m³ já cortados da árvore que ainda está de pé
     rebanho: { vacas: 2, ovelhas: 6, tosquiadas: 0, filhotes: { vacas: 0, ovelhas: 0 }, noCurral: { vacas: 0, ovelhas: 0 } },
     ervas: [], // canteiros de ervas medicinais: { id, x, y, especie, quantidade 0..1 }
@@ -93,6 +98,9 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     ultimaColheita: 0,
     clima: 1, // 1 = ano normal; menos, frio e chuva; mais, sol e fartura
     colheitaDoAno: 0,
+    rendePorCampo: null, // rações por campo de 4 por 4 num ano normal, pelo que se viu até aqui
+    fontes: fontesVazias(), // de onde veio a comida deste ano, ver fartura.js
+    fontesPassadas: null, // e a do ano passado
     fimDaColheita: null,
     fome: 0,
     frio: false,
@@ -107,6 +115,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     ultimoFato: 0, // até que evento já foi guardado
     feitos: [], // o que se comenta de cada um, ver favores.js
     dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
+    guilda: null, // { desde } depois que os mestres se juntam
     ultimoContador: null, // quem contou a história do último Jól
     marcos: [],
     historico: [], // um resumo por ano
@@ -164,8 +173,10 @@ function escalarODia(mundo) {
   escalarPadaria(mundo);
   escalarTecelagem(mundo);
   escalarCurandeiras(mundo);
+  escalarDefumadouro(mundo);
   escalarCarregadores(mundo);
   escalarRecados(mundo);
+  escalarAulas(mundo);
 }
 
 function viverUmDia(mundo) {
@@ -181,12 +192,16 @@ function viverUmDia(mundo) {
     ensinarHerdeiros(mundo);
     rebrotar(mundo);
     esquecerAntigos(mundo);
+    virarContas(mundo);
     planejarCampos(mundo);
   }
   if (dia === 60) receberChegadas(mundo);
   if (dia === 290) talvezComeceSurto(mundo);
   if (dia === 230) partirDaVila(mundo);
-  if (dia === 270) sortearInverno(mundo);
+  if (dia === 270) {
+    sortearInverno(mundo);
+    pensarEmFilhos(mundo);
+  }
 
   mudarTempo(mundo);
   cuidarDaFauna(mundo);
@@ -198,6 +213,7 @@ function viverUmDia(mundo) {
   escalarODia(mundo);
   pensarODia(mundo);
   cumprirMissoes(mundo);
+  darAulas(mundo);
   contarNoSalao(mundo);
   cuidarDasRixas(mundo);
   passarDoencas(mundo);
@@ -210,6 +226,9 @@ function viverUmDia(mundo) {
     distribuirTrabalho(mundo);
     ensinarFilhos(mundo);
     contarEmCasa(mundo);
+    cuidarDosQuintais(mundo);
+    cuidarDaGuilda(mundo);
+    contarAlunos(mundo);
     correrABoca(mundo);
     acertarDividas(mundo);
     amadurecer(mundo);
@@ -228,7 +247,10 @@ function viverUmDia(mundo) {
   cuidarDasFerramentas(mundo);
   fazerPao(mundo);
   tecer(mundo);
+  colherQuintais(mundo);
+  defumar(mundo);
   comer(mundo, cuidarDoRebanho(mundo));
+  acertarMantimentos(mundo);
   acertarGuarda(mundo);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
@@ -398,6 +420,25 @@ function acrescentarVersao10(mundo) {
   }
 }
 
+/** Versão 11: a conta da comida. A terra guarda há quantos anos não descansa. Só acrescenta. */
+function acrescentarVersao11(mundo) {
+  Object.assign(mundo, { rendePorCampo: null, fontes: fontesVazias(), fontesPassadas: null });
+  // Um plano feito com folga; quem mudou o próprio mundo de propósito fica com o que escolheu.
+  const { comida } = mundo.configuracao;
+  if (comida.margemDePlantio === 1) comida.margemDePlantio = CONFIGURACAO_PADRAO.comida.margemDePlantio;
+  for (const campo of mundo.campos) {
+    campo.semDescanso = campo.estagio === 'pousio' ? 0 : campo.rodizio || 1;
+    delete campo.rodizio;
+    delete campo.anosSobrando;
+  }
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) Object.assign(p, { porcao: 1, guilda: null, aprendendo: null, formado: false, convite: null, aula: null, comQuem: null });
+  mundo.guilda = null;
+  // De onde veio o que já estava guardado ninguém anotou. O que não dura se comeu primeiro: conta como grão.
+  mundo.recursos.defumado = 0;
+  mundo.mantimentos = semMantimentos();
+  acertarMantimentos(mundo);
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -406,6 +447,7 @@ export function carregar(texto, terreno) {
   const mundo = { ...resto, terreno, madeira };
   mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
   indice(mundo);
+  if (mundo.versao < 11) acrescentarVersao11(mundo);
   if (mundo.versao < 10) acrescentarVersao10(mundo);
   if (mundo.versao < 9) acrescentarVersao9(mundo);
   if (mundo.versao < 4) acrescentarVersao4(mundo);

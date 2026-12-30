@@ -4,6 +4,7 @@
 import { consumoDaCasa, consumoDiario } from './despensa.js';
 import { buscarConstrucao, prontas } from './estado.js';
 import { pedirFiado } from './favores.js';
+import { guardarTipo } from './mantimentos.js';
 import { produtividade } from './mente.js';
 import { porta } from './passagem.js';
 
@@ -40,6 +41,7 @@ export function fazerPao(mundo) {
       // O grão dos próximos dias não se moi: é a reserva de todos.
       const moi = Math.max(0, Math.min(MOI_POR_DIA * produtividade(p), recursos.comida - consumo * 20, consumo * 20 - recursos.farinha));
       recursos.comida -= moi;
+      guardarTipo(mundo, 'grao', -moi);
       recursos.farinha += moi;
     } else if (p.atividade === 'assar') {
       const assa = Math.max(0, Math.min(ASSA_POR_DIA * produtividade(p), recursos.farinha, (consumo * 8 - recursos.pao) / RENDE, recursos.madeira / LENHA_POR_RACAO));

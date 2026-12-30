@@ -1,0 +1,92 @@
+/* A vila em tela cheia, com a barra, os avisos e as janelas por cima. */
+body { height: 100dvh; overflow: hidden; background: #cfdde2; }
+#tela { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#tela:active { cursor: grabbing; }
+.icone { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+.flutua { position: fixed; background: color-mix(in srgb, var(--fundo) 94%, transparent); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 6px 20px rgb(8 14 17 / .35); }
+
+#barra { position: fixed; z-index: 3; inset: 0 0 auto; height: 64px; display: flex; align-items: stretch; gap: 14px; padding: 0 12px 0 16px; background: var(--fundo); border-bottom: 1px solid var(--linha); box-shadow: 0 4px 16px rgb(8 14 17 / .3); }
+#data { flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+#ceu { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; background: #2f5f7c; }
+#data strong { display: block; font: 600 20px/1.15 var(--titulo); }
+#detalhe { display: block; color: var(--fraca); font-size: 16px; line-height: 1.2; }
+#chefe { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: none; border: 0; text-align: left; white-space: nowrap; }
+#chefe:hover { background: var(--folha); }
+#chefe .retrato { width: 36px; height: 36px; }
+#chefe b, #chefe small { display: block; line-height: 1.15; } #chefe b { font-weight: 500; } #chefe small { font-size: 15px; color: var(--fraca); }
+#numeros { flex: 1; display: flex; align-items: center; justify-content: center; }
+.numero { display: grid; grid-template-columns: 24px auto; column-gap: 10px; align-items: center; padding: 0 18px; border-left: 1px solid var(--linha); }
+.numero:first-child { border-left: 0; }
+#comida { position: relative; }
+#comida summary { min-height: 63px; align-content: center; padding-right: 32px; list-style: none; cursor: pointer; position: relative; }
+#comida summary::-webkit-details-marker { display: none; }
+#comida summary::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--fraca); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#comida[open] summary::after { transform: translateY(4px) rotate(225deg); }
+#comida summary:hover, #comida[open] summary { background: var(--folha); }
+#comida[open] summary { box-shadow: inset 0 -3px var(--ouro); }
+.solta { position: absolute; left: 0; top: calc(100% + 12px); width: 270px; max-height: calc(100dvh - 130px); overflow-y: auto; padding: 14px 18px 12px; background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 10px 30px rgb(8 14 17 / .45); }
+.solta h2 { margin: 0; font: 600 20px/1.2 var(--titulo); }
+.solta p { margin: 2px 0 8px; font-size: 16px; }
+.solta dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+.solta dt, .solta dd { margin: 0; padding: 6px 0; border-top: 1px solid var(--linha); }
+.solta dd { text-align: right; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.solta .total { font-weight: 700; }
+.numero .icone { grid-row: span 2; }
+.numero b { font-size: 18px; line-height: 1.1; font-weight: 700; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.numero small { font-size: 15px; line-height: 1.15; color: var(--fraca); }
+#menus { display: flex; margin-left: auto; }
+#menus > a, #volume summary { display: flex; align-items: center; gap: 9px; height: 63px; padding: 0 14px; color: var(--fraca); text-decoration: none; cursor: pointer; list-style: none; }
+#volume summary::-webkit-details-marker { display: none; }
+#menus > a:hover, #volume summary:hover { color: var(--tinta); background: var(--folha); }
+#menus > a[aria-current=true], #volume[open] summary { color: var(--tinta); background: var(--folha); box-shadow: inset 0 -3px var(--ouro); }
+#barra :focus-visible { outline-offset: -3px; }
+#volume { position: relative; }
+#ajustes { position: absolute; right: 0; top: calc(100% + 12px); width: 300px; padding: 10px 18px; background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 10px 30px rgb(8 14 17 / .45); }
+#ajustes label { display: grid; grid-template-columns: 58px 1fr 48px; gap: 12px; align-items: center; min-height: 48px; }
+#ajustes input { width: 100%; min-height: 24px; accent-color: var(--ouro); }
+#ajustes output { text-align: right; color: var(--fraca); }
+
+#avisos { top: 80px; left: 16px; width: 320px; padding: 12px 8px 8px; }
+#avisos h2, #plano h2 { margin: 0 8px 4px; font: 700 16px/1.3 var(--texto); }
+#eventos > * { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; width: 100%; margin: 0; padding: 8px; background: none; border: 0; border-radius: 6px; text-align: left; font-size: 16px; line-height: 1.3; }
+#eventos button:hover { background: var(--alto); }
+#eventos .retrato, #eventos .icone { width: 36px; height: 36px; }
+#eventos .icone { padding: 6px; border-radius: 6px; background: var(--alto); }
+#eventos small { display: block; font-size: 15px; color: var(--fraca); }
+#plano { left: 16px; bottom: 44px; width: 320px; padding: 12px 16px 14px; }
+#plano h2 { margin: 0; color: var(--fraca); font-weight: 400; }
+#plano strong { display: block; font: 600 19px/1.25 var(--titulo); }
+#plano p { margin: 2px 0 0; font-size: 16px; line-height: 1.35; } #plano p:empty { display: none; }
+#plano .linha { display: flex; justify-content: space-between; margin-top: 8px; font-size: 16px; color: var(--fraca); }
+#credito { position: fixed; left: 18px; bottom: 12px; font-size: 14px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+
+#ficha { top: 80px; right: 16px; width: 384px; max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; background: var(--folha); }
+#painel { position: fixed; z-index: 2; inset: 64px 0 0; padding: 20px; background: rgb(8 14 17 / .6); }
+#folha { height: 100%; max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; background: var(--fundo); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .5); }
+#folha header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 24px; background: var(--folha); border-bottom: 1px solid var(--linha); }
+#folha header h2 { margin: 0; font: 600 24px/1.2 var(--titulo); }
+#folha iframe { flex: 1; width: 100%; border: 0; background: var(--fundo); }
+
+@media (max-width: 1540px) { .numero { padding: 0 10px; column-gap: 8px; } #comida summary { padding-right: 28px; } #comida summary::after { right: 11px; } #menus > a, #volume summary { padding: 0 10px; gap: 7px; } #barra { gap: 8px; } #chefe { padding: 0 8px; } }
+@media (max-width: 1400px) { #menus > a span, #volume summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #barra { gap: 12px; } .numero { padding: 0 13px; } }
+@media (max-width: 1080px) {
+  #barra { height: 104px; flex-wrap: wrap; gap: 0 12px; padding: 0 4px 0 12px; align-content: flex-start; }
+  #data { height: 56px; } #ceu { width: 36px; height: 36px; } #menus > a, #volume summary { height: 56px; padding: 0 12px; }
+  #numeros { order: 3; flex: 1 0 100%; height: 46px; margin: 0 -4px 0 -12px; border-top: 1px solid var(--linha); }
+  .numero { flex: 1; justify-content: center; grid-template-columns: 20px auto; column-gap: 7px; padding: 0 4px; } .numero .icone { grid-row: auto; width: 20px; height: 20px; }
+  #comida { flex: 1.9; border-left: 1px solid var(--linha); } #comida summary { min-height: 45px; border: 0; padding-right: 18px; } #comida summary::after { right: 5px; } .solta { position: fixed; top: 112px; left: 8px; }
+  .numero small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .numero b { font-size: 16px; }
+  #avisos, #ficha { top: 120px; } #ficha { max-height: calc(100dvh - 136px); } #painel { inset: 104px 0 0; padding: 0; } #folha { border: 0; border-radius: 0; }
+}
+@media (max-width: 620px) {
+  body:has(#ficha:not([hidden])) #avisos { display: none; }
+  /* o chefe ganha uma linha so dele, e o resto desce */
+  body:not(.sem-chefe) { --linha-chefe: 44px; } #barra { height: calc(104px + var(--linha-chefe, 0px)); } #painel { inset: calc(104px + var(--linha-chefe, 0px)) 0 0; }
+  #chefe { order: 4; flex: 1 0 100%; height: 44px; margin: 0 -4px 0 -12px; padding: 0 12px; border-top: 1px solid var(--linha); } #chefe .retrato { width: 30px; height: 30px; } #chefe span { display: flex; flex-direction: row-reverse; gap: 8px; align-items: baseline; }
+  #ceu { display: none; } #data strong { font-size: 18px; } #menus > a, #volume summary { padding: 0 10px; } .numero { column-gap: 5px; } .numero .icone { width: 16px; height: 16px; }
+  #folha header { padding: 6px 8px 6px 16px; } #folha header h2 { font-size: 21px; }
+  #avisos { left: 8px; top: calc(112px + var(--linha-chefe, 0px)); width: calc(100% - 16px); padding: 4px; } #avisos h2, #eventos > :nth-child(n+2) { display: none; } #eventos > * { padding: 6px 8px; }
+  #plano { left: 8px; bottom: 36px; width: 236px; padding: 8px 12px 10px; } #plano-motivo { display: none; } #credito { left: 10px; }
+  #ficha { inset: auto 0 0; width: 100%; max-height: 58dvh; border-radius: 12px 12px 0 0; border-width: 1px 0 0; }
+  #ajustes { position: fixed; top: 112px; right: 8px; width: min(300px, calc(100% - 16px)); }
+}

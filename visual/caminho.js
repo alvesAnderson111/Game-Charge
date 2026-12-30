@@ -3,7 +3,7 @@
 const G = 2;   // casas da malha por celula
 
 // meia largura e meia profundidade das paredes, com folga para o corpo passar
-const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72], moinho: [0.64, 0.74], forno: [0.95, 0.74], tecelagem: [0.88, 0.74] };
+const PAREDES = { casa: [0.84, 0.54], celeiro: [0.95, 0.66], armazem: [0.7, 0.64], oficina: [0.78, 0.58], igreja: [0.98, 0.82], poco: [0.3, 0.3], sauna: [0.78, 0.6], salao: [0.98, 0.72], moinho: [0.64, 0.74], forno: [0.95, 0.74], tecelagem: [0.88, 0.74], defumadouro: [0.9, 0.72], guilda: [0.74, 0.72] };
 /** Meia largura e meia profundidade, com a porta para a frente; curral e cemiterio crescem com a vila. */
 export const CERCADO = new Set(['curral', 'cemiterio']);
 const medidas = (b) => (CERCADO.has(b.tipo) ? [(b.rotacao % 2 ? b.altura : b.largura) / 2 - 0.05, (b.rotacao % 2 ? b.largura : b.altura) / 2 - 0.05] : PAREDES[b.tipo] || PAREDES.casa);
@@ -32,7 +32,7 @@ export function criarCaminhos(terreno) {
     const x = (k % L + 0.5) / G, y = (((k / L) | 0) + 0.5) / G, m = terreno.molhado(x, y);
     agua[k] = m.agua ? 1 : 0; riacho[k] = m.riacho ? 1 : 0;
   }
-  let retangulos = new Map(), passagens = [], marca = '';
+  let retangulos = new Map(), passagens = [], marca = '', hortas = [];
   const chave = (x, y) => (y | 0) * N + (x | 0);
   const dentro = (r, x, y, f = 0) => Math.abs(x - r.x) < r.l + f && Math.abs(y - r.y) < r.p + f;
   const emPassagem = (x, y) => passagens.find((r) => dentro(r, x, y));
@@ -51,11 +51,12 @@ export function criarCaminhos(terreno) {
   }
   /** Da para passar da casa k da malha para a vizinha k + d? */
   const LADO = { 1: 1, [L]: 2, [L + 1]: 4, [L - 1]: 8 }, aberto = (k, d) => !(d > 0 ? corte[k] & LADO[d] : corte[k + d] & LADO[-d]);
-  /** `montes`: pilhas do estoque, que tambem barram a passagem. */
-  function atualizar(mundo, montes = []) {
-    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.largura},${b.altura},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length + montes.map((m) => `${m.x},${m.y}`).join();
+  const naHorta = (x, y, f = 0) => hortas.some((r) => dentro(r, x, y, f));
+  /** `montes`: pilhas do estoque, que tambem barram a passagem; `canteiros`: hortas e poleiros, que se contornam se der. */
+  function atualizar(mundo, montes = [], canteiros = []) {
+    const nova = mundo.construcoes.map((b) => `${b.id}:${b.x},${b.y},${b.largura},${b.altura},${b.estado === 'pronta' ? 1 : 0}`).join() + mundo.caminhos.length + montes.map((m) => `${m.x},${m.y}`).join() + canteiros.map((m) => `${m.x},${m.y}`).join('h');
     if (nova === marca) return false;
-    marca = nova; retangulos = new Map(); passagens = [];
+    marca = nova; hortas = canteiros; retangulos = new Map(); passagens = [];
     for (const b of mundo.construcoes) {
       const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2, deitada = b.rotacao % 2 === 1;
       if (b.ampliaId != null && b.estado === 'obra') continue;         // estacas do curral que cresce: passa-se entre elas
@@ -82,6 +83,7 @@ export function criarCaminhos(terreno) {
       if ((agua[k] && !passagens.length) || bloqueado(x, y)) { custo[k] = 0; continue; }
       custo[k] = riacho[k] ? 5 : trilha.has(c) ? 1 : roca.has(c) ? 2.6 : terreno.madeira[c] > 40 ? 2.2 : 1.45;
     }
+    for (const h of hortas) for (let j = Math.floor((h.y - h.p) * G); j <= (h.y + h.p) * G; j++) for (let i = Math.floor((h.x - h.l) * G); i <= (h.x + h.l) * G; i++) { const k = j * L + i; if (custo[k] && dentro(h, (i + 0.5) / G, (j + 0.5) / G, 0.05)) custo[k] = 7; }
     // entre duas casas livres da malha pode haver um canto de agua ou de parede: 1 fecha a passagem para x+1, 2 para y+1, 4 e 8 para as diagonais
     corte.fill(0);
     for (let k = 0; k < T; k++) {
@@ -189,7 +191,7 @@ export function criarCaminhos(terreno) {
     for (let k = 0; k < 48; k++) {
       if (k === 24) { l += 0.2; p += 0.2; }   // predio pequeno: a malha so abre um pouco mais longe
       const a = soFrente ? frente + ((semente + k * 0.17) % 1 - 0.5) * 1.5 : (semente + k * 0.19) * 6.283, s = Math.sin(a), c = Math.cos(a), e = Math.min(l / (Math.abs(s) || 1e-6), p / (Math.abs(c) || 1e-6));
-      const x = cx + s * e, y = cy + c * e; if (bloqueado(x, y) || !custo[no(x, y)]) continue;
+      const x = cx + s * e, y = cy + c * e; if (bloqueado(x, y) || !custo[no(x, y)] || k < 40 && hortas.length && naHorta(x, y, 0.06)) continue;
       const lado = l - Math.abs(x - cx) < p - Math.abs(y - cy);
       return { x, y, olha: lado ? { x: cx, y } : { x, y: cy } };
     }

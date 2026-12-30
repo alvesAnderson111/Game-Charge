@@ -61,7 +61,7 @@ test('a plantação cresce em três fases e é colhida no fim do verão', () => 
     }
   }
   const plantados = [...fases.values()].filter((f) => f.length > 1);
-  assert.ok(plantados.length >= 3);
+  assert.ok(plantados.length >= 2); // o resto descansa
   for (const f of plantados) assert.deepEqual(f, [0, 1, 2, 3, 0]);
   assert.ok(colheitas.every((dia) => dia >= 150 && dia <= 260), colheitas.join());
 });
@@ -79,7 +79,7 @@ test('o mundo que já estava no ar continua, com a mesma gente e a mesma histór
   const texto = readFileSync(new URL('mundo-versao-1.json', import.meta.url), 'utf8');
   const antes = JSON.parse(texto);
   const mundo = carregar(texto, terreno);
-  assert.equal(mundo.versao, 10);
+  assert.equal(mundo.versao, 11);
   assert.equal(mundo.diaTotal, antes.diaTotal);
   assert.equal(mundo.inicioReal, antes.inicioReal);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), antes.pessoas.map((p) => p.id));
