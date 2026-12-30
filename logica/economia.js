@@ -3,17 +3,18 @@ import { memoriaDaVila } from './memoria.js';
 import { chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { TERRA_NUA, aumentarTerra, encolherCampo, juntarCampos, tamanhoDoCampo, terraLavrada } from './construcao.js';
+import { colheitaNecessaria, folga } from './fartura.js';
 import { curandeirasNecessarias } from './ervas.js';
 import { ferramentasQueFaltam } from './ferramentas.js';
-import { bonusOficina, cultivados, recolherSobras } from './lavoura.js';
+import { bonusOficina, cultivados, escolherDescanso, recolherSobras } from './lavoura.js';
 import { campoLigado, ligadaAoCentro, podeAndar, porta, regiaoDoCentro, regioes } from './passagem.js';
-import { aquecer, comidaTotal, consumoDiario, guardarLenha } from './despensa.js';
+import { aquecer, guardarLenha } from './despensa.js';
 import { procurarCaca } from './fauna.js';
 import { habilidade, produtividade } from './mente.js';
 import { moleirosNecessarios, padeirosNecessarios } from './padaria.js';
 import { teceloesNecessarios } from './tecelagem.js';
 import { pedraReservada, pedreirosNecessarios } from './pedreira.js';
-import { leiteDoAno, pasto, pastoresNecessarios } from './rebanho.js';
+import { pasto, pastoresNecessarios } from './rebanho.js';
 import { influenciaDoChefe } from './tradicoes.js';
 import {
   LIVRE, buscarConstrucao, casasProntas, idade, indice, prontas, refazerOcupacao, registrar,
@@ -47,17 +48,14 @@ export function planejarCampos(mundo) {
   abandonarIlhados(mundo);
   const { comida } = mundo.configuracao;
   const adultos = mundo.pessoas.filter((p) => adultoAtivo(mundo, p)).length;
-  const pesca = Math.min(prontas(mundo, 'pier').length * PESCADORES_POR_PIER, adultos * 0.2) *
-    comida.racoesPorPescador * 0.8 * DIAS_POR_ANO;
-  const reservaExtra = Math.max(0, comidaTotal(mundo) - consumoDiario(mundo) * 180);
-  const margem = comida.margemDePlantio + influenciaDoChefe(mundo, 'diligente') * 0.08;
-  const necessario = consumoDiario(mundo) * DIAS_POR_ANO * margem - pesca - leiteDoAno(mundo) - reservaExtra * 0.7;
   const mediaFertil = mundo.campos.length
     ? mundo.campos.reduce((s, c) => s + c.fertilidade * tamanhoDoCampo(c), 0) / terraLavrada(mundo)
     : 65;
-  const porCampo = comida.producaoPorCampo * (mediaFertil / 100) * bonusOficina(mundo) * (2 / 3) * PERDA_COM_O_TEMPO;
+  // Quanto a terra dá: pela experiência dos últimos anos ou, na primeira vez, no olho.
+  const porCampo = mundo.rendePorCampo ?? comida.producaoPorCampo * (mediaFertil / 100) * bonusOficina(mundo) * PERDA_COM_O_TEMPO;
   const maximo = Math.floor(adultos * 0.6 * comida.camposPorLavrador * 1.5);
-  const desejados = Math.max(2, Math.min(maximo, Math.ceil(necessario / porCampo)));
+  const plantar = colheitaNecessaria(mundo, influenciaDoChefe(mundo, 'diligente')) / porCampo;
+  const desejados = Math.max(2, Math.min(maximo, Math.ceil(plantar * 1.5))); // um terço descansa
 
   // Falta terra: os campos de sempre avançam sobre o mato; só os primeiros são abertos do nada.
   let folego = 1 + Math.floor(adultos / 4);
@@ -76,12 +74,12 @@ export function planejarCampos(mundo) {
   mundo.anosDeSobra = terraLavrada(mundo) > desejados + 2 ? (mundo.anosDeSobra ?? 0) + 1 : 0;
   if (mundo.anosDeSobra >= 8) encolherCampo(mundo);
 
-  // Rodízio de três anos: dois plantando, um descansando.
+  // Um terço da terra descansa, ou menos, se a fome aperta.
+  const descansam = escolherDescanso(mundo, plantar);
   for (const campo of mundo.campos) {
-    campo.rodizio = (campo.rodizio + 1) % 3;
-    Object.assign(campo, TERRA_NUA, {
-      estagio: campo.rodizio === 0 && mundo.campos.length >= 3 ? 'pousio' : 'preparo',
-    });
+    const descansa = descansam.has(campo);
+    campo.semDescanso = descansa ? 0 : campo.semDescanso + 1;
+    Object.assign(campo, TERRA_NUA, { estagio: descansa ? 'pousio' : 'preparo' });
   }
 }
 
@@ -109,9 +107,17 @@ export function distribuirTrabalho(mundo) {
   const fazerDePedra = adultos.length >= 4 && ferramentasQueFaltam(mundo) > 0 && mundo.recursos.pedra - pedraReservada(mundo) >= 1;
   const artesaos = Math.min(prontas(mundo, 'oficina').length * 6, 1 + Math.ceil(ferramentasQueFaltam(mundo) / 2) + Math.floor(adultos.length / 25)) * (prontas(mundo, 'oficina').length ? 1 : 0) || (fazerDePedra ? 1 : 0);
 
+  // Quando a reserva está abaixo do que devia, mais gente vai para o rio e para a terra, e antes de outros ofícios.
+  const falta = Math.max(0, 1 - folga(mundo));
+  const naLavoura = Math.ceil((cultivados(mundo) / comida.camposPorLavrador) * (1 + falta * 0.2));
+  const farta = folga(mundo) > 1.3; // com sobra, parte da gente do rio procura outro serviço
+  const noRio = prontas(mundo, 'pier').length * (PESCADORES_POR_PIER - (farta ? 1 : 0) + (falta > 0.25 ? 1 : 0) + (falta > 0.5 ? 1 : 0));
+  const pesca = ['pescador', noRio];
+
   const vagas = [
     ['escriba', mundo.escriba.titularId == null ? 0 : 1],
-    ['lavrador', Math.ceil(cultivados(mundo) / comida.camposPorLavrador)],
+    ['lavrador', naLavoura],
+    ...(falta > 0.25 ? [pesca] : []),
     ['lenhador', Math.ceil(cortarNoAno / (madeira.cortePorLenhador * DIAS_POR_ANO * RENDIMENTO_MEDIO))],
     ['curandeira', curandeirasNecessarias(mundo)],
     ['pastor', pastoresNecessarios(mundo)],
@@ -121,12 +127,12 @@ export function distribuirTrabalho(mundo) {
     ['construtor', obras.length ? Math.min(6, 1 + Math.floor(adultos.length / 8)) : 0],
     ['pedreiro', adultos.length >= 4 ? pedreirosNecessarios(mundo) : 0],
     ['artesao', artesaos],
-    ['pescador', prontas(mundo, 'pier').length * PESCADORES_POR_PIER],
+    ...(falta > 0.25 ? [] : [pesca]),
     ['sacerdote', prontas(mundo, 'igreja').length],
     ['coletor', Infinity],
   ];
   // Numa vila minúscula ninguém pode fazer só uma coisa: a lavoura não toma todo mundo.
-  vagas[1][1] = Math.min(vagas[1][1], Math.max(1, Math.floor(adultos.length * 0.5)));
+  vagas[1][1] = Math.min(vagas[1][1], Math.max(1, Math.floor(adultos.length * (falta > 0.4 ? 0.58 : 0.5))));
 
   const livres = new Set(adultos);
   for (const pessoa of mundo.pessoas) if (!livres.has(pessoa)) pessoa.profissao = null;
@@ -241,18 +247,19 @@ export function posicionar(mundo) {
 }
 
 /**
- * De manhã: no inverno todo coletor caça; no resto do ano, um em cada três.
+ * De manhã: no inverno, ou com a comida curta, todo coletor caça; no resto do ano, um em cada três.
  * Os lavradores mais corajosos também vão, quando a terra está gelada.
  */
 export function escalarCacadores(mundo) {
   const inverno = mundo.estacao === 'inverno';
+  const aperto = folga(mundo) < 0.55; // com a reserva curta, quem entra na mata vai atrás de carne
   for (const p of mundo.pessoas) {
     if (p.isolado || !p.rotina) continue;
     const coletor = p.profissao === 'coletor';
     const lavrador = p.profissao === 'lavrador' && inverno && p.campoId == null && p.tracos.coragem >= 45;
     p.cacaId = null;
     if (!coletor && !lavrador) continue;
-    const bando = lavrador || inverno || p.id % 3 === 0 ? procurarCaca(mundo, p) : null;
+    const bando = lavrador || inverno || aperto || p.id % 3 === 0 ? procurarCaca(mundo, p) : null;
     if (!bando && lavrador) continue;
     p.cacaId = bando?.id ?? null;
     p.rotina = bando ? { atividade: 'cacar', x: bando.x, y: bando.y } : { atividade: 'coletar', ...p.descanso };

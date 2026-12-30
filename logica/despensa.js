@@ -3,11 +3,14 @@
 import { DIAS_POR_ANO } from './configuracao.js';
 import { capacidadeComum } from './armazem.js';
 import { casasProntas, registrar } from './estado.js';
+import { anotarFonte, porcao } from './fartura.js';
 import { cacar } from './fauna.js';
+import { estragar } from './mantimentos.js';
 import { PARTE_DE_PAO } from './padaria.js';
 import { frioSemRoupa } from './tecelagem.js';
 import { produtividade } from './mente.js';
 
+const ESTRAGO_AO_RELENTO = 0.006; // por dia, do que não cabe em lugar nenhum
 const DIAS_NA_DESPENSA = 240; // cada casa guarda até isto e entrega o resto
 const DIAS_DE_SOCORRO = 10; // abaixo disto a casa busca no depósito comum
 export const LENHA_POR_CASA = 14;
@@ -26,7 +29,7 @@ export const despensaCheia = (casa, consumo) => casa.despensa >= consumo * DIAS_
 
 export const comidaTotal = (mundo) =>
   mundo.construcoes.reduce((soma, c) => soma + (c.despensa ?? 0) + (c.pao ?? 0),
-    mundo.recursos.comida + mundo.recursos.farinha + mundo.recursos.pao);
+    mundo.recursos.comida + mundo.recursos.defumado + mundo.recursos.farinha + mundo.recursos.pao);
 
 export const reservaDeLenha = (mundo) =>
   casasProntas(mundo).length * (mundo.estacao === 'outono' || mundo.estacao === 'inverno' ? 4 : 1);
@@ -91,7 +94,6 @@ export function repartirColheita(mundo, partes) {
     const total = lar.gente.reduce((soma, p) => soma + (partes.get(p) ?? 0), 0);
     if (total) entregar(mundo, lar, total);
   }
-  mundo.recursos.comida = Math.min(mundo.recursos.comida, capacidadeComum(mundo));
 }
 
 export function comer(mundo, leite) {
@@ -103,26 +105,39 @@ export function comer(mundo, leite) {
   // A mata alimenta pouca gente: cada coletor a mais rende menos.
   const mata = 1 / (1 + coletores / 20);
 
+  anotarFonte(mundo, 'leite', leite);
+  const entrou = { pesca: 0, caca: 0, coleta: 0 };
   for (const lar of familias) {
     let produzido = leite * (lar.consumo / total);
     for (const p of lar.gente) {
-      if (p.profissao === 'pescador') produzido += produtividade(p) * comida.racoesPorPescador * PESCA[mundo.estacao];
       if (p.atividade === 'cacar') {
         // Quem caça volta quase sempre de mãos vazias e, de vez em quando, com comida para semanas.
         const feito = produtividade(p);
-        produzido += feito * COLHE_CACANDO + cacar(mundo, p, feito);
+        const frutos = feito * COLHE_CACANDO;
+        const carne = cacar(mundo, p, feito);
+        entrou.coleta += frutos;
+        entrou.caca += carne;
+        produzido += frutos + carne;
       } else if (p.atividade === 'coletar') {
-        produzido += produtividade(p) * comida.racoesPorColetor * COLETA[mundo.estacao] * mata;
+        const frutos = produtividade(p) * comida.racoesPorColetor * COLETA[mundo.estacao] * mata;
+        entrou.coleta += frutos;
+        produzido += frutos;
+      } else if (p.atividade === 'pescar') {
+        const peixe = produtividade(p) * comida.racoesPorPescador * PESCA[mundo.estacao];
+        entrou.pesca += peixe;
+        produzido += peixe;
       }
     }
     entregar(mundo, lar, produzido);
   }
-  // Carne e peixe salgados duram mais.
-  const salgado = recursos.sal > 0;
+  for (const [fonte, racoes] of Object.entries(entrou)) anotarFonte(mundo, fonte, racoes);
   recursos.sal = Math.max(0, recursos.sal - (mundo.pessoas.length * SAL_POR_ANO) / DIAS_POR_ANO);
-  const estrago = comida.estragoPorDia * (salgado ? 0.5 : 1);
-  recursos.comida *= 1 - estrago;
+  const estrago = estragar(mundo); // leite e peixe se perdem depressa, grão quase não
+  // O que não tem telhado nem espaço no pátio a chuva e os bichos vão levando.
+  const demais = Math.max(0, recursos.comida - capacidadeComum(mundo));
+  recursos.comida -= recursos.comida * estrago + demais * ESTRAGO_AO_RELENTO;
 
+  const comum = recursos.comida / total;
   let somaFome = 0;
   for (const lar of familias) {
     const { casa, consumo } = lar;
@@ -133,15 +148,20 @@ export function comer(mundo, leite) {
       recursos.comida -= recebido;
       reserva += recebido;
     }
-    const pao = Math.min(consumo * PARTE_DE_PAO, casa?.pao ?? 0);
+    // Com pouco em casa e na vila, o prato diminui antes de a comida acabar.
+    const parte = porcao(mundo, reserva / consumo + comum);
+    const mesa = consumo * parte;
+    const pao = Math.min(mesa * PARTE_DE_PAO, casa?.pao ?? 0);
     if (pao) casa.pao -= pao;
-    const servido = Math.min(consumo - pao, reserva);
+    const servido = Math.min(mesa - pao, reserva);
     if (casa) casa.despensa = reserva - servido;
     else recursos.comida += reserva - servido;
-    const falta = 1 - (servido + pao) / consumo;
+    const falta = 1 - (servido + pao) / mesa;
+    const vazio = (1 - parte) * 0.35; // porção curta não mata, mas o estômago sente
     for (const p of lar.gente) {
-      p.fome = falta > 0.02 ? Math.min(1, p.fome + falta * 0.02) : Math.max(0, p.fome - 0.02);
-      p.comPao = pao > consumo * PARTE_DE_PAO * 0.5;
+      p.porcao = Math.round(parte * 100) / 100;
+      p.fome = falta > 0.02 ? Math.min(1, p.fome + falta * 0.02) : p.fome > vazio ? Math.max(vazio, p.fome - 0.02) : Math.min(vazio, p.fome + 0.01);
+      p.comPao = pao > mesa * PARTE_DE_PAO * 0.5;
       somaFome += p.fome;
     }
   }

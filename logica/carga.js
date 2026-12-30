@@ -1,7 +1,7 @@
 // Quem carrega o quê, de onde para onde. Nada aparece pronto no destino:
 // a madeira sai do depósito nas costas de alguém e chega à obra viagem a viagem.
 import { acesso, destino, madeiraSobrando, origem, passarParaDentro, porGuardar } from './armazem.js';
-import { buscarConstrucao } from './estado.js';
+import { buscarConstrucao, prontas } from './estado.js';
 import { PROJETOS } from './construcao.js';
 import { LENHA_POR_CASA, consumoDaCasa, despensaCheia, reservaDeLenha } from './despensa.js';
 import { ligadaAoCentro, pontoDe, porta } from './passagem.js';
@@ -100,8 +100,10 @@ export function escalarCarregadores(mundo) {
     if (rotina.atividade === 'cortar_lenha' && p.alvoCorte != null) {
       Object.assign(rotina, { carga: 'madeira', entrega: casa?.lenha < LENHA_POR_CASA ? porta(mundo, casa) : lugar(destino, 'madeira') });
     } else if (['pescar', 'cacar', 'recolher'].includes(rotina.atividade)) {
+      const [fumeiro] = prontas(mundo, 'defumadouro');
       const emCasa = casa && !despensaCheia(casa, consumoDaCasa(porCasa.get(casa.id)));
-      Object.assign(rotina, { carga: 'comida', entrega: emCasa ? porta(mundo, casa) : lugar(destino, 'comida') });
+      Object.assign(rotina, { carga: rotina.atividade === 'pescar' ? 'peixe' : 'comida',
+        entrega: emCasa ? porta(mundo, casa) : fumeiro && rotina.atividade !== 'recolher' ? porta(mundo, fumeiro) : lugar(destino, 'comida') });
     }
   }
 }

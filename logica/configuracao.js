@@ -42,7 +42,7 @@ export const CONFIGURACAO_PADRAO = {
   comida: {
     producaoPorCampo: 1400, // rações por colheita, com fertilidade 100 e tempo normal
     camposPorLavrador: 1.4,
-    margemDePlantio: 1, // quanto planta além do que precisa num ano normal
+    margemDePlantio: 1.2, // quanto planta além do que precisa num ano normal
     racoesPorPescador: 4, // por dia
     racoesPorColetor: 1.4, // por dia
     estragoPorDia: 0.0008,

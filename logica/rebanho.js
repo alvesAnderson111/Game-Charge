@@ -3,6 +3,7 @@ import { sortear } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { LIVRE, casasProntas, indice, prontas, registrar } from './estado.js';
 import { porta, regiaoDoCentro, regioes } from './passagem.js';
+import { anotarFonte } from './fartura.js';
 import { produtividade } from './mente.js';
 
 const DIA_CRIAS = 40;
@@ -67,7 +68,7 @@ export function cuidarDoRebanho(mundo) {
     rebanho.filhotes = { vacas: 0, ovelhas: 0 }; // já cresceram
     const regras = configuracao.rebanho;
     const vagas = 2 + Math.floor(casasProntas(mundo).length * regras.vacasPorCasa) +
-      (prontas(mundo, 'celeiro').length + (curral ? 1 + Math.floor(mundo.pessoas.length / 120) : 0)) * regras.vacasPorCeleiro;
+      (Math.min(prontas(mundo, 'celeiro').length, 1 + Math.floor(mundo.pessoas.length / 60)) + (curral ? 1 + Math.floor(mundo.pessoas.length / 120) : 0)) * regras.vacasPorCeleiro;
     abater(mundo, 'vacas', rebanho.vacas - vagas);
     abater(mundo, 'ovelhas', rebanho.ovelhas - Math.floor(vagas * regras.ovelhasPorVaca));
     if (rebanho.vacas < 2 && mundo.fome < 0.1) rebanho.vacas = 2; // trocadas com os vales vizinhos
@@ -104,7 +105,9 @@ function abater(mundo, especie, quantos) {
   const { rebanho } = mundo;
   rebanho[especie] -= quantos;
   rebanho.filhotes[especie] = Math.min(rebanho.filhotes[especie], rebanho[especie]);
-  mundo.recursos.comida += quantos * (especie === 'vacas' ? carneVaca : carneOvelha);
+  const carne = quantos * (especie === 'vacas' ? carneVaca : carneOvelha);
+  mundo.recursos.comida += carne;
+  anotarFonte(mundo, 'carne', carne);
 }
 
 /** Um descampado livre perto da vila, longe do que acabou de ser usado. */

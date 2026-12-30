@@ -30,6 +30,7 @@ export const ATIVIDADES = {
   banho: 'na casa de banhos', ouvir_historias: 'ouvindo histórias no salão', comerciar: 'na banca do mercador', escrever: 'escrevendo a crônica',
   discutir: 'discutindo', brigar: 'brigando', fazer_as_pazes: 'fazendo as pazes',
   colher_ervas: 'colhendo ervas', preparar_remedios: 'preparando remédios', tratar: 'cuidando de um doente',
+  cuidar_da_horta: 'cuidando da horta', cuidar_das_galinhas: 'tratando das galinhas', defumar: 'no defumadouro',
   moer: 'moendo o grão', assar: 'assando pão', tecer: 'no tear', tosquiar: 'tosquiando as ovelhas', buscar_pao: 'buscando pão',
   trocar: 'negociando com um vizinho', pedir_ajuda: 'pedindo ajuda a um vizinho', cuidar_de_vizinho: 'cuidando de um vizinho doente',
   quebrar_pedra: 'tirando pedra', enterrar: 'num enterro', visitar_tumulo: 'junto de um túmulo',
