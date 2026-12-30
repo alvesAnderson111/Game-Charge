@@ -1,8 +1,10 @@
 // Barra de cima, como a de um jogo: data e tempo, os numeros da vila e os menus.
 // Cronica, arvore e graficos sao paginas proprias; aqui elas abrem num painel sobre a vila.
-import { comidaTotal, consumoDiario } from '../logica/index.js';
+import * as V from '../logica/index.js';
+import { el, retratoDe } from '../paginas/janela.js';
 
-const COR = { m: '#6b3820', l: '#c8692f', v: '#d8433f', a: '#f0c24c', c: '#f3eee1', g: '#5f9a35', f: '#86b83a', p: '#f0b98a', z: '#3f6fc4', b: '#8fc7e8', t: '#8a5a35', e: '#e6c08a', k: '#2a1c1c', s: '#9aa3ab' };
+const { comidaTotal, consumoDiario, dataDoDia } = V;
+const COR = { m: '#a5683c', l: '#c8692f', v: '#d8433f', a: '#f0c24c', c: '#f3eee1', g: '#5f9a35', f: '#86b83a', p: '#f0b98a', z: '#3f6fc4', b: '#8fc7e8', t: '#8a5a35', e: '#e6c08a', k: '#5b4a4c', s: '#9aa3ab' };
 // 12 por 12 pixels, uma letra por cor
 const ICONE = {
   gente: ['............', '...mmmm.....', '..mmmmmm....', '..mppppm....', '..pkppkp....', '..pppppp....', '...pppp.....', '..zzzzzz....', '.zzzzzzzz...', '.pzzzzzzp...', '..zzzzzz....', '..mm..mm....'],
@@ -36,20 +38,31 @@ const PAGINA = { 'cronica.html': 'Crônica do escriba', 'arvore.html': 'Árvore 
 const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 /** `aoAbrir` avisa quando um painel cobre a vila; `existe(pagina)` avisa quais paginas esta publicacao tem. */
-export function criarBarra({ aoAbrir, existe }) {
+export function criarBarra({ aoAbrir, existe, buscar, abrirPessoa, localizar }) {
   const $ = (id) => document.getElementById(id), tempo = icone('sol'), numeros = {};
   $('ceu').append(tempo);
   for (const b of document.querySelectorAll('#barra [data-icone]')) b.prepend(icone(b.dataset.icone));
   for (const [n, nome] of [['gente', 'Gente'], ['comida', 'Comida'], ['madeira', 'Madeira'], ['pedra', 'Pedra'], ['rebanho', 'Rebanho']]) {
-    const d = document.createElement('div'), v = document.createElement('b'), r = document.createElement('small'); r.textContent = nome; d.className = 'numero'; d.append(icone(n), v, r); $('numeros').append(d); numeros[n] = { d, v };
+    // a comida abre uma lista por tipo logo abaixo
+    const abre = n === 'comida', d = el(abre ? 'details' : 'div', abre ? '' : 'numero'), t = abre ? el('summary', 'numero') : d, v = el('b');
+    t.append(icone(n), v, el('small', '', nome)); if (abre) { d.id = 'comida'; d.append(t, el('div', 'solta')); } $('numeros').append(d); numeros[n] = { d: t, v };
   }
 
+  const soltas = (menos) => { for (const d of [$('volume'), $('comida')]) if (!menos || !d.contains(menos)) d.open = false; };
+  function listar(mundo, comida, dias) {
+    if (!$('comida').open) return;
+    const l = el('dl'), tipos = V.comidaPorTipo?.(mundo) || [];
+    for (const t of tipos) l.append(el('dt', '', t.nome), el('dd', '', inteiro.format(t.quantidade)));
+    l.append(el('dt', 'total', 'Total'), el('dd', 'total', inteiro.format(Math.round(comida))));
+    $('comida').lastChild.replaceChildren(el('h2', '', 'Comida guardada'), el('p', 'fraco', `Em rações. Dá para ${dias} ${dias === 1 ? 'dia' : 'dias'}.`), l);
+  }
+  let agora = null; $('comida').addEventListener('toggle', () => agora && listar(...agora));
   const painel = $('painel'); let quadro = null, antes = null;
   const arquivo = (endereco) => new URL(endereco, location.href).pathname.split('/').pop();
   function fechar() {
     if (painel.hidden) return; painel.hidden = true; quadro?.remove(); quadro = null; marcar(null); aoAbrir?.(false); antes?.focus?.();
   }
-  const marcar = (pagina) => { for (const a of document.querySelectorAll('#barra nav a')) a.setAttribute('aria-current', arquivo(a.href) === pagina); $('nome-do-painel').textContent = PAGINA[pagina] || ''; };
+  const marcar = (pagina) => { for (const a of document.querySelectorAll('#menus > a')) a.setAttribute('aria-current', arquivo(a.href) === pagina); $('nome-do-painel').textContent = PAGINA[pagina] || ''; };
   function abrir(endereco) {
     if (painel.hidden) antes = document.activeElement;
     quadro?.remove(); quadro = document.createElement('iframe'); const este = quadro; quadro.title = PAGINA[arquivo(endereco)]; marcar(arquivo(endereco));
@@ -58,32 +71,54 @@ export function criarBarra({ aoAbrir, existe }) {
       if (este !== quadro || w.location.href === 'about:blank') return;
       if (!PAGINA[onde]) { fechar(); return; }                 // "Ver a vila": a vila ja esta aqui atras
       marcar(onde);
-      // a barra ja tem o titulo e os menus que a pagina repete; as cores passam a ser as da vila
-      const s = w.document.createElement('style'); s.textContent = '.pagina > header { display: none; } .pagina { padding-top: 14px; } :root:root { color-scheme: light; --fundo: #f3eee1; --folha: #fdfaf2; --linha: #d3c9ab; --tinta: #2b2a24; --fraca: #635c4c; --musgo: #56683a; --garanca: #a3372a; --serie-1: #2a78d6; --serie-2: #b0641c; }'; w.document.head.append(s);
       w.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !w.document.querySelector('dialog[open]')) fechar(); });
     };
-    este.src = endereco; painel.append(este); painel.hidden = false; aoAbrir?.(true); $('fechar-painel').focus();
+    este.src = endereco; $('folha').append(este); painel.hidden = false; aoAbrir?.(true); $('fechar-painel').focus();
   }
   $('fechar-painel').onclick = fechar;
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechar(); $('volume').open = false; } });
+  painel.addEventListener('pointerdown', (e) => { if (e.target === painel) fechar(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechar(); soltas(); } });
   // com Ctrl ou o botao do meio a pagina ainda abre em outra aba
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button || !PAGINA[arquivo(a.href)]) return;
     e.preventDefault(); if (!painel.hidden && a.closest('#barra') && a.getAttribute('aria-current') === 'true') fechar(); else abrir(a.href);
   });
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#volume')) $('volume').open = false; });
-  for (const a of document.querySelectorAll('#barra nav a')) fetch(a.href, { method: 'HEAD' }).then((r) => { a.hidden = !r.ok; if (r.ok) existe?.(arquivo(a.href)); }).catch(() => {});
+  document.addEventListener('pointerdown', (e) => soltas(e.target));
+  for (const a of document.querySelectorAll('#menus > a')) fetch(a.href, { method: 'HEAD' }).then((r) => { a.hidden = !r.ok; if (r.ok) existe?.(arquivo(a.href)); }).catch(() => {});
+
+  // o ultimo de cada tipo de aviso: retrato de quem viveu aquilo, ou um desenho
+  const DESENHO = { festa: 'comida', obra: 'madeira', construcao: 'madeira' }; let ultimo = null;
+  function avisar(eventos) {
+    const lista = eventos.slice(-3).reverse(), marca = lista.map((e) => e.id).join(); if (marca === ultimo) return; ultimo = marca;
+    $('avisos').hidden = !lista.length;
+    $('eventos').replaceChildren(...lista.map((e) => {
+      const p = (e.pessoas || []).map(buscar).find(Boolean), b = el(p ? 'button' : 'div'), t = el('span', '', e.texto);
+      t.append(el('small', '', dataDoDia(e.dia).texto)); b.append(p ? retratoDe(p) : icone(DESENHO[e.tipo] || 'cronica'), t);
+      if (p) { b.type = 'button'; b.onclick = () => abrirPessoa(p.id); }
+      return b;
+    }));
+  }
+
+  // quem chefia a vila fica sempre a vista; o clique mostra onde essa pessoa esta
+  let chefia = null; $('chefe').onclick = () => { if (chefia == null) return; fechar(); localizar(chefia); };
+  function mostrarChefe(chefe) {
+    const f = chefe && buscar(chefe.id); $('chefe').hidden = !f; document.body.classList.toggle('sem-chefe', !f);
+    if (!f) { chefia = null; return; } if (chefia === f.id) return; chefia = f.id;
+    const t = el('span'); t.append(el('small', '', 'Chefe da vila'), el('b', '', chefe.nome)); $('chefe').replaceChildren(retratoDe(f), t);
+  }
 
   return {
     abrir, fechar,
     atualizar(mundo) {
+      avisar(mundo.eventos); mostrarChefe(mundo.chefe);
       $('titulo').textContent = mundo.mes ? `${mundo.diaDoMes === 1 ? '1º' : mundo.diaDoMes} de ${mundo.mes}, ano ${mundo.ano}` : `Ano ${mundo.ano}`;
       $('detalhe').textContent = [ESTACAO[mundo.estacao], TEMPO[mundo.tempo?.tipo], mundo.festa?.nome].filter(Boolean).join(', ');
       pintar(tempo, mundo.tempo?.tipo || 'sol');
       const n = mundo.pessoas.length, R = mundo.rebanho || {}, comida = comidaTotal(mundo), gasto = consumoDiario(mundo), dias = gasto ? Math.round(comida / gasto) : 0;
       const por = (k, v, dica) => { numeros[k].v.textContent = v; numeros[k].d.title = dica; };
-      por('gente', n, `${mundo.porte[0].toUpperCase()}${mundo.porte.slice(1)} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${mundo.chefe ? `, chefe: ${mundo.chefe.nome}` : ''}`);
+      por('gente', n, `${mundo.porte[0].toUpperCase()}${mundo.porte.slice(1)} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`);
       por('comida', dias > 999 ? '999+ dias' : `${dias} ${dias === 1 ? 'dia' : 'dias'}`, `${inteiro.format(comida)} rações guardadas`);
+      agora = [mundo, comida, dias]; listar(...agora);
       por('madeira', `${inteiro.format(mundo.recursos.madeira)} m³`, 'Madeira guardada pela vila');
       numeros.pedra.d.hidden = mundo.recursos.pedra == null; por('pedra', inteiro.format(mundo.recursos.pedra || 0), 'Blocos de pedra guardados pela vila');
       por('rebanho', inteiro.format((R.vacas || 0) + (R.ovelhas || 0)), `${Math.round(R.vacas || 0)} vacas e ${Math.round(R.ovelhas || 0)} ovelhas`);
@@ -92,7 +127,7 @@ export function criarBarra({ aoAbrir, existe }) {
       $('plano').hidden = !p;
       if (p) {
         $('plano-nome').textContent = p.nome; $('plano-motivo').textContent = p.motivo || ''; $('plano-falta').textContent = falta.length ? `Falta juntar ${falta.join(' e ')}` : 'Já tem todo o material';
-        $('plano-vontade').value = p.vontade ?? 0; $('plano-vontade').title = `Vontade da vila: ${Math.round(p.vontade ?? 0)}%`;
+        const v = Math.round(p.vontade ?? 0); $('plano-vontade').style.width = `${v}%`; $('plano-quanto').textContent = `${v}%`;
       }
     },
   };

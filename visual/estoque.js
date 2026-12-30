@@ -3,9 +3,10 @@
 import * as THREE from './lib/three.module.js';
 import * as logica from '../logica/index.js';
 import { materialNeve } from './neve.js';
+import { varianteDaCasa } from './quintal.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 
-const MAX = { tora: 2600, acha: 4200, saco: 700, cesto: 500, tabua: 900, lingote: 200, bloco: 900, balde: 900, farinha: 60, pao: 40, la: 60, pano: 60 };
+const MAX = { tora: 2600, acha: 4200, saco: 700, cesto: 500, tabua: 900, lingote: 200, bloco: 900, balde: 900, farinha: 60, pao: 40, la: 60, pano: 60, defumado: 60 };
 const tora = (r, l) => juntar([peca(new THREE.CylinderGeometry(r, r, l, 7), '#8a5a35', 0, r, 0, 0, Math.PI / 2), peca(new THREE.CylinderGeometry(r * 0.74, r * 0.74, l + 0.012, 7), '#e6c08a', 0, r, 0, 0, Math.PI / 2)]);
 const FORMAS = {
   tora: () => tora(0.055, 0.62), acha: () => tora(0.036, 0.2),
@@ -18,6 +19,8 @@ const FORMAS = {
   farinha: () => juntar([peca(new THREE.CylinderGeometry(0.07, 0.092, 0.16, 7), '#f4eeda', 0, 0.08, 0), peca(new THREE.CylinderGeometry(0.045, 0.028, 0.045, 6), '#e2d8bd', 0, 0.18, 0), caixa(0.07, 0.014, 0.07, '#3f6fc4', 0, 0.152, 0)]),
   pao: () => juntar([peca(new THREE.CylinderGeometry(0.1, 0.08, 0.09, 8), '#b07a42', 0, 0.045, 0), ...[0, 1, 2, 3].map((i) => peca(new THREE.SphereGeometry(0.045, 6, 4).scale(1.25, 0.8, 1), i % 2 ? '#c98238' : '#dba052', i < 3 ? Math.cos(i * 2.1) * 0.045 : 0, i < 3 ? 0.1 : 0.14, i < 3 ? Math.sin(i * 2.1) * 0.045 : 0, i))]),
   la: () => juntar([[0, 0.07, 0, 0.085], [0.06, 0.06, 0.03, 0.06], [-0.05, 0.06, 0.04, 0.062], [0.01, 0.12, -0.02, 0.055]].map(([x, y, z, r], i) => peca(new THREE.DodecahedronGeometry(r, 0), i % 2 ? '#e2d8c0' : '#f7f1e0', x, y, z, i))),
+  // pendurado pelo rabo; a origem e a vara do varal
+  defumado: () => juntar([caixa(0.008, 0.05, 0.008, '#e6d3a8', 0, -0.05, 0), caixa(0.05, 0.04, 0.012, '#8a5a35', 0, -0.09, 0), peca(new THREE.SphereGeometry(0.04, 7, 5).scale(0.8, 1.9, 0.5), '#c98a4b', 0, -0.155, 0), caixa(0.012, 0.09, 0.022, '#e6b070', 0, -0.2, 0.012), caixa(0.03, 0.035, 0.026, '#8f5a38', 0, -0.24, 0)]),
   pano: () => juntar([caixa(0.2, 0.04, 0.14, '#ffffff'), caixa(0.204, 0.012, 0.03, '#f4eeda', 0, 0.015, 0.03)]),
 };
 /** Lugar de cada peca na pilha, no chao da pilha: [x, y, z, giro]. */
@@ -34,10 +37,11 @@ const MONTE = {
   farinha: (i) => { const f = i < 6 ? 0 : 1, n = f ? i - 6 : i; return [(n % 2) * 0.17 + f * 0.05, f * 0.15, (n / 2 | 0) * 0.17 + f * 0.08, sorte(i, 4) * 6]; },
   pao: (i) => [0, 0, i * 0.2, sorte(i, 5) * 6],
   la: (i) => { const f = i < 6 ? 0 : 1, n = f ? i - 6 : i; return [(n % 2) * 0.16 + f * 0.07, f * 0.11, (n / 2 | 0) * 0.17 + f * 0.08, sorte(i, 4) * 6]; },
+  defumado: (i) => [(i % 7) * 0.082, 0, (i / 7 | 0) * -0.07, (sorte(i, 6) - 0.5) * 0.7],
   pano: (i) => [(i / 5 | 0) * 0.21, (i % 5) * 0.042, 0, (sorte(i, 6) - 0.5) * 0.14],
 };
 const LARGURA = { tora: [1.34, 0.56], saco: [0.7, 0.5], cesto: [0.8, 0.3], lingote: [0.2, 0.3], bloco: [0.95, 0.46] };
-const DE = { madeira: ['tora', 'acha', 'tabua'], comida: ['cesto', 'saco'], ferro: ['lingote'], agua: ['balde'], pedra: ['bloco'], minerio: ['lingote', 'bloco'], farinha: ['farinha', 'saco'], pao: ['pao', 'cesto'], la: ['la', 'cesto'], roupa: ['pano', 'cesto'] };
+const DE = { madeira: ['tora', 'acha', 'tabua'], comida: ['cesto', 'saco', 'defumado'], peixe: ['defumado', 'cesto'], defumado: ['defumado', 'cesto'], ferro: ['lingote'], agua: ['balde'], pedra: ['bloco'], minerio: ['lingote', 'bloco'], farinha: ['farinha', 'saco'], pao: ['pao', 'cesto'], la: ['la', 'cesto'], roupa: ['pano', 'cesto'] };
 const COR_PANO = ['#c9453b', '#3f6fc4', '#e0a030', '#4d9a58', '#8c55b0'].map((c) => new THREE.Color(c));
 const teto = (v, max) => Math.min(max, Math.max(0, Math.ceil(v)));
 const emToras = (m3) => (m3 > 0.5 ? teto(1.7 * m3 ** 0.56, 60) : 0), emSacos = (r) => (r > 1 ? teto(r ** 0.36, 21) : 0), emCestos = (r) => (r > 1 ? teto(r ** 0.22, 8) : 0);
@@ -113,14 +117,14 @@ export function criarEstoque(terreno) {
       });
       if (pedreira) por('pedra', 'bloco', pedreira.x - 0.38, pedreira.y - 0.15, 0, teto(mundo.patio?.guarda?.pedra ?? mundo.recursos.pedra ?? 0, 80));
       // o que cada oficio produz fica junto dele; a farinha se reparte entre o moinho e o forno
-      const dos = mundo.construcoes.filter((b) => b.estado === 'pronta' && ['moinho', 'forno', 'tecelagem'].includes(b.tipo)), n = (...t) => dos.filter((b) => t.includes(b.tipo)).length;
-      for (const b of dos) for (const [forma, quanto, x, z, max] of { moinho: [['farinha', (R.farinha || 0) / n('moinho', 'forno'), 0.34, 0.5, 5]], forno: [['farinha', (R.farinha || 0) / n('moinho', 'forno'), -0.84, -0.42, 9], ['pao', (R.pao || 0) / n('forno'), 0.12, 0.5, 2]], tecelagem: [['la', (R.la || 0) / n('tecelagem'), -0.8, -0.44, 9], ['pano', (R.roupas || 0) / n('tecelagem'), 0.35, 0.6, 9]] }[b.tipo]) {
-        const p = noMapa(b, x, z); por(`${forma}${b.id}`, forma, p.x, p.y, p.giro, quanto > 0.5 ? teto(quanto ** 0.5, max) : 0); if (forma === 'pano') pilhas.get(`${forma}${b.id}`).sobre = 0.11;
+      const dos = mundo.construcoes.filter((b) => b.estado === 'pronta' && ['moinho', 'forno', 'tecelagem', 'defumadouro'].includes(b.tipo)), n = (...t) => dos.filter((b) => t.includes(b.tipo)).length;
+      for (const b of dos) for (const [forma, quanto, x, z, max] of { moinho: [['farinha', (R.farinha || 0) / n('moinho', 'forno'), 0.34, 0.5, 5]], forno: [['farinha', (R.farinha || 0) / n('moinho', 'forno'), -0.84, -0.42, 9], ['pao', (R.pao || 0) / n('forno'), 0.12, 0.5, 2]], tecelagem: [['la', (R.la || 0) / n('tecelagem'), -0.8, -0.44, 9], ['pano', (R.roupas || 0) / n('tecelagem'), 0.35, 0.6, 9]], defumadouro: [['defumado', (R.defumado || 0) / 2 / n('defumadouro'), 0.345, 0.36, 14]] }[b.tipo]) {
+        const p = noMapa(b, x, z); por(`${forma}${b.id}`, forma, p.x, p.y, p.giro, quanto > 0.5 ? teto(quanto ** 0.5, max) : 0); if (forma === 'pano') pilhas.get(`${forma}${b.id}`).sobre = 0.11; if (forma === 'defumado') pilhas.get(`${forma}${b.id}`).sobre = 0.56;
       }
       for (const b of mundo.construcoes) {
         if (b.estado === 'pronta' && b.tipo === 'casa') {
           if (b.lenha > 0.3) { const p = noMapa(b, -0.84, -0.3); por(`l${b.id}`, 'acha', p.x, p.y, p.giro, teto(b.lenha * 1.4, 24)); }
-          if (b.despensa > 3) { const p = noMapa(b, 0.3, 0.8); por(`c${b.id}`, 'cesto', p.x, p.y, p.giro, teto(b.despensa / 130, 3)); }
+          if (b.despensa > 3) { const troca = b.horta && !(varianteDaCasa(b) % 2), p = troca ? noMapa(b, -0.86, 0.98) : noMapa(b, 0.3, 0.8); por(`c${b.id}`, 'cesto', p.x, p.y, p.giro + (troca ? Math.PI / 2 : 0), teto(b.despensa / 130, 3)); }
           if (b.agua > 0.2) { const p = noMapa(b, 0.88, -0.36); por(`a${b.id}`, 'balde', p.x, p.y, p.giro, teto(b.agua / 3, 4)); }
         } else if (b.estado === 'obra') {
           const fase = b.fase || 1, m3 = logica.pilhaDaObra?.(b) ?? ((b.material || 0) + ((b.fasesPagas ?? fase) >= fase ? 9 * (1 - (b.progresso * 3 % 1)) : 0));
