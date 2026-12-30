@@ -179,7 +179,7 @@ function sair(mundo, pessoa) {
   pessoa.imune = {};
   pessoa.lacos = [];
   pessoa.licoes = {};
-  Object.assign(pessoa, { mudando: [], missao: null, porque: null });
+  Object.assign(pessoa, { mudando: [], missao: null, porque: null, aprendendo: null, aula: null, comQuem: null });
   pessoa.rotina = null;
   mundo.pessoas = mundo.pessoas.filter((p) => p !== pessoa);
   mundo.mortos.push(pessoa);

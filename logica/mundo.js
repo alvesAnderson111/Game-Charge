@@ -39,6 +39,7 @@ import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
 import { acertarMantimentos, semMantimentos } from './mantimentos.js';
 import { colherQuintais, cuidarDosQuintais, defumar, escalarDefumadouro } from './quintal.js';
+import { contarAlunos, cuidarDaGuilda, darAulas, escalarAulas } from './guilda.js';
 import { cumprirRecados, escalarRecados } from './necessidades.js';
 import { receberMercador } from './comercio.js';
 import { cuidarDaFauna, povoarMata } from './fauna.js';
@@ -114,6 +115,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     ultimoFato: 0, // até que evento já foi guardado
     feitos: [], // o que se comenta de cada um, ver favores.js
     dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
+    guilda: null, // { desde } depois que os mestres se juntam
     ultimoContador: null, // quem contou a história do último Jól
     marcos: [],
     historico: [], // um resumo por ano
@@ -174,6 +176,7 @@ function escalarODia(mundo) {
   escalarDefumadouro(mundo);
   escalarCarregadores(mundo);
   escalarRecados(mundo);
+  escalarAulas(mundo);
 }
 
 function viverUmDia(mundo) {
@@ -210,6 +213,7 @@ function viverUmDia(mundo) {
   escalarODia(mundo);
   pensarODia(mundo);
   cumprirMissoes(mundo);
+  darAulas(mundo);
   contarNoSalao(mundo);
   cuidarDasRixas(mundo);
   passarDoencas(mundo);
@@ -223,6 +227,8 @@ function viverUmDia(mundo) {
     ensinarFilhos(mundo);
     contarEmCasa(mundo);
     cuidarDosQuintais(mundo);
+    cuidarDaGuilda(mundo);
+    contarAlunos(mundo);
     correrABoca(mundo);
     acertarDividas(mundo);
     amadurecer(mundo);
@@ -425,7 +431,8 @@ function acrescentarVersao11(mundo) {
     delete campo.rodizio;
     delete campo.anosSobrando;
   }
-  for (const p of [...mundo.pessoas, ...mundo.mortos]) p.porcao = 1;
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) Object.assign(p, { porcao: 1, guilda: null, aprendendo: null, formado: false, convite: null, aula: null, comQuem: null });
+  mundo.guilda = null;
   // De onde veio o que já estava guardado ninguém anotou. O que não dura se comeu primeiro: conta como grão.
   mundo.recursos.defumado = 0;
   mundo.mantimentos = semMantimentos();

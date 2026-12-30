@@ -6,6 +6,7 @@ import { podeAmpliar, terraLavrada } from './construcao.js';
 import { buscarConstrucao, casasProntas, indice, prontas } from './estado.js';
 import { diasGuardados, folga } from './fartura.js';
 import { consumoDaCasa, consumoDiario, levarComida, levarLenha, podeBuscarComida, precisaDeLenha } from './despensa.js';
+import { vontadeDeSede } from './guilda.js';
 import { memoriaDaVila } from './memoria.js';
 import { levarPao, querPao } from './padaria.js';
 import { servicoDoQuintal, servirNoQuintal, vontadeDeDefumar } from './quintal.js';
@@ -77,7 +78,9 @@ export function escalarRecados(mundo) {
     if (querPao(mundo, casa, consumoDaCasa(gente))) mandar('buscar_pao', 'pao', porta(mundo, prontas(mundo, 'forno')[0]));
     if (precisaDeLenha(mundo, casa)) mandar('buscar_lenha', 'madeira', acesso(mundo, origem(mundo, 'madeira')));
     const quintal = servicoDoQuintal(mundo, casa);
-    if (quintal && livres.length) livres.shift().recado = { atividade: quintal, ...entrega };
+    // Quem está numa obra não a larga por causa das galinhas.
+    const maos = quintal && livres.find((p) => p.obraId == null);
+    if (maos) maos.recado = { atividade: quintal, ...entrega };
   }
 }
 
@@ -111,7 +114,7 @@ function beber(mundo) {
 
 const GUARDA_COMUM = 150; // dias de comida que a vila quer poder guardar além das despensas
 const DA_COMIDA = new Set(['pier', 'celeiro', 'armazem', 'defumadouro']);
-const PODE_ESPERAR = new Set(['sauna', 'salao', 'igreja', 'cemiterio', 'tecelagem', 'forno']);
+const PODE_ESPERAR = new Set(['guilda', 'sauna', 'salao', 'igreja', 'cemiterio', 'tecelagem', 'forno']);
 
 export const VONTADE_DE_CONSTRUIR = 50; // de 0 a 100; daqui para cima a vila começa a juntar material
 
@@ -230,6 +233,7 @@ export function faltasDaVila(mundo) {
     pedir('salao', porGente(mundo, 'salao', 45, 999) * (0.8 + media(pessoas, (p) => p.solidao + p.tedio) / 250),
       'Já não cabemos todos em volta de uma lareira. Decidimos levantar um salão.');
   }
+  if (!quantas(mundo, 'guilda')) pedir('guilda', vontadeDeSede(mundo), 'Os mestres ensinam onde calha, no meio do serviço. Decidimos levantar uma casa para a guilda.');
   if (!quantas(mundo, 'igreja')) {
     pedir('igreja', porGente(mundo, 'igreja', 60, 999) * (0.6 + media(pessoas, (p) => p.tracos.devoto) / 125),
       'Os deuses pedem uma casa. Decidimos levantar um templo.');

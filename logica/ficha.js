@@ -4,6 +4,7 @@ import { vinculo } from './escriba.js';
 import { buscarConstrucao, buscarPessoa, idade, nomeCompleto } from './estado.js';
 import { fichaDaFerramenta } from './ferramentas.js';
 import { brigasDe } from './brigas.js';
+import { guildaDe } from './guilda.js';
 import { historiasDe, licoesDe } from './memoria.js';
 import { fraseDaMorte } from './mortes.js';
 import { planoDe, textoDoDesejo, textoDoSonho } from './sonhos.js';
@@ -31,6 +32,7 @@ export const ATIVIDADES = {
   discutir: 'discutindo', brigar: 'brigando', fazer_as_pazes: 'fazendo as pazes',
   colher_ervas: 'colhendo ervas', preparar_remedios: 'preparando remédios', tratar: 'cuidando de um doente',
   cuidar_da_horta: 'cuidando da horta', cuidar_das_galinhas: 'tratando das galinhas', defumar: 'no defumadouro',
+  ensinar: 'ensinando o ofício', aprender_oficio: 'aprendendo um ofício',
   moer: 'moendo o grão', assar: 'assando pão', tecer: 'no tear', tosquiar: 'tosquiando as ovelhas', buscar_pao: 'buscando pão',
   trocar: 'negociando com um vizinho', pedir_ajuda: 'pedindo ajuda a um vizinho', cuidar_de_vizinho: 'cuidando de um vizinho doente',
   quebrar_pedra: 'tirando pedra', enterrar: 'num enterro', visitar_tumulo: 'junto de um túmulo',
@@ -92,6 +94,13 @@ function resumo(mundo, p, filhos) {
   return frases.join(' ');
 }
 
+function guildaNaFicha(mundo, p) {
+  const dados = guildaDe(mundo, p);
+  if (!dados) return null;
+  const nome = (quem, oficio) => oficio && g(quem, NOMES_OFICIO[oficio]);
+  return { ...dados, oficio: nome(p, dados.oficio), aprendendo: nome(p, dados.aprendendo), mestre: resumido(mundo, dados.mestre) ?? null, alunos: dados.alunos.map((a) => resumido(mundo, a)) };
+}
+
 /** Tudo o que o pop-up de uma pessoa precisa. Devolve null se o id não existir mais. */
 export function ficha(mundo, id) {
   const p = buscarPessoa(mundo, id);
@@ -147,6 +156,8 @@ export function ficha(mundo, id) {
     reputacao: p.vivo && p.idade >= 10 ? reputacao(mundo, p) : null,
     mudancas: mudancasDe(p),
     dividas: dividasDe(mundo, id).map(({ comId, ...d }) => ({ com: resumido(mundo, buscarPessoa(mundo, comId)), ...d })),
+    racao: p.vivo && p.porcao < 0.98 ? { parte: p.porcao, texto: p.porcao < 0.8 ? 'em casa se come bem menos do que se queria' : 'a porção diminuiu para a comida durar' } : null,
+    guilda: guildaNaFicha(mundo, p),
     roupa: p.vivo ? { nome: p.roupa > 0 ? 'roupa de lã' : 'peles', estado: p.roupa > 60 ? 'nova' : p.roupa > 20 ? 'boa' : p.roupa > 0 ? 'gasta' : null } : null,
     recordacao: p.vivo && p.recordacao ? { ano: p.recordacao.ano, texto: p.recordacao.texto, tom: p.recordacao.tom } : null,
     historias: historiasDe(mundo, p), // da mais recente à mais antiga

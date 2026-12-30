@@ -46,6 +46,7 @@ export const PROJETOS = {
   forno: { madeira: 25, pedra: 30, trabalho: 160, nome: 'um forno de pão' },
   tecelagem: { madeira: 40, pedra: 12, trabalho: 180, nome: 'uma tecelagem' },
   defumadouro: { madeira: 25, pedra: 9, trabalho: 110, nome: 'um defumadouro' },
+  guilda: { madeira: 50, pedra: 18, trabalho: 220, nome: 'uma casa da guilda' },
   salao: { madeira: 80, pedra: 36, trabalho: 420, nome: 'um salão' },
 };
 

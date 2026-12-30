@@ -65,7 +65,7 @@ export function escalarLavradores(mundo) {
 
 const PARTE_EM_DESCANSO = 1 / 3;
 const DESCANSO_MINIMO = 0.22; // na falta de comida, a terra descansa menos
-const DESCANSO_MAXIMO = 0.75; // com os celeiros cheios, não se cansa a terra à toa
+const DESCANSO_MAXIMO = 0.5; // com os celeiros cheios, não se cansa a terra à toa
 const CANSADA_DEPOIS_DE = 2; // anos seguidos plantando
 const CANSACO = 0.88; // por ano a mais, quanto ainda rende
 

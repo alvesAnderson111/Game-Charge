@@ -72,7 +72,7 @@ export function planejarCampos(mundo) {
 
   // Terra que sobra por muitos anos volta a ser mato aos poucos, a começar pela mais longe.
   mundo.anosDeSobra = terraLavrada(mundo) > desejados + 2 ? (mundo.anosDeSobra ?? 0) + 1 : 0;
-  if (mundo.anosDeSobra >= 8) encolherCampo(mundo);
+  if (mundo.anosDeSobra >= 4) encolherCampo(mundo);
 
   // Um terço da terra descansa, ou menos, se a fome aperta.
   const descansam = escolherDescanso(mundo, plantar);

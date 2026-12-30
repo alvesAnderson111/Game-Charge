@@ -8,6 +8,7 @@ import { bancaAberta } from './comercio.js';
 import { dorDeHoje } from './cemiterio.js';
 import { contato } from './doencas.js';
 import { efeitoDaFerramenta } from './ferramentas.js';
+import { ajudaDosAlunos } from './guilda.js';
 import { folga } from './fartura.js';
 import { abalar } from './mudanca.js';
 import { pesoDaMemoria, recordar, trocarHistorias } from './memoria.js';
@@ -45,6 +46,12 @@ export function criarMente(mundo, { pai, mae } = {}) {
     preparo: 0, // 0..100, para os planos que pedem anos
     roupa: 0, // vida da roupa de lã; 0 = só peles
     comPao: false,
+    guilda: null, // { titulo: 'mestre' | 'instrutor', oficio, desde, alunos }: ver guilda.js
+    aprendendo: null, // { mestreId, oficio, desde, aulas }
+    formado: false, // já terminou de aprender com um mestre
+    convite: null, // o último da guilda: { ano, resposta, porque }
+    aula: null, // a de hoje
+    comQuem: null, // com quem está hoje
     porcao: 1, // 0,7..1: quanto do prato normal se serve em casa
     talento: herdado ?? escolher(mundo, TALENTOS),
     vigor: Math.round(entre(normal(mundo, 1, 0.18), 0.5, 1.5) * 100) / 100, // saúde de nascença
@@ -185,6 +192,7 @@ function decidirDia(mundo, p, { igreja, sauna, salao }, aperto) {
   if (p.doenca) return por({ ...casa, atividade: 'de_cama' }, `está com ${p.doenca.nome}`);
   if (p.recado) return por(p.recado, FALTA_EM_CASA[p.recado.atividade]);
   if (p.missao) return por(p.missao, p.missao.porque);
+  if (p.aula) return por(p.aula, p.aula.porque);
   // Quem pegou no serviço da obra fica até o fim do turno.
   const daObra = ['construir', 'carregar'];
   if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return por(p.rotina, 'a obra não pode parar no meio');
@@ -267,6 +275,8 @@ const EFEITOS = {
   banho: [-35, -10, -10],
   ouvir_historias: [-10, -40, -35],
   aprender: [2, -4, -8],
+  aprender_oficio: [4, -10, -10],
+  ensinar: [5, -12, -6],
   discutir: [4, -5, -10],
   brigar: [12, -5, -10],
   enterrar: [2, -10, 0],
@@ -290,6 +300,7 @@ export function pensarODia(mundo) {
     preparar(p, dia.atividade);
     satisfazer(p, dia.atividade, { trabalhou: TRABALHO.has(dia.atividade), comQuem: dia.comQuem });
     p.atividade = dia.atividade;
+    p.comQuem = dia.comQuem ?? null;
     p.naObra = dia.atividade === 'construir' ? p.naObra + 1 : 0;
     p.trabalhoX = dia.x;
     p.trabalhoY = dia.y;
@@ -338,7 +349,7 @@ export function ensinarFilhos(mundo) {
 /** Quanto rendeu o dia desta pessoa: 0 se não foi trabalhar. */
 export function produtividade(p) {
   if (!TRABALHO.has(p.atividade)) return 0;
-  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (p.comPao ? 1.03 : 1) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
+  return 0.95 * peso(p, 'diligente') * (0.7 + habilidade(p, p.profissao) / 150) * (p.comPao ? 1.03 : 1) * ajudaDosAlunos(p) * (1 - p.fome * 0.4) * (1 - p.sede * 0.3) *
     (0.7 + p.humor / 200) * p.ritmo;
 }
 

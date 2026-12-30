@@ -285,6 +285,76 @@ const NUCLEOS = {
     (c) => `Este Jól teve silêncio: ${nomeCompleto(c.p)} contava ${c.d.titulo}. ${c.d.como}`,
     (c) => `A história da noite do Jól coube a ${nomeCompleto(c.p)}. Contou ${c.d.titulo}. ${c.d.como}`,
   ],
+  convite_aceito: [
+    (c) => `${nomeCompleto(c.p)} aceitou o convite da guilda e é ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}.`,
+    (c) => `A guilda bateu à porta de ${nomeCompleto(c.p)}, e a resposta foi sim. Temos ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}.`,
+    (c) => `Escrevo um título ao lado de um nome: ${nomeCompleto(c.p)}, ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}.`,
+    (c) => `Diante dos outros mestres, ${nomeCompleto(c.p)} prometeu ensinar a arte ${c.d.arte} a quem quiser aprender.`,
+    (c) => `Quem quiser aprender a arte ${c.d.arte} já sabe a quem procurar: ${nomeCompleto(c.p)} disse sim à guilda.`,
+    (c) => `${c.p.nome} ouviu o convite até o fim, limpou as mãos e aceitou. É ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}.`,
+    (c) => `A guilda ganhou mais um lugar à mesa. Senta-se nele ${nomeCompleto(c.p)}, ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}.`,
+  ],
+  convite_recusado: [
+    (c) => `A guilda convidou ${nomeCompleto(c.p)} para ser ${g(c.p, 'mestre', 'mestra')} ${c.d.arte}, e ouviu não: ${c.d.porque}.`,
+    (c) => `${nomeCompleto(c.p)} disse não à guilda. O motivo que correu a vila: ${c.d.porque}.`,
+    (c) => `Ficou vazio o lugar que a guilda guardava para ${nomeCompleto(c.p)}. Dizem que ${c.d.porque}.`,
+    (c) => `Ninguém conhece melhor a arte ${c.d.arte} do que ${c.p.nome}, mas ensinar é outra coisa. Recusou: ${c.d.porque}.`,
+    (c) => `Os mestres voltaram da casa de ${nomeCompleto(c.p)} calados. Não quis: ${c.d.porque}.`,
+    (c) => `Convite feito, convite recusado: ${nomeCompleto(c.p)} não quis, e não haverá outro tão cedo. A razão: ${c.d.porque}.`,
+  ],
+  convite_justo: [
+    (c) => `A guilda chamou ${nomeCompleto(c.p)}, mas não era hora: ${c.d.porque}. Ninguém levou a mal.`,
+    (c) => `${nomeCompleto(c.p)} teve de recusar o convite da guilda: ${c.d.porque}. Os mestres entenderam.`,
+    (c) => `Os mestres foram convidar ${nomeCompleto(c.p)} e voltaram sem insistir: ${c.d.porque}.`,
+    (c) => `Há convites que chegam no ano errado. ${nomeCompleto(c.p)} disse não à guilda: ${c.d.porque}.`,
+    (c) => `A cadeira ${c.d.arte} espera por ${nomeCompleto(c.p)}: ${c.d.porque}. A guilda disse que volta outro dia.`,
+  ],
+  aluno_superou: [
+    (c) => `${nomeCompleto(c.p)} passou à frente de ${nomeCompleto(c.q)}, que lhe ensinou a arte ${c.d.arte}.`,
+    (c) => `Hoje a vila viu: na arte ${c.d.arte}, ${c.p.nome} já faz melhor do que ${c.q.nome}, com quem aprendeu.`,
+    (c) => `${nomeCompleto(c.q)} ${c.d.orgulho ? 'contou a toda a gente, com orgulho,' : 'não gosta de ouvir'} que ${c.p.nome}, ${g(c.p, 'seu aluno', 'sua aluna')}, já sabe mais.`,
+    (c) => `Mão nova, mão melhor. ${nomeCompleto(c.p)} deixou para trás ${nomeCompleto(c.q)}, que lhe pôs a primeira ferramenta na mão.`,
+  ],
+  instrutor: [
+    (c) => `Sem mestre ${c.d.arte}, ${nomeCompleto(c.p)} passou a ensinar o que sabe.`,
+    (c) => `${nomeCompleto(c.p)} não tem o título, mas é quem ensina a arte ${c.d.arte} por agora.`,
+    (c) => `Faltava quem ensinasse a arte ${c.d.arte}. ${nomeCompleto(c.p)} se ofereceu, até haver mestre.`,
+    (c) => `Os mais novos pediram, e ${nomeCompleto(c.p)} começou a mostrar a arte ${c.d.arte}.`,
+  ],
+  aluno_largou: [
+    (c) => `${nomeCompleto(c.p)} largou as aulas de ${nomeCompleto(c.q)}: ${c.d.porque}.`,
+    (c) => `${c.q.nome} tem um lugar vago entre os alunos. ${nomeCompleto(c.p)} não volta: ${c.d.porque}.`,
+    (c) => `Acabaram as aulas de ${nomeCompleto(c.p)} com ${c.q.nome}. A razão: ${c.d.porque}.`,
+    (c) => `Nem todo aluno fica. ${nomeCompleto(c.p)} deixou ${nomeCompleto(c.q)}: ${c.d.porque}.`,
+  ],
+  aluno_formado: [
+    (c) => `${nomeCompleto(c.p)} terminou de aprender a arte ${c.d.arte} com ${nomeCompleto(c.q)}.`,
+    (c) => `${c.q.nome} deu por terminadas as aulas de ${nomeCompleto(c.p)}. Já pode errar sem ajuda.`,
+    (c) => `Mais duas mãos que sabem a arte ${c.d.arte}: as de ${nomeCompleto(c.p)}, que aprendeu com ${c.q.nome}.`,
+    (c) => `${nomeCompleto(c.p)} já não precisa de ${c.q.nome} ao lado. Aprendeu o que havia para aprender.`,
+    (c) => `Foram anos de aulas, e acabaram bem: ${nomeCompleto(c.p)} sabe a arte ${c.d.arte}.`,
+  ],
+  horta: [
+    (c) => `${nomeCompleto(c.p)} abriu uma horta ao lado de casa: ${c.d.porque}.`,
+    (c) => `Há terra revirada junto à porta de ${nomeCompleto(c.p)}. Vai ser horta.`,
+    (c) => `${nomeCompleto(c.p)} plantou couve e cebola ao pé de casa. Contou-me a razão: ${c.d.porque}.`,
+    (c) => `Mais uma horta na vila, a de ${nomeCompleto(c.p)}.`,
+    (c) => `${c.p.nome} cercou um pedaço de chão e semeou verduras: ${c.d.porque}.`,
+    (c) => `Vi ${nomeCompleto(c.p)} de joelhos na terra, a fazer canteiros. Dizem que ${c.d.porque}.`,
+  ],
+  galinhas_compra: [
+    (c) => `${nomeCompleto(c.p)} comprou três galinhas do mercador.`,
+    (c) => `Três galinhas mudaram de dono: agora ciscam à porta de ${nomeCompleto(c.p)}.`,
+    (c) => `${nomeCompleto(c.p)} trouxe da banca três galinhas debaixo do braço. Uma já fugiu e voltou.`,
+    (c) => `Haverá ovos na casa de ${nomeCompleto(c.p)}, que comprou galinhas.`,
+  ],
+  galinhas_dadas: [
+    (c) => `${nomeCompleto(c.p)} deu duas galinhas a ${nomeCompleto(c.q)}.`,
+    (c) => `Eram galinhas demais para ${nomeCompleto(c.p)}, e de menos para ${nomeCompleto(c.q)}. Acertaram-se: duas atravessaram a rua.`,
+    (c) => `${c.b} voltou da casa de ${c.a} com duas galinhas e um sorriso.`,
+    (c) => `Quem tem reparte: ${nomeCompleto(c.p)} deu duas galinhas a ${c.q.nome}.`,
+    (c) => `Duas galinhas de ${nomeCompleto(c.p)} agora dormem na casa de ${nomeCompleto(c.q)}. Foi presente.`,
+  ],
   epidemia: [
     (c) => c.base,
     (c) => `Acabou a ${c.d.nome}. Contei ${c.d.casos} doentes. ${c.d.mortes}`,
@@ -315,6 +385,9 @@ function chaveDe({ tipo, texto, dados: d }, [p, q]) {
     case 'divida': return q && d ? (d.perdoou ? 'divida_perdoada' : 'divida_perdida') : null;
     case 'cura': return q && d ? 'cura' : null;
     case 'memoria': return p && d ? 'memoria_jol' : null;
+    case 'guilda': return !p || !d ? null : d.superou ? (q ? 'aluno_superou' : null) : d.aceitou ? 'convite_aceito' : d.justo ? 'convite_justo' : 'convite_recusado';
+    case 'aprendizado': return !p || !d ? null : d.instrutor ? 'instrutor' : !q ? null : d.largou ? 'aluno_largou' : 'aluno_formado';
+    case 'quintal': return !p || !d ? null : d.horta ? 'horta' : d.comprou ? 'galinhas_compra' : q ? 'galinhas_dadas' : null;
     case 'lobos': case 'epidemia': return d ? tipo : null;
     case 'nascimento': case 'casamento': case 'partida': return p ? tipo : null;
     case 'inverno': case 'tempestade': case 'fome': return tipo;
@@ -487,7 +560,7 @@ const COMENTARIOS = {
     empatia: ['Cada um tem a sua razão, e isso é o mais triste.', 'Fico a pensar nos filhos.'], ambicao: ['Vila unida cresce mais.', 'Uma vila grande tem destas coisas.'],
   },
 };
-const HUMOR = { ruim: ['inverno', 'tempestade', 'lobos', 'colheita_fraca', 'fome', 'epidemia', 'partida', 'mercador_nada'], festa: ['festa_verao', 'festa_colheita', 'festa_jol'], visita: ['mercador_chega', 'mercador_troca', 'chegada_familia', 'chegada_um'], alivio: ['colheita_farta', 'casa_nova', 'casa_reforma', 'cura', 'pazes', 'pazes_chefe', 'divida_perdoada', 'sonho'], gente: ['briga', 'briga_de_novo', 'luta', 'negativa', 'divida_perdida'] };
+const HUMOR = { ruim: ['inverno', 'tempestade', 'lobos', 'colheita_fraca', 'fome', 'epidemia', 'partida', 'mercador_nada'], festa: ['festa_verao', 'festa_colheita', 'festa_jol'], visita: ['mercador_chega', 'mercador_troca', 'chegada_familia', 'chegada_um'], alivio: ['colheita_farta', 'casa_nova', 'casa_reforma', 'cura', 'convite_aceito', 'aluno_formado', 'galinhas_dadas', 'pazes', 'pazes_chefe', 'divida_perdoada', 'sonho'], gente: ['briga', 'convite_recusado', 'aluno_largou', 'aluno_superou', 'briga_de_novo', 'luta', 'negativa', 'divida_perdida'] };
 const tomDe = (chave) => (chave in COMENTARIOS ? chave : Object.keys(HUMOR).find((tom) => HUMOR[tom].includes(chave)));
 
 /** Os traços altos falam mais; quanto mais longe da média, mais. */

@@ -21,6 +21,7 @@ test('cada um lembra o que viveu, e os mais novos o que ouviram', () => {
 
 test('quem brigou ouve não com mais frequência, e o motivo é dito', () => {
   const mundo = carregar(salvar(vila), terreno);
+  mundo.feitos = []; // só o laço entre os dois conta aqui
   const [dono, quem] = mundo.pessoas.filter((p) => p.idade >= 25 && p.idade < 60 && p.conjugeId == null || p.idade >= 40).filter((p, i, l) => l.findIndex((q) => q.casaId === p.casaId) === i);
   assert.ok(dono && quem);
   const contar = () => Array.from({ length: 200 }, () => decidir(mundo, dono, quem)).filter((r) => r.sim ?? r.deu ?? r.aceita).length;
@@ -119,7 +120,7 @@ test('o mundo da versão 9 continua, com o mesmo livro, e já nasce com lembran�
     p.atividade = 'em_casa';
   }
   const continuado = carregar(JSON.stringify(velho), terreno);
-  assert.equal(continuado.versao, 10);
+  assert.equal(continuado.versao, 11);
   assert.deepEqual(continuado.livro, mundo.livro);
   assert.deepEqual(continuado.pessoas.map((p) => p.nome), mundo.pessoas.map((p) => p.nome));
   assert.ok(continuado.pessoas.some((p) => p.historias.length));

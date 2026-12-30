@@ -23,7 +23,7 @@ test('tudo o que a vila tem está em algum lugar, e nada some', () => {
       if (p.atividade === 'guardar') usados.add('guardar');
     }
   }
-  assert.deepEqual([...usados].sort(), ['buscar_agua', 'buscar_comida', 'buscar_lenha', 'guardar']);
+  for (const recado of ['buscar_agua', 'buscar_comida', 'buscar_lenha', 'guardar', 'cuidar_da_horta', 'cuidar_das_galinhas']) assert.ok(usados.has(recado), recado);
   assert.ok(cobertos(mundo).some((c) => c.guarda.madeira > 0 && c.guarda.comida > 0));
 });
 

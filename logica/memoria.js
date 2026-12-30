@@ -71,7 +71,7 @@ function fatoDe(mundo, evento) {
     const obra = evento.texto.match(/^A vila ganhou (uma?) (.+?), /);
     dados = { tema: 'obra', impacto: 35, tom: 1, deTodos: true,
       titulo: obra ? `como se fez ${obra[1] === 'uma' ? 'a primeira' : 'o primeiro'} ${obra[2]}, no ano ${evento.ano}`
-        : { primeira_curandeira: 'como a vila teve curandeira', primeira_pedra: 'como se tiraram as primeiras pedras', primeira_minerio: 'como se achou ferro no brejo' }[evento.tipo] ?? 'como a vila cresceu' };
+        : { primeira_curandeira: 'como a vila teve curandeira', primeira_pedra: 'como se tiraram as primeiras pedras', primeira_minerio: 'como se achou ferro no brejo', primeira_guilda: 'como nasceu a Guilda de Mestres', primeira_horta: 'como se abriu a primeira horta', primeira_galinha: 'como vieram as primeiras galinhas' }[evento.tipo] ?? 'como a vila cresceu' };
   }
   if (!dados) return null;
   const { deTodos = false, ...resto } = dados;

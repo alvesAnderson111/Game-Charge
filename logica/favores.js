@@ -28,14 +28,15 @@ export function anotarDecisao(mundo, p, texto, porque) {
 // --- Reputação -----------------------------------------------------------
 
 /** Um feito que se comenta. `valor` bom ou mau; a notícia corre a vila aos poucos. */
-export function anotarFeito(mundo, quem, valor, texto, paraId = null) {
+export function anotarFeito(mundo, quem, valor, texto, paraId = null, ate = null) {
   if (!quem?.vivo || quem.idade < 10) return;
-  mundo.feitos.push({ id: novoId(mundo), quemId: quem.id, paraId, ano: mundo.ano, valor, alcance: 0.15, texto });
+  mundo.feitos.push({ id: novoId(mundo), quemId: quem.id, paraId, ano: mundo.ano, valor, alcance: 0.15, texto, ...(ate ? { ate } : {}) });
 }
 
 /** Uma vez por mês: a notícia corre de boca em boca, e a fama de cada um se refaz. */
 export function correrABoca(mundo) {
   const novoAno = mundo.dia === 0;
+  mundo.feitos = mundo.feitos.filter((f) => !f.ate || mundo.diaTotal < f.ate); // o que só se comenta por um tempo
   for (const f of mundo.feitos) {
     f.alcance = Math.round((f.alcance + (1 - f.alcance) * 0.3) * 100) / 100;
     if (novoAno) f.valor = Math.round(f.valor * ESFRIA_POR_ANO * 10) / 10;
