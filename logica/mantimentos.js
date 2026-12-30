@@ -9,7 +9,7 @@ const NOMES = {
 /** Com que pressa se come cada coisa. */
 const PRESSA = { leite: 8, ovos: 8, hortalicas: 4, peixe: 3, frutos: 3, carne: 2, grao: 1, defumado: 0.4 };
 /** Quanto se perde por dia de cada coisa guardada. O sal segura o peixe e a carne; a fumaça segura mais. */
-const ESTRAGA = { leite: 0.007, ovos: 0.007, hortalicas: 0.004, peixe: 0.006, frutos: 0.004, carne: 0.005, grao: 0.0008, defumado: 0.0003 };
+const ESTRAGA = { leite: 0.007, ovos: 0.007, hortalicas: 0.004, peixe: 0.006, frutos: 0.004, carne: 0.005, grao: 0.0008, defumado: 0 };
 const DE_ONDE = { pesca: 'peixe', caca: 'carne', carne: 'carne', coleta: 'frutos', leite: 'leite', horta: 'hortalicas', ovos: 'ovos', comprada: 'grao' };
 
 export const semMantimentos = () => Object.fromEntries(Object.keys(PRESSA).map((t) => [t, 0]));
@@ -33,7 +33,8 @@ export function estragar(mundo) {
     perdido += m[tipo] * taxa;
     m[tipo] *= 1 - taxa;
   }
-  return total > 0 ? perdido / total : 0;
+  const exposto = total - mundo.recursos.defumado; // o que está no gancho não se perde
+  return exposto > 0 ? Math.min(1, perdido / exposto) : 0;
 }
 
 /** No fim do dia: o que se comeu sai dos tipos, primeiro do que não dura. */

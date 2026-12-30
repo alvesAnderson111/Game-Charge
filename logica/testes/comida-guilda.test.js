@@ -4,6 +4,7 @@ import { avancarAnos, avancarDias, carregar, comidaPorTipo, comidaTotal, consumo
 import { PROJETOS, tamanhoDoCampo } from '../construcao.js';
 import { colheitaNecessaria, folga, metaDeDias, porcao, vontadeDeFilhos } from '../fartura.js';
 import { ARTE, cuidarDaGuilda } from '../guilda.js';
+import { acertarMantimentos, estragar } from '../mantimentos.js';
 import { escolherDescanso, vigorDaTerra } from '../lavoura.js';
 import { correrABoca } from '../favores.js';
 import { conferir, novo, terreno } from './apoio.js';
@@ -157,4 +158,23 @@ test('o mundo da versão 10 continua, com a mesma comida e o mesmo livro', () =>
   assert.equal(comidaPorTipo(mundo)[0].tipo, 'grao');
   avancarDias(mundo, 400);
   conferir(mundo);
+});
+
+test('defumado não estraga nem vira grão', () => {
+  const mundo = copia();
+  for (const c of mundo.construcoes) if (c.tipo === 'casa') c.despensa = 0;
+  mundo.recursos.comida = 500;
+  mundo.recursos.defumado = 1000;
+  for (const tipo of Object.keys(mundo.mantimentos)) mundo.mantimentos[tipo] = { peixe: 500, defumado: 1000 }[tipo] ?? 0;
+  mundo.recursos.comida *= 1 - estragar(mundo);
+  acertarMantimentos(mundo);
+  assert.equal(Math.round(mundo.mantimentos.defumado), 1000);
+  assert.ok(mundo.mantimentos.peixe < 500 && mundo.mantimentos.grao < 1e-6);
+});
+
+test('uma vila de dois campos não esgota a terra', () => {
+  const mundo = novo(1, { configuracao: { populacao: { casaisIniciais: 1, fertilidade: 0 }, chegadas: { ativas: false } } });
+  avancarAnos(mundo, 8);
+  assert.ok(mundo.campos.length < 3);
+  for (const c of mundo.campos) assert.equal(vigorDaTerra(c), 1);
 });

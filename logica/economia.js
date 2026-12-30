@@ -78,7 +78,8 @@ export function planejarCampos(mundo) {
   const descansam = escolherDescanso(mundo, plantar);
   for (const campo of mundo.campos) {
     const descansa = descansam.has(campo);
-    campo.semDescanso = descansa ? 0 : campo.semDescanso + 1;
+    // Com um ou dois campos não há como revezar: descansa-se um canto de cada, e a terra não se esgota.
+    campo.semDescanso = descansa ? 0 : mundo.campos.length < 3 ? 1 : campo.semDescanso + 1;
     Object.assign(campo, TERRA_NUA, { estagio: descansa ? 'pousio' : 'preparo' });
   }
 }
