@@ -66,7 +66,7 @@ export function criarEnfeites(t, terreno) {
       o.scale.setScalar(1); espantalho.count = 0;
       for (const f of mundo.campos) if (['broto', 'verde', 'maduro'].includes(f.estagio) && espantalho.count < 120) { const x = f.x + f.largura / 2, y = f.y + f.altura / 2; o.position.set(x - N / 2, terreno.altura(x, y), y - N / 2); o.rotation.y = 0.5 + sorte(f.id, 9) * 0.6; o.updateMatrix(); espantalho.setMatrixAt(espantalho.count++, o.matrix); }
       brilho.count = 0; o.rotation.y = 0;
-      for (const b of mundo.construcoes) if (b.estado === 'pronta' && ['casa', 'oficina', 'igreja', 'forno', 'tecelagem'].includes(b.tipo) && brilho.count < 400) {
+      for (const b of mundo.construcoes) if (b.estado === 'pronta' && ['casa', 'oficina', 'igreja', 'forno', 'tecelagem', 'defumadouro'].includes(b.tipo) && brilho.count < 400) {
         const [i, j] = [[0, 1], [-1, 0], [0, -1], [1, 0]][b.rotacao || 0], x = b.x + b.largura / 2 + i * 0.75, y = b.y + b.altura / 2 + j * 0.75;
         o.position.set(x - N / 2, terreno.altura(x, y) + 0.05, y - N / 2); o.updateMatrix(); donos[brilho.count] = b.id; brilho.setMatrixAt(brilho.count++, o.matrix);
       }

@@ -10,6 +10,7 @@ import { criarPessoas } from './pessoas.js';
 import { criarAnimais } from './animais.js';
 import { criarClima } from './clima.js';
 import { criarMercador } from './mercador.js';
+import { criarQuintal, canteiros } from './quintal.js';
 import { criarEstoque } from './estoque.js';
 import { criarEnfeites } from './enfeites.js';
 import { criarRio } from './rio.js';
@@ -32,7 +33,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   const terreno = criarTerreno(dadosTerreno, relevoFino);
   const caminhos = criarCaminhos(terreno), plantas = criarPlantas(terreno), ervas = criarErvas(terreno), jazidas = criarJazidas(terreno), tumulos = criarTumulos(terreno), pranchas = criarPranchas(terreno, caminhos);
   const arvores = criarArvores(dadosTerreno, terreno), construcoes = criarConstrucoes(terreno), pessoas = criarPessoas(terreno, caminhos), animais = criarAnimais(terreno, caminhos);
-  const clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), estoque = criarEstoque(terreno), rio = criarRio(terreno);
+  const quintal = criarQuintal(terreno), clima = criarClima(), mercador = criarMercador(terreno, caminhos), enfeites = criarEnfeites(dadosTerreno, terreno), estoque = criarEstoque(terreno), rio = criarRio(terreno);
   pessoas.aoTracar = pranchas.cruzar; pessoas.mata = arvores; pessoas.rebanho = animais; pessoas.estoque = estoque; pessoas.roca = plantas; pessoas.ervas = ervas; pessoas.jazidas = jazidas; pessoas.tumulos = tumulos;
   // cada barulho nasce de algo que aconteceu na cena, e enfraquece longe do centro da vista
   const soar = (nome, p) => {
@@ -48,7 +49,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   };
   pessoas.aoPisar = animais.aoPisar = mercador.aoPisar = pisar;
   pessoas.aoBater = construcoes.aoBater = soar; animais.aoBerrar = soar; arvores.aoCair = (p) => soar('arvore', p); clima.aoTrovejar = (forca, atraso) => s.aoSoar?.('trovao', forca, 0, atraso);
-  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, ervas.grupo, jazidas.grupo, tumulos.grupo, pranchas.grupo, estoque.grupo);
+  cena.add(terreno.grupo, arvores.grupo, construcoes.grupo, pessoas.grupo, animais.grupo, clima.grupo, mercador.grupo, enfeites.grupo, rio.grupo, plantas.grupo, ervas.grupo, jazidas.grupo, tumulos.grupo, pranchas.grupo, estoque.grupo, quintal.grupo);
   const ceu = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(); luz.castShadow = true;
   luz.shadow.mapSize.set(2048, 2048); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.06;
   cena.add(ceu, luz, luz.target);
@@ -62,8 +63,8 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   function atualizar(mundo) {
     predios = mundo.construcoes; calcada = new Set(mundo.caminhos.filter((c) => c.uso === 3).map((c) => c.y * 192 + c.x)); madeiraEm = (x, y) => (mundo.madeira || dadosTerreno.madeira)[(y | 0) * 192 + (x | 0)];
     s.progresso = mundo.progressoAno;
-    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo); ervas.atualizar(mundo); jazidas.atualizar(mundo); tumulos.atualizar(mundo);
-    estoque.atualizar(mundo); const mudou = caminhos.atualizar(mundo, [...estoque.solidos, ...jazidas.solidos, ...tumulos.solidos]); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();
+    terreno.pintarUso(mundo); arvores.atualizar(mundo); construcoes.atualizar(mundo); plantas.atualizar(mundo); ervas.atualizar(mundo); jazidas.atualizar(mundo); tumulos.atualizar(mundo); quintal.atualizar(mundo);
+    estoque.atualizar(mundo); const mudou = caminhos.atualizar(mundo, [...estoque.solidos, ...jazidas.solidos, ...tumulos.solidos], canteiros(mundo)); pessoas.atualizar(mundo, mudou); animais.atualizar(mundo); clima.atualizar(mundo); mercador.atualizar(mundo); enfeites.atualizar(mundo); rio.atualizar(mundo); if (mudou) pranchas.limpar();
   }
 
   let n = 0;
@@ -118,7 +119,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
       if (madeiraEm(x, y) > 30) mata += 1 / 40;
     }
     // lareira: a de cada casa acesa; no frio ela queima o dia todo
-    for (const b of predios) if (b.estado === 'pronta' && ['casa', 'oficina', 'forno', 'tecelagem'].includes(b.tipo)) {
+    for (const b of predios) if (b.estado === 'pronta' && ['casa', 'oficina', 'forno', 'tecelagem', 'defumadouro'].includes(b.tipo)) {
       const d = Math.hypot(b.x + 1 - cx, b.y + 1 - cy); if (d < raio) lareira = Math.max(lareira, Math.max(lampiao(b.id, s.hora, comum.uNoite.value), 0.6 * comum.uGelo.value) * (1 - d / raio * 0.7));
     }
     const noite = comum.uNoite.value, quente = 1 - comum.uGelo.value, calma = 1 - Math.max(e.chuva, e.neve);

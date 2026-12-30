@@ -5,6 +5,7 @@ import * as THREE from './lib/three.module.js';
 import { materialNeve } from './neve.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { POSTOS } from './oficios.js';
+import { lugarDaHorta, lugarDoPoleiro } from './quintal.js';
 import { NOME_DA_ERVA } from './ervas.js';
 import { GESTOS, LEVAR, FERRAMENTA, DURA, DIZER, agachar, gestoDe, nomeDaCarga } from './gestos.js';
 
@@ -14,7 +15,7 @@ const PASSO = 2.1;   // celulas por segundo
 const VELORIO = 16;      // segundos de despedida a beira do tumulo, mesmo que a simulacao ja tenha seguido
 const AO_LADO = 0.17;   // meia distancia entre os dois de uma briga, em cada eixo
 const BRIGA = new Set(['discutir', 'brigar', 'fazer_as_pazes']), ENCONTRO = 14;   // a dupla fica ao menos estes segundos frente a frente
-const DO_OFICIO = { moer: 'moinho', assar: 'forno', tecer: 'tecelagem' };   // atividade e onde ela acontece
+const DO_OFICIO = { moer: 'moinho', assar: 'forno', tecer: 'tecelagem', defumar: 'defumadouro' };   // atividade e onde ela acontece
 const LARGAR = 1.8;  // segundos abaixado para por a carga na pilha
 const B = '#ffffff', PAU = '#b98a55', ACO = '#aab4bd';
 const cil = (r0, r1, a, cor, x, y, z, rx = 0, rz = 0) => peca(new THREE.CylinderGeometry(r0, r1, a, 8), cor, x, y, z, 0, rx, rz);
@@ -38,6 +39,9 @@ const NA_MAO = {
   pa: () => [caixa(0.024, 0.024, 0.52, PAU, 0, -0.012, 0.14), caixa(0.12, 0.014, 0.14, '#e0b06a', 0, -0.012, 0.46)], paComPao: () => [caixa(0.024, 0.024, 0.52, PAU, 0, -0.012, 0.14), caixa(0.12, 0.014, 0.14, '#e0b06a', 0, -0.012, 0.46), peca(new THREE.SphereGeometry(0.05, 7, 5).scale(1.1, 0.75, 1.2), '#dba052', 0, 0.02, 0.46)],
   lancadeira: () => [caixa(0.05, 0.025, 0.11, '#e0b06a', 0, -0.02, 0.03), caixa(0.03, 0.03, 0.06, '#c9453b', 0, -0.015, 0.03)], tesoura: () => [caixa(0.014, 0.03, 0.13, ACO, 0.012, -0.02, 0.09, 0.12), caixa(0.014, 0.03, 0.13, ACO, -0.012, -0.02, 0.09, -0.12), caixa(0.05, 0.03, 0.03, '#5a5f66', 0, -0.02, 0)],
   fuso: () => [caixa(0.006, 0.15, 0.006, '#f4eeda', 0, -0.16, 0.02), caixa(0.016, 0.13, 0.016, PAU, 0, -0.27, 0.02), cil(0.034, 0.034, 0.016, '#b8654a', 0, -0.25, 0.02), cil(0.022, 0.03, 0.05, '#f4eeda', 0, -0.21, 0.02)], roca: () => [caixa(0.02, 0.02, 0.26, PAU, 0, -0.01, 0.06), peca(new THREE.DodecahedronGeometry(0.055, 0), '#f7f1e0', 0, 0, 0.19)],
+  regador: () => [cil(0.052, 0.058, 0.09, '#7c8691', 0, -0.08, 0.01), caixa(0.02, 0.02, 0.13, '#94a1ac', 0, -0.075, 0.1, 0, -0.5), caixa(0.045, 0.045, 0.02, '#aab4bd', 0, -0.045, 0.165), ...[-0.02, 0.02].map((x) => caixa(0.008, 0.09, 0.008, '#8fd6e8', x, -0.15, 0.19))], cenoura: () => [peca(new THREE.ConeGeometry(0.026, 0.11, 6), '#ee7f2c', 0, -0.05, 0.04, 0, Math.PI), ...[-1, 0, 1].map((d) => caixa(0.012, 0.07, 0.012, '#5a9f4c', d * 0.012, 0.0, 0.04, 0, 0, -d * 0.4))],
+  ovos: () => [cil(0.08, 0.06, 0.07, '#b07a42', 0, -0.06, 0.03), ...[0, 1, 2, 3].map((i) => peca(new THREE.SphereGeometry(0.026, 6, 5), i % 2 ? '#f4e2c8' : '#fbf7ea', Math.cos(i * 1.57) * 0.035, -0.02, 0.03 + Math.sin(i * 1.57) * 0.035))], abano: () => [caixa(0.018, 0.018, 0.1, PAU, 0, -0.01, 0.03), caixa(0.13, 0.014, 0.11, '#d8ab43', 0, -0.01, 0.13), caixa(0.13, 0.016, 0.02, '#a8702e', 0, -0.01, 0.13)],
+  peixe: () => [peca(new THREE.SphereGeometry(0.04, 7, 5).scale(0.6, 0.9, 2), '#9fb6c4', 0, -0.03, 0.09), caixa(0.015, 0.08, 0.035, '#7f97a8', 0, -0.07, 0.0), caixa(0.05, 0.02, 0.11, '#dfe8ea', 0, -0.065, 0.09)],
   colher: () => [caixa(0.014, 0.014, 0.11, PAU, 0, -0.01, 0.04), caixa(0.03, 0.02, 0.035, PAU, 0, -0.015, 0.1)],
 };
 // parado no chao, a frente de quem trabalha
@@ -70,6 +74,9 @@ export function criarPessoas(terreno, caminhos) {
     cFarinha: [cil(0.09, 0.105, 0.19, '#f4eeda', 0, 0.2, 0.19), cil(0.05, 0.03, 0.05, '#e2d8bd', 0, 0.32, 0.19), caixa(0.1, 0.05, 0.012, '#3f6fc4', 0, 0.18, 0.29)],
     cPao: [cil(0.115, 0.085, 0.1, '#b07a42', 0, 0.175, 0.19), ...[0, 1, 2, 3].map((i) => peca(new THREE.SphereGeometry(0.052, 7, 5).scale(1.2, 0.8, 1), i % 2 ? '#c98238' : '#dba052', i < 3 ? Math.cos(i * 2.1) * 0.055 : 0, i < 3 ? 0.235 : 0.275, 0.19 + (i < 3 ? Math.sin(i * 2.1) * 0.055 : 0), i))],
     cLa: [[0, 0.2, 0.2, 0.12], [0.09, 0.19, 0.18, 0.08], [-0.09, 0.19, 0.18, 0.08], [0.02, 0.28, 0.18, 0.075]].map(([x, y, z, r], i) => peca(new THREE.DodecahedronGeometry(r, 0), i % 2 ? '#e2d8c0' : '#f7f1e0', x, y, z, i)),
+    // fieira de peixes na vara, segura ao lado do corpo; e cesto do que ja foi defumado
+    cPeixe: [caixa(0.02, 0.02, 0.36, PAU, 0.15, 0.2, 0.08), ...[-0.05, 0.02, 0.09, 0.16, 0.23].flatMap((z, i) => [peca(new THREE.SphereGeometry(0.036, 7, 5).scale(0.5, 1.9, 0.85), i % 2 ? '#8fa9ba' : '#b4c7d0', 0.15, 0.12, z), caixa(0.012, 0.03, 0.05, '#7f97a8', 0.15, 0.03, z)])],
+    cDefumado: [cil(0.11, 0.08, 0.11, '#b07a42', 0, 0.18, 0.19), ...[0, 1, 2, 3].map((i) => peca(new THREE.SphereGeometry(0.036, 6, 5).scale(0.6, 1.9, 0.9), i % 2 ? '#c98a4b' : '#a8643c', -0.06 + i * 0.04, 0.27, 0.19 + (i % 2) * 0.03, 0, 0, (i - 1.5) * 0.25))],
     cRoupa: ['#c9453b', '#f4eeda', '#3f6fc4', '#e0a030'].map((k, i) => caixa(0.22 - i % 2 * 0.02, 0.045, 0.15, k, 0, 0.13 + i * 0.045, 0.19)),
     // seguro com as duas maos, a frente
     f_sacoCheio: [cil(0.07, 0.095, 0.2, '#d9c08a', 0, 0.3, 0.21, 0.9), cil(0.04, 0.065, 0.05, '#c7a868', 0, 0.225, 0.305, 0.9)], f_peneira: [cil(0.115, 0.115, 0.045, '#b07a42', 0, 0.235, 0.22), cil(0.098, 0.098, 0.05, '#f4eeda', 0, 0.237, 0.22)],
@@ -182,10 +189,19 @@ export function criarPessoas(terreno, caminhos) {
       // da o preparo na porta e entra para cuidar de quem esta de cama
       case 'tratar': { const b = perto(t.x, t.y, ['casa']); if (!b) break; v.doente = lista.find((q) => q.casaId === b.id && q.id !== p.id && (q.atividade === 'de_cama' || q.doenca))?.nome; if (v.vez % 2) { v.dentro = true; return caminhos.porta(b); } const e = caminhos.encostar(b, s, true, 0.3); if (e) return e; break; }
       // cada oficio tem dois lugares, e quem trabalha alterna entre eles
-      case 'moer': case 'assar': case 'tecer': {
+      case 'moer': case 'assar': case 'tecer': case 'defumar': {
         const tipo = DO_OFICIO[t.atividade], b = perto(t.x, t.y, [tipo]); if (!b) break;
         const vez = lista.filter((q) => q.atividade === t.atividade && q.id < p.id && vidas.get(q.id)?.t?.atividade === t.atividade).length; v.lado = (v.vez + vez) % 2; const [x, z, ox, oz] = POSTOS[tipo][v.lado], m = caminhos.noMapa(b, x + (vez / 2 | 0) * 0.3, z);
         return { ...m, olha: caminhos.noMapa(b, ox, oz) };
+      }
+      case 'cuidar_da_horta': {
+        const c = casas.get(p.casaId), b = c?.horta ? c : perto(t.x, t.y, ['casa'], 1.6); v.horta = b?.horta?.fase | 0; if (!b?.horta) break; const h = lugarDaHorta(b), g = (s - 0.5) * 0.5, q = { x: h.px + (h.l > h.p ? g : 0), y: h.py + (h.l > h.p ? 0 : g) };
+        if (caminhos.bloqueado(q.x, q.y)) break; return { ...q, olha: { x: h.x + q.x - h.px, y: h.y + q.y - h.py } };
+      }
+      case 'cuidar_das_galinhas': {
+        const c = casas.get(p.casaId), b = c?.galinhas >= 1 ? c : perto(t.x, t.y, ['casa'], 1.6); v.lado = (v.vez + p.id) % 2; v.terreiro = b?.id; if (!(b?.galinhas >= 1)) break; const h = lugarDoPoleiro(b), cx = b.x + 1, cy = b.y + 1;
+        // ao lado do poleiro, do lado de fora da casa
+        for (const [d, g] of [[0.45, 0], [0.45, 0.6], [0.45, -0.6], [0.6, 1.1], [0.6, -1.1]]) { const w = Math.atan2(h.y - cy, h.x - cx) + g, q = { x: h.x + Math.cos(w) * d, y: h.y + Math.sin(w) * d }; if (!caminhos.bloqueado(q.x, q.y)) return { ...q, olha: v.lado ? h : { x: q.x + Math.cos(w), y: q.y + Math.sin(w) } }; } break;
       }
       case 'tosquiar': {
         const b = eu.rebanho?.perto(t.x, t.y, true, 40, Math.floor(s * 5), (q) => q.especie === 'ovelhas' && !(q.tosada > 0) && !(q.cuidado > 3)); if (!b) return roda(t.x, t.y, 1); v.bicho = b; b.cuidado = 12;
@@ -257,7 +273,7 @@ export function criarPessoas(terreno, caminhos) {
       if (p.atividade === 'de_cama') return 'de cama';
       if (v.etapa === 'casa') return v.rota || v.espera ? 'voltando para casa' : v.hora > 20.5 || v.hora < 6 ? 'dormindo' : 'dentro de casa';
       if (v.etapa === 'leva' || v.etapa === 'larga') {
-        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
+        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
         return v.etapa === 'leva' ? `levando ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.levou)}`;
       }
       const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva, jazida: v.jazida }) : g;
@@ -267,13 +283,14 @@ export function criarPessoas(terreno, caminhos) {
       if (v.t.com != null) { const com = outro ? ` com ${outro}` : ''; if (v.t.atividade === 'fazer_as_pazes') return v.rota || v.espera ? `indo fazer as pazes${com}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para fazer as pazes` : `fazendo as pazes${com}`; }
       if (v.t.com != null) return v.rota || v.espera ? `indo tirar satisfação${outro ? ` com ${outro}` : ''}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para tirar satisfação` : `${v.t.atividade === 'brigar' ? 'brigando' : 'discutindo'}${outro ? ` com ${outro}` : ''}`;
       if (['enterrar', 'visitar_tumulo'].includes(v.t.atividade)) { const quem = v.tumulo ? ` de ${v.tumulo}` : ''; return v.t.atividade === 'enterrar' ? (v.rota || v.espera ? `indo ao enterro${quem}` : `despedindo-se${quem}`) : v.rota || v.espera ? 'indo ao cemitério' : `visitando o túmulo${quem}`; }
+      if (v.t.atividade === 'cuidar_da_horta' && !v.rota) return { arar: 'revirando a terra da horta', capinar: 'limpando a horta' }[v.gesto] || fala || 'cuidando da horta';
       if (['trocar', 'pedir_ajuda', 'cuidar_de_vizinho'].includes(v.t.atividade)) {
         const vizinho = lista.find((q) => q.id === v.t.quem)?.nome || (v.t.atividade === 'cuidar_de_vizinho' && v.doente) || null, indo = v.rota || v.espera, a = v.t.atividade;
         return a === 'trocar' ? `${indo ? 'indo fazer uma troca' : 'fazendo uma troca'} com ${vizinho || 'a família vizinha'}` : a === 'pedir_ajuda' ? `${indo ? 'indo pedir' : 'pedindo'} ajuda a ${vizinho || 'uma família vizinha'}` : `${indo ? 'indo cuidar' : 'cuidando'} de ${vizinho || 'um vizinho doente'}`;
       }
       if (v.t.atividade === 'tratar') return `${v.rota || v.espera ? 'indo cuidar' : v.dentro ? 'cuidando' : 'preparando o remédio'} ${v.dentro || v.rota || v.espera ? 'de' : 'para'} ${v.doente || 'quem está doente'}`;
       const NOME = { visitar: 'visitando alguém', pescar: 'pescando', cacar: 'caçando', pastorear: 'pastoreando', rezar: 'rezando', descansar: 'descansando', brincar: 'brincando', carregar: `buscando ${nomeDaCarga(v.t.carga)} para a obra`, guardar: `arrumando ${nomeDaCarga(v.t.carga || 'as coisas')} para guardar`, buscar_lenha: 'buscando lenha', buscar_comida: 'buscando comida', buscar_pao: 'pegando pão no forno', recolher: 'recolhendo os feixes da colheita', banho: 'tomando banho na sauna', em_casa: 'em casa' };
-      const IDA = { moer: 'indo para o moinho', assar: 'indo para o forno', tecer: 'indo para a tecelagem', tosquiar: 'indo tosquiar as ovelhas', buscar_pao: 'indo buscar pão', quebrar_pedra: v.t.carga === 'minerio' ? 'indo buscar minério no brejo' : 'indo para a pedreira', colher_ervas: 'procurando ervas', preparar_remedios: 'indo preparar remédios', cortar_lenha: 'indo cortar lenha', lavrar: 'indo para a lavoura', cuidar_animais: 'indo cuidar dos animais', construir: 'indo para a obra', fabricar: 'indo para a oficina', pescar: 'indo pescar', cacar: 'atrás da caça', coletar: 'andando pela mata', em_casa: 'em casa', pastorear: 'andando com o rebanho', rezar: 'indo rezar', visitar: 'indo visitar alguém', aprender: 'indo estudar', comerciar: 'indo ver o mercador', buscar_agua: 'indo buscar água', banho: 'indo para a sauna', recolher: 'indo buscar os feixes no campo' };
+      const IDA = { cuidar_da_horta: 'indo cuidar da horta', cuidar_das_galinhas: 'indo cuidar das galinhas', defumar: 'indo para o defumadouro', moer: 'indo para o moinho', assar: 'indo para o forno', tecer: 'indo para a tecelagem', tosquiar: 'indo tosquiar as ovelhas', buscar_pao: 'indo buscar pão', quebrar_pedra: v.t.carga === 'minerio' ? 'indo buscar minério no brejo' : 'indo para a pedreira', colher_ervas: 'procurando ervas', preparar_remedios: 'indo preparar remédios', cortar_lenha: 'indo cortar lenha', lavrar: 'indo para a lavoura', cuidar_animais: 'indo cuidar dos animais', construir: 'indo para a obra', fabricar: 'indo para a oficina', pescar: 'indo pescar', cacar: 'atrás da caça', coletar: 'andando pela mata', em_casa: 'em casa', pastorear: 'andando com o rebanho', rezar: 'indo rezar', visitar: 'indo visitar alguém', aprender: 'indo estudar', comerciar: 'indo ver o mercador', buscar_agua: 'indo buscar água', banho: 'indo para a sauna', recolher: 'indo buscar os feixes no campo' };
       return v.rota ? IDA[v.t.atividade] || NOME[v.t.atividade] || fala || null : NOME[v.t.atividade] || fala || ({ buscar_agua: 'buscando água', cortar_lenha: 'cortando lenha' })[v.t.atividade] || null;
     },
     quadro(hora, tempo, dt) {
@@ -339,12 +356,13 @@ export function criarPessoas(terreno, caminhos) {
               if (caminhos.bloqueado(x, y)) { x = v.x; y = v.y; } andando = r > 0.1; v.giro = Math.atan2(Math.cos(a), Math.cos(a * 0.7) * 0.4); pose.d = 1.6 + balanco * 0.8; pose.e = 1.6 - balanco * 0.8; pose.perna = null; v.gesto = null;
             } else {
               const b = casas.get(t.obra);
-              gesto = v.gesto = gestoDe(t.atividade, { campo: campos.get(t.campo)?.estagio, vez: Math.floor(v.tempo / 9) + v.vez, bicho: v.bicho?.especie, caida: !!v.caida, poco: v.poco, lado: v.lado, crianca, faseDaObra: b?.estado === 'obra' ? b.fase || 1 : 2 });
+              gesto = v.gesto = gestoDe(t.atividade, { campo: campos.get(t.campo)?.estagio, vez: Math.floor(v.tempo / 9) + v.vez, bicho: v.bicho?.especie, caida: !!v.caida, poco: v.poco, lado: v.lado, horta: v.horta, crianca, faseDaObra: b?.estado === 'obra' ? b.fase || 1 : 2 });
               Object.assign(pose, GESTOS[gesto](v.tempo + s * 3, s));
+              if (gesto === 'darMilho') this.rebanho?.chamar(v.terreiro, v.x + Math.sin(v.giro) * 0.55, v.y + Math.cos(v.giro) * 0.55);
               if (t.atividade === 'assar') { x += Math.sin(v.giro) * pose.vai; y += Math.cos(v.giro) * pose.vai; }
               if (t.atividade === 'cacar' || t.atividade === 'pastorear') mirar(v, v.vai?.olha);
               // muda de lugar de vez em quando: outra leira, outro bicho, outro pe de fruta
-              const troca = { lavrar: 9, coletar: 7.5, cuidar_animais: 18, pastorear: 9, cacar: 13, construir: 27, colher_ervas: 9, tratar: 7, cuidar_de_vizinho: 7, moer: 13, assar: 13, tecer: 16, tosquiar: 14 }[t.atividade];
+              const troca = { lavrar: 9, coletar: 7.5, cuidar_animais: 18, pastorear: 9, cacar: 13, construir: 27, colher_ervas: 9, tratar: 7, cuidar_de_vizinho: 7, moer: 13, assar: 13, tecer: 16, tosquiar: 14, defumar: 13, cuidar_da_horta: 11, cuidar_das_galinhas: 10 }[t.atividade];
               if (troca && v.tempo > troca + s * 3 && !(dura && feito > dura - 4)) { if (t.atividade === 'tosquiar' && v.bicho) v.bicho.tosada = 300; v.vez++; v.feito = feito; v.tempo = 0; pedir(v, p); }
             }
           }

@@ -15,6 +15,7 @@ const LUGARES = {
   sauna: { nome: 'Sauna', texto: 'Casa de banho a vapor, como nas aldeias do norte.', oficio: null },
   moinho: { nome: 'Moinho', texto: 'O rio gira a roda, e a roda gira a pedra que faz do grão farinha.', oficio: 'moleiro' },
   forno: { nome: 'Forno', texto: 'Onde a farinha vira pão para a vila.', oficio: 'padeiro' },
+  defumadouro: { nome: 'Defumadouro', texto: 'A fumaça seca o peixe e a carne, que assim duram até o inverno acabar.', oficio: null },
   tecelagem: { nome: 'Tecelagem', texto: 'A lã das ovelhas vira fio no fuso e pano no tear.', oficio: 'tecelao' },
   salao: { nome: 'Salão', texto: 'A casa comprida onde a vila se reúne, ouve histórias e festeja.', oficio: null },
 };
@@ -38,6 +39,8 @@ export function dadosDaCasa(mundo, id) {
       if (come && b.despensa != null) d.despensa.push(`Comida para ${dias(b.despensa / come)}`);
       if (b.lenha != null) d.despensa.push(`Lenha: ${nivel(b.lenha, 2, 7)}`);
       if (b.agua != null) d.despensa.push(`Água: ${nivel(b.agua, 2, 6)}`);
+      if (b.horta) d.despensa.push(`Horta: ${['terra preparada', 'brotando', 'crescendo', 'pronta para colher'][b.horta.fase | 0]}`);
+      if (b.galinhas >= 1) d.despensa.push(`Galinhas: ${Math.floor(b.galinhas)}`);
     } else if (b.estado === 'abandonada') d.texto = b.familia ? `Foi da família ${b.familia}. Outra família ainda pode ocupá-la.` : 'Está vazia. Outra família ainda pode ocupá-la.';
   } else {
     d.nome = b.ampliaId != null && b.estado === 'obra' ? `Ampliação do ${lugar.nome.toLowerCase()}` : lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
@@ -66,7 +69,7 @@ export function dadosDaCasa(mundo, id) {
     if (ferramentas != null) d.despensa.push(`Ferramentas prontas: ${Math.floor(typeof ferramentas === 'number' ? ferramentas : Object.values(ferramentas).reduce((s, v) => s + v, 0))}`);
     if (ferro != null) d.despensa.push(`Ferro: ${Math.floor(ferro)}`);
   }
-  const R = mundo.recursos, conta = { moinho: [['Farinha', R.farinha]], forno: [['Farinha', R.farinha], ['Pão', R.pao]], tecelagem: [['Lã', R.la], ['Roupas prontas', R.roupas]] }[b.tipo];
+  const R = mundo.recursos, conta = { moinho: [['Farinha', R.farinha]], forno: [['Farinha', R.farinha], ['Pão', R.pao]], tecelagem: [['Lã', R.la], ['Roupas prontas', R.roupas]], defumadouro: [['Rações defumadas', R.defumado]] }[b.tipo];
   if (conta && b.estado === 'pronta') for (const [nome, v] of conta) if (v != null) d.despensa.push(`${nome}: ${Math.floor(v)}`);
   // o que aconteceu neste lugar
   const vistos = new Set();
