@@ -11,6 +11,7 @@
 <canvas id="tela" aria-label="Vila em um fiorde da Noruega"></canvas>
 <header id="barra">
   <div id="data"><div id="ceu"></div><div><strong id="titulo">Carregando o vale</strong><span id="detalhe"></span></div></div>
+  <button type="button" id="chefe" title="Ver o chefe e onde ele está na vila" hidden></button>
   <div id="numeros"></div>
   <nav id="menus" aria-label="Menus">
     <a href="arvore.html" data-icone="arvore" title="Árvore das famílias" hidden><span>Famílias</span></a>
@@ -45,8 +46,19 @@ try {
   let temArvore = false;
   const cena = criarCena($('tela'), terreno, fino);
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
+  /** Abre a janela de alguem e a vista acompanha essa pessoa (ou a casa, se ela entrou) ate alguem mexer na vila ou trocar de janela. */
+  let seguida = null;
+  function localizar(id) { if (!ficha.abrir(id)) return; seguida = id; acompanhar(); cena.camera.ir({ vao: Math.min(9, cena.camera.vao) }); }
+  function acompanhar() {
+    if (seguida == null) return;
+    const p = cena.pessoas.onde.get(seguida), c = !p && fichaDe(mundo, seguida)?.casa, onde = p ? { x: p.x, z: p.z } : c && { x: c.x + 1 - terreno.largura / 2, z: c.y + 1 - terreno.altura / 2 }; if (!onde) return;
+    cena.camera.ir(onde);
+    if (innerWidth <= 620) cena.camera.mover(0, ($('barra').offsetHeight + $('ficha').offsetTop - innerHeight) / 2);   // no celular a janela cobre a parte de baixo
+  }
+  for (const n of ['pointerdown', 'wheel']) $('tela').addEventListener(n, () => { seguida = null; });
+  addEventListener('keydown', (e) => { if (/^(arrow|[wasd]$)/i.test(e.key)) seguida = null; });
   let coberta = false;                      // com um painel aberto a vila desenha menos
-  const barra = criarBarra({ aoAbrir: (sim) => { coberta = sim; }, existe: (pagina) => { if (pagina === 'arvore.html') temArvore = true; }, buscar: (id) => fichaDe(mundo, id), abrirPessoa: (id) => ficha.abrir(id) });
+  const barra = criarBarra({ aoAbrir: (sim) => { coberta = sim; }, existe: (pagina) => { if (pagina === 'arvore.html') temArvore = true; }, buscar: (id) => fichaDe(mundo, id), abrirPessoa: (id) => ficha.abrir(id), localizar });
   const som = criarSom(cena.ouvir, () => mundo.estacao); cena.estado.aoSoar = som.evento; cena.estado.aoPisar = som.passada;
   // o navegador so deixa tocar depois do primeiro toque na pagina; o volume escolhido fica guardado
   const PADRAO = { efeitos: 70, musica: 50 }; let tocou = false;
@@ -57,7 +69,7 @@ try {
 
   const ficha = criarFicha($('ficha'), {
     buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, arvore: () => temArvore,
-    aoAbrir: (o) => cena.escolher(o), aoFechar: () => cena.escolher(),
+    aoAbrir: (o) => { seguida = null; cena.escolher(o); }, aoFechar: () => { seguida = null; cena.escolher(); },
   });
   const mostrar = () => {
     cena.atualizar(mundo);
@@ -73,7 +85,7 @@ try {
     if (!o) ficha.fechar(); else if (o.mercador) ficha.abrirMercador(o.mercador); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
   });
   $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
-  window.cidade = { cena, som, barra, mundo, mostrar, parado: false };
+  window.cidade = { acompanhar, cena, som, barra, mundo, mostrar, parado: false };
   // 60 quadros por segundo quando a maquina aguenta; se ela sofre, primeiro as
   // sombras pulam quadros e depois tudo passa a 30
   let antes = performance.now(), espera = 13, media = 16, lento = 0;
@@ -89,7 +101,7 @@ try {
     if (agora - antes < (coberta ? 90 : espera) || window.cidade.parado) return;
     if (!coberta) ritmo(agora - antes);
     if (relogio.atualizar() > 0) mostrar();
-    cena.quadro(Math.min(0.1, (agora - antes) / 1000)); antes = agora;
+    acompanhar(); cena.quadro(Math.min(0.1, (agora - antes) / 1000)); antes = agora;
   });
 } catch (e) {
   $('titulo').textContent = 'Não foi possível abrir o vale';

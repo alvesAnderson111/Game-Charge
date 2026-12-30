@@ -38,7 +38,7 @@ const PAGINA = { 'cronica.html': 'Crônica do escriba', 'arvore.html': 'Árvore 
 const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 /** `aoAbrir` avisa quando um painel cobre a vila; `existe(pagina)` avisa quais paginas esta publicacao tem. */
-export function criarBarra({ aoAbrir, existe, buscar, abrirPessoa }) {
+export function criarBarra({ aoAbrir, existe, buscar, abrirPessoa, localizar }) {
   const $ = (id) => document.getElementById(id), tempo = icone('sol'), numeros = {};
   $('ceu').append(tempo);
   for (const b of document.querySelectorAll('#barra [data-icone]')) b.prepend(icone(b.dataset.icone));
@@ -99,16 +99,24 @@ export function criarBarra({ aoAbrir, existe, buscar, abrirPessoa }) {
     }));
   }
 
+  // quem chefia a vila fica sempre a vista; o clique mostra onde essa pessoa esta
+  let chefia = null; $('chefe').onclick = () => { if (chefia == null) return; fechar(); localizar(chefia); };
+  function mostrarChefe(chefe) {
+    const f = chefe && buscar(chefe.id); $('chefe').hidden = !f; document.body.classList.toggle('sem-chefe', !f);
+    if (!f) { chefia = null; return; } if (chefia === f.id) return; chefia = f.id;
+    const t = el('span'); t.append(el('small', '', 'Chefe da vila'), el('b', '', chefe.nome)); $('chefe').replaceChildren(retratoDe(f), t);
+  }
+
   return {
     abrir, fechar,
     atualizar(mundo) {
-      avisar(mundo.eventos);
+      avisar(mundo.eventos); mostrarChefe(mundo.chefe);
       $('titulo').textContent = mundo.mes ? `${mundo.diaDoMes === 1 ? '1º' : mundo.diaDoMes} de ${mundo.mes}, ano ${mundo.ano}` : `Ano ${mundo.ano}`;
       $('detalhe').textContent = [ESTACAO[mundo.estacao], TEMPO[mundo.tempo?.tipo], mundo.festa?.nome].filter(Boolean).join(', ');
       pintar(tempo, mundo.tempo?.tipo || 'sol');
       const n = mundo.pessoas.length, R = mundo.rebanho || {}, comida = comidaTotal(mundo), gasto = consumoDiario(mundo), dias = gasto ? Math.round(comida / gasto) : 0;
       const por = (k, v, dica) => { numeros[k].v.textContent = v; numeros[k].d.title = dica; };
-      por('gente', n, `${mundo.porte[0].toUpperCase()}${mundo.porte.slice(1)} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${mundo.chefe ? `, chefe: ${mundo.chefe.nome}` : ''}`);
+      por('gente', n, `${mundo.porte[0].toUpperCase()}${mundo.porte.slice(1)} com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`);
       por('comida', dias > 999 ? '999+ dias' : `${dias} ${dias === 1 ? 'dia' : 'dias'}`, `${inteiro.format(comida)} rações guardadas`);
       agora = [mundo, comida, dias]; listar(...agora);
       por('madeira', `${inteiro.format(mundo.recursos.madeira)} m³`, 'Madeira guardada pela vila');
