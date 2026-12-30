@@ -7,6 +7,8 @@ import { casaComEspaco, ocuparCasa } from './construcao.js';
 import {
   buscarPessoa, idade, idadeEmDias, indice, lotacao, nomeCompleto, novoId, primeiraVez, registrar,
 } from './estado.js';
+import { anotarDecisao } from './favores.js';
+import { casaisQueEsperam, folga, vontadeDeFilhos } from './fartura.js';
 import { adoecerSozinho } from './doencas.js';
 import { fraseDaMorte, morreHoje } from './mortes.js';
 import { perderTestemunha } from './memoria.js';
@@ -111,7 +113,7 @@ function nascer(mundo, mae) {
   }
 }
 
-function chanceDeParto(mundo, mulher) {
+function chanceDeParto(mundo, mulher, vontade) {
   if (mulher.sexo !== 'F' || mulher.conjugeId == null || mulher.casalSemFilhos) return 0;
   const anos = mulher.idade;
   const { primeiroFilho, ultimoFilho, filhoTardio, chanceTardia, fertilidade } = mundo.configuracao.populacao;
@@ -119,7 +121,7 @@ function chanceDeParto(mundo, mulher) {
   if (mulher.ultimoParto != null && mundo.diaTotal - mulher.ultimoParto < DIAS_ENTRE_PARTOS) return 0;
   const porIdade = anos > ultimoFilho ? chanceTardia : anos < 30 ? 0.36 : 0.36 - (anos - 30) * 0.028;
   const aperto = Math.max(0.15, 1 - lotacao(mundo) ** 3 * 0.75);
-  return (porIdade * mulher.vigor * aperto * (1 - mulher.fome * 0.8) * fertilidade) / DIAS_POR_ANO;
+  return (porIdade * mulher.vigor * aperto * vontade * (1 - mulher.fome * 0.8) * fertilidade) / DIAS_POR_ANO;
 }
 
 /** Nos primeiros anos da vila, a sorte guarda os fundadores. */
@@ -129,13 +131,14 @@ export function viverODia(mundo) {
   const falecidos = [];
   const partos = [];
   const guardado = protegido(mundo);
+  const vontade = vontadeDeFilhos(mundo);
   adoecerSozinho(mundo, guardado);
   for (const pessoa of mundo.pessoas) {
     if (idadeEmDias(mundo, pessoa) % DIAS_POR_ANO === 0) pessoa.idade = idade(mundo, pessoa);
     const causa = morreHoje(mundo, pessoa, guardado(pessoa));
     if (causa) falecidos.push([pessoa, causa]);
     else {
-      const parto = chanceDeParto(mundo, pessoa);
+      const parto = chanceDeParto(mundo, pessoa, vontade);
       if (parto > 0 && chance(mundo, parto)) partos.push(pessoa);
     }
   }
@@ -176,7 +179,7 @@ function sair(mundo, pessoa) {
   pessoa.imune = {};
   pessoa.lacos = [];
   pessoa.licoes = {};
-  Object.assign(pessoa, { mudando: [], missao: null, porque: null });
+  Object.assign(pessoa, { mudando: [], missao: null, porque: null, aprendendo: null, aula: null, comQuem: null });
   pessoa.rotina = null;
   mundo.pessoas = mundo.pessoas.filter((p) => p !== pessoa);
   mundo.mortos.push(pessoa);
@@ -271,13 +274,23 @@ export function formarCasais(mundo) {
   }
 }
 
+/** No começo do inverno cada casal olha a despensa e decide se é ano de ter filho. */
+export function pensarEmFilhos(mundo) {
+  for (const mae of casaisQueEsperam(mundo)) {
+    if (!chance(mundo, 0.4)) continue;
+    const pai = buscarPessoa(mundo, mae.conjugeId);
+    for (const p of [mae, pai]) anotarDecisao(mundo, p, 'Preferiu esperar para ter mais um filho', 'a comida guardada não dava para mais uma boca');
+  }
+}
+
 /** Uma vez por ano: famílias e forasteiros que chegam. */
 export function receberChegadas(mundo) {
   const { ativas, intervaloMedioAnos, forasteiros } = mundo.configuracao.chegadas;
   if (!ativas) return;
   const populacao = mundo.pessoas.length;
   const vazio = populacao < 8 && mundo.ano > 3;
-  if (!vazio && (mundo.fome > 0.2 || lotacao(mundo) >= 1)) return;
+  // De fora se vê que a mesa está curta: quem procura lugar passa adiante.
+  if (!vazio && (mundo.fome > 0.2 || folga(mundo) < 0.45 || lotacao(mundo) >= 1)) return;
   if (chance(mundo, vazio ? 0.5 : 1 / intervaloMedioAnos)) chegarFamilia(mundo);
 
   if (!forasteiros) return;

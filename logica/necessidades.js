@@ -4,9 +4,12 @@ import { acesso, capacidadeComum, comidaNoPatio, MADEIRA_NO_PATIO, origem } from
 import { lugaresLivres, semTumulo } from './cemiterio.js';
 import { podeAmpliar, terraLavrada } from './construcao.js';
 import { buscarConstrucao, casasProntas, indice, prontas } from './estado.js';
-import { comidaTotal, consumoDaCasa, consumoDiario, levarComida, levarLenha, podeBuscarComida, precisaDeLenha } from './despensa.js';
+import { diasGuardados, folga } from './fartura.js';
+import { consumoDaCasa, consumoDiario, levarComida, levarLenha, podeBuscarComida, precisaDeLenha } from './despensa.js';
+import { vontadeDeSede } from './guilda.js';
 import { memoriaDaVila } from './memoria.js';
 import { levarPao, querPao } from './padaria.js';
+import { servicoDoQuintal, servirNoQuintal, vontadeDeDefumar } from './quintal.js';
 import { semRoupa } from './tecelagem.js';
 import { margens, porta } from './passagem.js';
 import { chaoDoRebanho } from './rebanho.js';
@@ -74,6 +77,10 @@ export function escalarRecados(mundo) {
     if (podeBuscarComida(mundo, casa, consumoDaCasa(gente))) mandar('buscar_comida', 'comida', acesso(mundo, origem(mundo, 'comida')));
     if (querPao(mundo, casa, consumoDaCasa(gente))) mandar('buscar_pao', 'pao', porta(mundo, prontas(mundo, 'forno')[0]));
     if (precisaDeLenha(mundo, casa)) mandar('buscar_lenha', 'madeira', acesso(mundo, origem(mundo, 'madeira')));
+    const quintal = servicoDoQuintal(mundo, casa);
+    // Quem está numa obra não a larga por causa das galinhas.
+    const maos = quintal && livres.find((p) => p.obraId == null);
+    if (maos) maos.recado = { atividade: quintal, ...entrega };
   }
 }
 
@@ -89,7 +96,8 @@ export function cumprirRecados(mundo) {
       casa.agua = Math.min(AGUA_CHEIA, casa.agua + aguaPorDia(distancia, gente.length));
     } else if (p.atividade === 'buscar_comida') levarComida(mundo, casa, consumoDaCasa(gente));
     else if (p.atividade === 'buscar_pao') levarPao(mundo, p, casa, gente);
-    else levarLenha(mundo, casa);
+    else if (p.atividade === 'buscar_lenha') levarLenha(mundo, casa);
+    else servirNoQuintal(casa, p.atividade);
   }
   beber(mundo);
 }
@@ -103,6 +111,10 @@ function beber(mundo) {
   }
   for (const p of mundo.pessoas) p.sede = secas.has(p.casaId) ? Math.min(1, p.sede + 0.25) : Math.max(0, p.sede - 0.5);
 }
+
+const GUARDA_COMUM = 150; // dias de comida que a vila quer poder guardar além das despensas
+const DA_COMIDA = new Set(['pier', 'celeiro', 'armazem', 'defumadouro']);
+const PODE_ESPERAR = new Set(['guilda', 'sauna', 'salao', 'igreja', 'cemiterio', 'tecelagem', 'forno']);
 
 export const VONTADE_DE_CONSTRUIR = 50; // de 0 a 100; daqui para cima a vila começa a juntar material
 
@@ -139,15 +151,22 @@ export function faltasDaVila(mundo) {
       quantas(mundo, 'poco') ? 'Há fila no poço toda manhã. Decidimos cavar outro.' : 'Buscar água longe toma o dia de muita gente. Decidimos cavar um poço.');
   }
 
-  const diasDeComida = comidaTotal(mundo) / Math.max(1, consumoDiario(mundo));
-  if (quantas(mundo, 'pier') < 3) {
-    pedir('pier', porGente(mundo, 'pier', 8, 60) * (diasDeComida < 90 ? 1.4 : diasDeComida < 200 ? 1.1 : 0.9),
-      'Há peixe no rio e bocas em casa. Decidimos fazer um píer.');
+  // A fome que se vê chegando pesa mais do que tudo: 0 com a reserva em dia, 1 com os potes vazios.
+  const mesaCurta = Math.max(0, Math.min(1, 1.1 - folga(mundo)));
+  const medo = 1 + memoriaDaVila(mundo, 'fome') * 0.3;
+  if (quantas(mundo, 'pier') < 3 + Math.floor(populacao / 70)) {
+    pedir('pier', porGente(mundo, 'pier', 8, 60) * (0.85 + mesaCurta * 0.9), mesaCurta > 0.4 && quantas(mundo, 'pier')
+      ? `Há comida para uns ${Math.round(diasGuardados(mundo))} dias. O rio dá peixe o ano todo: decidimos fazer mais um píer.` : 'Há peixe no rio e bocas em casa. Decidimos fazer um píer.');
   }
 
+  // Onde guardar: conta-se o que há hoje e o que a vila precisa ter guardado depois da colheita.
+  const cabe = capacidadeComum(mundo);
+  const guardar = consumoDiario(mundo) * GUARDA_COMUM;
+  const semEspaco = guardar / cabe;
+  const cheio = Math.min(mundo.recursos.comida, guardar * 1.2) / cabe; // o que passa disso é sobra, e sobra se vende
   const patioCheio = Math.max(guarda.madeira / MADEIRA_NO_PATIO, guarda.comida / comidaNoPatio(mundo));
   if (populacao >= 5 && quantas(mundo, 'armazem') < 1 + Math.floor(populacao / 40)) {
-    pedir('armazem', Math.max(patioCheio * 80, porGente(mundo, 'armazem', 20, 100) * 0.95) * (1 + memoriaDaVila(mundo, 'fome') * 0.2),
+    pedir('armazem', Math.max(patioCheio * 80, cheio * 60, porGente(mundo, 'armazem', 20, 100) * 0.95) * medo,
       'A madeira e a comida já não cabem no pátio. Decidimos levantar um armazém.');
   }
 
@@ -181,9 +200,13 @@ export function faltasDaVila(mundo) {
     else pedir('cemiterio', 52 + esperando * 6, 'O cemitério não tem mais para onde crescer. Decidimos cercar outro.');
   }
 
-  const cheio = comidaTotal(mundo) / Math.max(1, capacidadeComum(mundo));
-  pedir('celeiro', (50 * terraLavrada(mundo)) / (15 * (1 + quantas(mundo, 'celeiro'))) * (cheio > 0.9 ? 1.25 : 0.9) * (1 + memoriaDaVila(mundo, 'fome') * 0.3),
-    'As colheitas cresceram. Decidimos levantar um celeiro.');
+  // Um celeiro vem quando a colheita não terá onde ficar, e antes disso se a lembrança da fome é forte.
+  pedir('celeiro', Math.max(semEspaco * 56, cheio * 65, (50 * terraLavrada(mundo)) / (15 * (1 + quantas(mundo, 'celeiro'))) * 0.9) * medo,
+    quantas(mundo, 'celeiro') ? 'O grão de um ano inteiro não cabe no que temos. Decidimos levantar mais um celeiro.' : 'As colheitas cresceram. Decidimos levantar um celeiro.');
+
+  if (!quantas(mundo, 'defumadouro')) {
+    pedir('defumadouro', vontadeDeDefumar(mundo) * medo, 'O peixe e a carne estragam antes de se comerem. Decidimos levantar um defumadouro.');
+  }
 
   const doentes = media(pessoas, (p) => (p.doenca ? 1 : 0));
   pedir('sauna', porGente(mundo, 'sauna', 25, 150) * (0.85 + doentes * 3 + media(pessoas, (p) => p.cansaco) / 300 + memoriaDaVila(mundo, 'doenca') * 0.3),
@@ -210,9 +233,15 @@ export function faltasDaVila(mundo) {
     pedir('salao', porGente(mundo, 'salao', 45, 999) * (0.8 + media(pessoas, (p) => p.solidao + p.tedio) / 250),
       'Já não cabemos todos em volta de uma lareira. Decidimos levantar um salão.');
   }
+  if (!quantas(mundo, 'guilda')) pedir('guilda', vontadeDeSede(mundo), 'Os mestres ensinam onde calha, no meio do serviço. Decidimos levantar uma casa para a guilda.');
   if (!quantas(mundo, 'igreja')) {
     pedir('igreja', porGente(mundo, 'igreja', 60, 999) * (0.6 + media(pessoas, (p) => p.tracos.devoto) / 125),
       'Os deuses pedem uma casa. Decidimos levantar um templo.');
+  }
+  // Com a mesa curta ninguém pensa em templo nem em salão: o que enche a panela passa na frente.
+  for (const falta of lista) {
+    if (DA_COMIDA.has(falta.tipo)) falta.vontade = limitar(falta.vontade * (1 + mesaCurta * 0.35));
+    else if (PODE_ESPERAR.has(falta.tipo)) falta.vontade = limitar(falta.vontade * (1 - mesaCurta * 0.6));
   }
   return lista.toSorted((a, b) => b.vontade - a.vontade);
 }
