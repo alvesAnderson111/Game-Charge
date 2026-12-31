@@ -514,11 +514,8 @@ export function planejarObras(mundo) {
   const podeCasa = esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 && pedraLivre >= PROJETOS.casa.pedra;
   const erguerCasa = () => podeCasa && iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
   mundo.plano = null;
-  // Um casal sem teto passa na frente da pedra para os mortos.
-  if (!podeCasa || emObra.length >= limite) {
-    cuidarDasEstatuas(mundo);
-    if (emObra.length >= limite) return;
-  }
+  // As estátuas vêm por último: só levam a pedra que nenhuma obra da vila está esperando.
+  if (emObra.length >= limite) return cuidarDasEstatuas(mundo);
   if (!emObra.some((c) => c.tipo === 'casa') && erguerCasa()) return;
   if (esposa && !podeCasa) {
     const { madeira, pedra, nome } = PROJETOS.casa;
@@ -527,7 +524,6 @@ export function planejarObras(mundo) {
       falta: { madeira: Math.ceil(Math.max(0, madeira * 0.5 - mundo.recursos.madeira)), pedra: Math.ceil(Math.max(0, pedra - pedraLivre)) },
     };
   }
-  if (podeCasa) cuidarDasEstatuas(mundo);
   // A vila escolhe a próxima obra pela vontade maior e só começa quando o material está junto.
   for (const { tipo, motivo, vontade, ampliaId, lado } of faltasDaVila(mundo)) {
     if (vontade < VONTADE_DE_CONSTRUIR) break;
@@ -548,7 +544,7 @@ export function planejarObras(mundo) {
     registrar(mundo, 'necessidade', motivo, { lugar: { x: obra.x, y: obra.y } });
     return;
   }
-  erguerCasa();
+  if (!erguerCasa()) cuidarDasEstatuas(mundo);
 }
 
 export const faseDaObra = (progresso) => (progresso < 1 / 3 ? 1 : progresso < 2 / 3 ? 2 : 3);
