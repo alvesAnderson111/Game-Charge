@@ -49,7 +49,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 14;
+const VERSAO = 12;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -441,6 +441,11 @@ function acrescentarVersao11(mundo) {
   acertarMantimentos(mundo);
 }
 
+/** Versão 12: as estátuas dos fundadores e o visitante. Só acrescenta. */
+function acrescentarVersao12(mundo) {
+  Object.assign(mundo, { estatuas: null, visitante: null });
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -473,8 +478,7 @@ export function carregar(texto, terreno) {
     for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
     reconstruirMemoria(mundo);
   }
-  // Versão 14: as estátuas dos fundadores e o visitante. Só acrescenta.
-  if (mundo.versao < 14) Object.assign(mundo, { estatuas: null, visitante: null });
+  if (mundo.versao < 12) acrescentarVersao12(mundo);
   mundo.versao = VERSAO;
   return mundo;
 }

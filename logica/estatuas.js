@@ -8,6 +8,7 @@ import { PROJETOS, iniciarObra } from './construcao.js';
 import { buscarPessoa, idade, nomeCompleto, registrar } from './estado.js';
 import { folga } from './fartura.js';
 import { pedraReservada } from './pedreira.js';
+import { fixarSentimentos } from './sentimentos.js';
 
 const COM_FOME = 0.5; // abaixo disto de folga na despensa, pedra para estátua espera
 export const NOME_DO_VISITANTE = 'Andersson';
@@ -88,7 +89,9 @@ export function estatuaPronta(mundo, obra) {
   const prontas = estatuas(mundo).filter((e) => e.estado === 'pronta');
   if (mundo.visitante || prontas.length < fundadores(mundo).length) return;
   mundo.estatuas.passo = 'prontas';
-  mundo.visitante = { nome: NOME_DO_VISITANTE, desde: mundo.ano, sentimentos: { saudade: 100, tristeza: 100 } };
+  mundo.visitante = { nome: NOME_DO_VISITANTE, desde: mundo.ano };
+  // Só duas coisas cabem nele, e elas não passam.
+  fixarSentimentos(mundo, mundo.visitante, { saudade: 'dos quatro que as estátuas lembram', tristeza: 'porque nenhum deles vai voltar' }, 100);
   registrar(mundo, 'visitante', `No dia em que a quarta estátua ficou de pé, apareceu alguém que ninguém conhecia. Disse só que se chamava ${NOME_DO_VISITANTE}. Não pede comida nem teto: vai de uma estátua a outra, senta-se ao lado e fica ali, com uma saudade que dá pena de olhar.`,
     { marco: true, lugar });
 }

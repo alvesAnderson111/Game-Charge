@@ -42,7 +42,7 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, telhado, 
     clearInterval(relogio); caixa.classList.remove('partiu');
     comecar(caixa, { desenho: tela(retratoDoVisitante), nome: v.nome, linhas: ['Não é morador. Não envelhece.'], fechar });
     const agoraE = el('p', 'resumo', v.onde); caixa.append(agoraE);
-    secao(corpo(), 'O que sente', 'Saudade e tristeza.');
+    const c = corpo(); for (const s of v.sentimentos ?? []) secao(c, maiuscula(s.tipo), maiuscula(s.causa) + '.');
     relogio = setInterval(() => { const d = buscarVisitante?.(); if (d && d.onde !== agoraE.textContent) agoraE.textContent = d.onde; }, 500);
     return pronta({});
   }
