@@ -79,6 +79,20 @@ export function escalarPedreiros(mundo) {
     p.jazidaId = jazida?.id ?? null;
     p.rotina = jazida ? { atividade: 'quebrar_pedra', x: jazida.x, y: jazida.y } : { atividade: 'em_casa', x: p.x, y: p.y };
   }
+  quebraGalho(mundo);
+}
+
+/** Num punhado de gente pode não haver pedreiro: com obra parada por pedra, alguém larga o seu ofício e vai tirar. */
+function quebraGalho(mundo) {
+  if (mundo.pessoas.length >= 40 || pedraReservada(mundo) <= mundo.recursos.pedra || mundo.pessoas.some((p) => p.profissao === 'pedreiro')) return;
+  const gente = mundo.pessoas.filter((q) => q.idade >= 15 && q.obraId == null && q.rotina && !q.isolado && !q.doenca && ['lavrador', 'lenhador', 'pastor'].includes(q.profissao));
+  for (const p of gente.slice(0, 2)) {
+    const jazida = mundo.jazidas.filter((j) => j.tipo === 'pedra' && j.resta > 0)
+      .toSorted((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (!jazida) return;
+    p.jazidaId = jazida.id;
+    p.rotina = { atividade: 'quebrar_pedra', x: jazida.x, y: jazida.y };
+  }
 }
 
 /** null quando a jazida se esgotou ontem: hoje ele ainda não sabe para onde ir. */

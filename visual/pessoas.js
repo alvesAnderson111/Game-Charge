@@ -6,6 +6,7 @@ import * as THREE from './lib/three.module.js';
 import { materialNeve } from './neve.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { AULA, POSTOS } from './oficios.js';
+import { aparece, oMaisForte } from '../logica/sentimentos.js';
 import { lugarDaHorta, lugarDoPoleiro } from './quintal.js';
 import { NOME_DA_ERVA } from './ervas.js';
 import { GESTOS, LEVAR, FERRAMENTA, DURA, DIZER, agachar, gestoDe, nomeDaCarga } from './gestos.js';
@@ -14,7 +15,12 @@ const MAX = 1500;
 const PASSO = 2.1;   // celulas por segundo
 const VELORIO = 16;      // segundos de despedida a beira do tumulo, mesmo que a simulacao ja tenha seguido
 const AO_LADO = 0.17;   // meia distancia entre os dois de uma briga, em cada eixo
-const BRIGA = new Set(['discutir', 'brigar', 'fazer_as_pazes']), ENCONTRO = 14;   // a dupla fica ao menos estes segundos frente a frente
+// o que se faz a dois, frente a frente; e como se diz de quem comeca e de quem recebe: [a caminho, la]
+const DOIS = {
+  desabafar: ['indo desabafar com', 'desabafando com'], escutar: ['indo escutar', 'escutando'], consolar: ['indo consolar', 'consolando'], ser_consolado: ['indo ao encontro de', 'sendo consolado por'],
+  declarar: ['indo se declarar a', 'declarando o seu amor a'], ouvir_declaracao: ['indo encontrar', 'ouvindo o que tem a dizer'], pedir_perdao: ['indo pedir perdão a', 'pedindo perdão a'], ouvir_desculpas: ['indo ouvir', 'ouvindo as desculpas de'], namorar: ['indo encontrar', 'namorando'],
+};
+const BRIGA = new Set(['discutir', 'brigar', 'fazer_as_pazes', ...Object.keys(DOIS)]), ENCONTRO = 14;   // a dupla fica ao menos estes segundos frente a frente
 const DO_OFICIO = { moer: 'moinho', assar: 'forno', tecer: 'tecelagem', defumar: 'defumadouro' };   // atividade e onde ela acontece
 const LARGAR = 1.8;  // segundos abaixado para por a carga na pilha
 const B = '#ffffff', PAU = '#b98a55', ACO = '#aab4bd';
@@ -168,11 +174,11 @@ export function criarPessoas(terreno, caminhos) {
         const q = eu.mata?.caida(t.x, t.y, 9), f = q || eu.mata?.perto(t.x, t.y); if (!f) break; v.caida = q || null;
         const g = Math.atan2(v.x - f.x, v.y - f.y) + (s - 0.5); return { x: f.x + Math.sin(g) * 0.3, y: f.y + Math.cos(g) * 0.3, olha: f };
       }
-      case 'construir': { const b = casas.get(t.obra) || perto(t.x, t.y, ['casa', 'celeiro', 'armazem', 'oficina', 'igreja', 'curral', 'sauna', 'salao', 'poco', 'cemiterio']); const e = b && b.tipo !== 'ponte' && b.tipo !== 'pier' && caminhos.encostar(b, s); if (e) return e; break; }
+      case 'construir': { const b = casas.get(t.obra) || perto(t.x, t.y, ['casa', 'celeiro', 'armazem', 'oficina', 'igreja', 'curral', 'sauna', 'salao', 'poco', 'cemiterio', 'estatua']); const e = b && b.tipo !== 'ponte' && b.tipo !== 'pier' && caminhos.encostar(b, s); if (e) return e; break; }
       case 'fabricar': { const b = perto(t.x, t.y, ['oficina']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
       case 'rezar': { const b = igreja && Math.hypot(igreja.x + 1 - t.x, igreja.y + 1 - t.y) < 4 && caminhos.encostar(igreja, s, true, 0.25 + s * 0.4); if (b) return b; break; }
       case 'aprender': case 'ouvir_historias': { const b = perto(t.x, t.y, ['salao', 'igreja', 'casa']), e = b && caminhos.encostar(b, s, true, 0.3 + s * 0.5); if (e) return e; break; }
-      case 'preparar_remedios': case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
+      case 'chorar': case 'preparar_remedios': case 'escrever': case 'descansar': case 'em_casa': { const b = perto(t.x, t.y, ['casa']), e = b && caminhos.encostar(b, s, true, 0.12); if (e) return { ...e, olha: { x: e.x * 2 - e.olha.x, y: e.y * 2 - e.olha.y } }; break; }
       case 'enterrar': case 'visitar_tumulo': {
         const q = eu.tumulos?.perto(t.x, t.y); v.tumulo = q?.nome; if (!q) break; if (t.atividade === 'visitar_tumulo' && !caminhos.bloqueado(t.x, t.y)) return { x: t.x, y: t.y, olha: q };
         // em roda, cada um no seu lugar
@@ -282,13 +288,19 @@ export function criarPessoas(terreno, caminhos) {
       if (p.atividade === 'de_cama') return 'de cama';
       if (v.etapa === 'casa') return v.rota || v.espera ? 'voltando para casa' : v.hora > 20.5 || v.hora < 6 ? 'dormindo' : 'dentro de casa';
       if (v.etapa === 'leva' || v.etapa === 'larga') {
-        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro', 'guilda'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
+        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro', 'guilda', 'estatua'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
         return v.etapa === 'leva' ? `levando ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.levou)}`;
       }
       const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva, jazida: v.jazida }) : g;
       if (v.etapa === 'festa') return v.rota ? 'indo para a festa' : fala || 'na festa';
       if (v.t.atividade === 'passear') return 'passeando';
       const outro = v.t.com != null && lista.find((q) => q.id === v.t.com)?.nome;
+      if (v.t.atividade === 'chorar') return v.rota || v.espera ? 'procurando um canto' : 'chorando a sós';
+      const dois = DOIS[v.t.atividade];
+      if (dois && v.t.com != null) {
+        const indo = v.rota || v.espera || v.gesto === 'esperarBriga', quem = outro || 'alguém', texto = dois[indo ? 0 : 1], ela = p.sexo === 'F' ? texto.replace('consolado', 'consolada') : texto;
+        return v.t.atividade === 'namorar' && !indo ? `namorando ${quem}` : v.t.atividade === 'ouvir_declaracao' && !indo ? `ouvindo o que ${quem} tem a dizer` : `${ela} ${quem}`;
+      }
       if (v.t.com != null) { const com = outro ? ` com ${outro}` : ''; if (v.t.atividade === 'fazer_as_pazes') return v.rota || v.espera ? `indo fazer as pazes${com}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para fazer as pazes` : `fazendo as pazes${com}`; }
       if (v.t.com != null) return v.rota || v.espera ? `indo tirar satisfação${outro ? ` com ${outro}` : ''}` : v.gesto === 'esperarBriga' ? `esperando ${outro || 'alguém'} para tirar satisfação` : `${v.t.atividade === 'brigar' ? 'brigando' : 'discutindo'}${outro ? ` com ${outro}` : ''}`;
       if (['enterrar', 'visitar_tumulo'].includes(v.t.atividade)) { const quem = v.tumulo ? ` de ${v.tumulo}` : ''; return v.t.atividade === 'enterrar' ? (v.rota || v.espera ? `indo ao enterro${quem}` : `despedindo-se${quem}`) : v.rota || v.espera ? 'indo ao cemitério' : `visitando o túmulo${quem}`; }
@@ -319,7 +331,7 @@ export function criarPessoas(terreno, caminhos) {
         const ocupada = v.etapa === 'leva' || v.etapa === 'larga', e = periodo(p, hora);
         if (!ocupada && !v.espera) {
           if (e !== 'dia') { if (v.etapa !== e) { v.etapa = e; pedir(v, p); } }
-          else if (v.etapa !== 'faz' || ((v.desde > 22 || (BRIGA.has(p.atividade) || p.atividade === 'enterrar') && v.t.atividade !== p.atividade) && trocou(v, p, this))) { tarefa(v, p, this); v.etapa = 'faz'; pedir(v, p); }
+          else if (v.etapa !== 'faz' || ((v.desde > 22 || (BRIGA.has(p.atividade) || p.atividade === 'enterrar' || p.atividade === 'chorar') && v.t.atividade !== p.atividade) && trocou(v, p, this))) { tarefa(v, p, this); v.etapa = 'faz'; pedir(v, p); }
         }
         if (v.refazer && !v.espera) { v.refazer = false; if (v.rota || caminhos.bloqueado(v.x, v.y)) pedir(v, p); }
 
@@ -340,6 +352,14 @@ export function criarPessoas(terreno, caminhos) {
         const levando = v.carga && LEVAR[v.carga];
         if (andando) {
           pose.d = -balanco * 0.55; pose.e = balanco * 0.55; pose.perna = null;
+          // quem nao esconde o que sente mostra no andar
+          const s0 = oMaisForte(p, (k) => k.forca >= 35);
+          if (s0 && aparece(p, s0)) {
+            if (s0.tipo === 'tristeza' || s0.tipo === 'saudade' || s0.tipo === 'vergonha' || s0.tipo === 'culpa') { pose.cx = 0.24; pose.d *= 0.35; pose.e *= 0.35; }
+            else if (s0.tipo === 'alegria' || s0.tipo === 'amor' || s0.tipo === 'esperanca') { pose.y = Math.abs(balanco) * 0.028; pose.d *= 1.35; pose.e *= 1.35; }
+            else if (s0.tipo === 'raiva' || s0.tipo === 'ciume') { pose.cx = 0.12; pose.d *= 1.5; pose.e *= 1.5; }
+            else if (s0.tipo === 'medo') { pose.gira = Math.sin(tempo * 2.1 + s * 9) * 0.35; }
+          }
           const md = v.etapa === 'faz' && FERRAMENTA[v.t.atividade]; if (md) { pose.md = md; pose.d = md === 'balde' || md === 'cesto' ? 0.25 : md === 'cajado' ? 0.75 + balanco * 0.1 : 1.15; }
           if (levando) Object.assign(pose, { d: levando.d, e: v.carga === 'madeira' ? balanco * 0.5 : levando.e, ad: levando.ad || 0, ae: levando.ae || 0, md: null });
         } else {

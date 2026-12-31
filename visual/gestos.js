@@ -87,6 +87,21 @@ export const GESTOS = {
   trocar: (t, s) => { const u = fase(t + s * 3, 4.5), g = passo(0.05, 0.2, u) - passo(0.45, 0.6, u), sim = passo(0.65, 0.7, u) - passo(0.9, 0.97, u); return { me: 'cesto', e: 0.85 + g * 0.45, d: 0.2 + sim * 0.9, cx: g * 0.12 + sim * Math.max(0, onda(t, 9)) * 0.16 }; },
   pedir_ajuda: (t) => { const g = Math.max(0, onda(t, 1.3)); return { d: 1 + g * 0.2, e: 1 + g * 0.2, ad: 0.12, ae: 0.12, cx: 0.14 + g * 0.2 }; },
   cuidar_de_vizinho: (t) => ({ me: 'caneca', e: 1.2, ae: -0.15, md: 'colher', d: 1.2 + onda(t, 5) * 0.08, ad: -0.25 + onda(t, 5, 1.5) * 0.1, cx: 0.15 }),
+  // chora sentado, o rosto nas maos, os ombros sacudindo; de vez em quando enxuga e respira
+  chorar: (t, s) => { const u = fase(t + s * 5, 9), enxuga = passo(0.7, 0.76, u) - passo(0.88, 0.95, u), soluco = Math.max(0, onda(t, 9)) * (onda(t, 1.3) > 0 ? 1 : 0.2); return sentado({ y: -0.075 + soluco * 0.006, d: 2.25 - enxuga * 0.5, e: 2.25 * (1 - enxuga) + 0.5 * enxuga, ad: -0.5, ae: -0.5 * (1 - enxuga), cx: 0.5 - enxuga * 0.25 + soluco * 0.04 }); },
+  // nos pares, `s` e o papel e o relogio e o mesmo para os dois
+  desabafar: (t) => { const v = onda(t, 4); return { d: 1 + v * 0.3, ad: 0.35 + v * 0.15, e: 0.7 - v * 0.2, ae: 0.25, cx: 0.14 + onda(t, 0.8) * 0.1 }; },
+  escutar: (t) => ({ d: 0.55, e: 0.55, ad: -0.35, ae: -0.35, cx: 0.1 + Math.max(0, onda(t, 1.7)) ** 6 * 0.16 }),
+  // chega o braco ao ombro de quem sofre e da duas palmadas
+  consolar: (t) => { const u = fase(t, 6), g = passo(0.05, 0.2, u) - passo(0.8, 0.95, u); return { d: 0.2 + g * (1.45 + Math.max(0, onda(t, 7)) * 0.18), ad: g * 0.1, e: 0.25, cx: g * 0.16, vai: g * 0.05 }; },
+  ser_consolado: (t) => { const u = fase(t, 6), g = passo(0.45, 0.6, u) - passo(0.85, 0.95, u); return { d: 0.9 * (1 - g) + 0.2, e: 0.9 * (1 - g) + 0.2, ad: -0.4, ae: -0.4, cx: 0.4 - g * 0.3 }; },
+  // maos atras, toma coragem, da um passo e oferece uma flor
+  declarar: (t) => { const u = fase(t, 8), g = passo(0.35, 0.5, u) - passo(0.85, 0.95, u); return { md: 'ramo', d: -0.3 + g * 1.7, e: -0.3 + g * 0.7, cx: g * 0.2, vai: g * 0.04, gira: (1 - g) * onda(t, 2.2) * 0.14 }; },
+  ouvir_declaracao: (t) => { const u = fase(t, 8), g = passo(0.55, 0.68, u) - passo(0.88, 0.98, u); return { d: 0.2 + g * 1.5, e: 0.2 + g * 1.5, ad: -g * 0.45, ae: -g * 0.45, cx: g * 0.08, gira: (1 - g) * onda(t, 1.4) * 0.08 }; },
+  pedir_perdao: (t) => { const u = fase(t, 7), g = passo(0.15, 0.35, u) - passo(0.75, 0.9, u); return { d: 0.6 + g * 0.6, e: 0.6 + g * 0.6, ad: -0.3, ae: -0.3, cx: 0.15 + g * 0.55 }; },
+  ouvir_desculpas: (t) => { const u = fase(t, 7), g = passo(0.6, 0.72, u) - passo(0.9, 0.98, u); return { d: 0.45 + g * 0.8, e: 0.45, ad: -0.4 * (1 - g), ae: -0.4, cx: g * 0.1 }; },
+  // de maos dadas, balancando juntos; um se encosta no outro de vez em quando
+  namorar: (t, s) => { const v = onda(t, 1.6), k = passo(0.5, 0.65, fase(t, 8)) - passo(0.85, 0.98, fase(t, 8)); return { d: 0.7 + v * 0.22 + k * 0.5, e: 0.3 - v * 0.15 + k * 0.4, ad: 0.1, ae: 0.1, cx: k * 0.14, gira: v * 0.06 * (s ? -1 : 1), vai: k * 0.05, y: Math.max(0, onda(t, 3.2)) * 0.008 }; },
   regar: (t) => { const u = fase(t, 4), g = passo(0.1, 0.25, u) - passo(0.75, 0.9, u); return { md: 'regador', d: 0.7 + g * 0.6, ad: g * onda(t, 2) * 0.35, cx: 0.12 + g * 0.18, e: 0.2 }; },
   colherHorta: (t) => { const u = fase(t, 3), g = passo(0.05, 0.25, u) - passo(0.42, 0.52, u), k = passo(0.6, 0.72, u) - passo(0.85, 0.95, u); return { me: 'cesto', e: 0.95, md: u > 0.42 && u < 0.8 ? 'cenoura' : null, cx: g * 0.95, d: 0.4 + g * 0.9 + k * 0.7, ad: -k * 0.5 }; },
   // milho para as galinhas; de vez em quando se abaixa e junta os ovos

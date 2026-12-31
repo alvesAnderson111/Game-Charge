@@ -17,6 +17,8 @@ import { buscarPessoa, prontas } from './estado.js';
 import { desejar, preparar, satisfazer, sonhar, textoDoDesejo, textoDoSonho, vontade } from './sonhos.js';
 import { TRACOS, diferenca, nascerTracos, peso } from './tracos.js';
 import { turnoDeObra } from './turno.js';
+import { atoDeHoje, foiSe, perdeu, pesoDosSentimentos } from './afetos.js';
+import { climaDeDentro, quanto, sentimentosNovos } from './sentimentos.js';
 
 const TALENTOS = ['lavrador', 'lenhador', 'construtor', 'pescador', 'pastor', 'artesao', 'coletor', 'curandeira', 'pedreiro', 'tecelao', 'padeiro'];
 const MAXIMO_LEMBRANCAS = 20;
@@ -61,6 +63,7 @@ export function criarMente(mundo, { pai, mae } = {}) {
     briga: null, // a cena em curso: { ate, comId, atividade, x, y, ferido }
     luto: null, // { tumuloDe, enterroAte, visitaAte, ate, lugar }
     brigaCom: null, // com quem discute, luta ou faz as pazes hoje
+    ...sentimentosNovos(), // o que sente, as datas que doem e o gesto em curso: ver sentimentos.js
     humor: 65,
     cansaco: 20,
     solidao: 20,
@@ -151,6 +154,9 @@ function encontrar(mundo, a, b) {
 function companhia(mundo, pessoa) {
   const querido = buscarPessoa(mundo, pessoa.desejo?.alvoId);
   if (querido?.vivo && !querido.isolado && sentimento(pessoa, querido) > -20 && chance(mundo, 0.7)) return querido;
+  const amado = pessoa.sentimentos.find((s) => s.tipo === 'amor' && s.forca >= 40 && s.alvoId != null);
+  const longe = amado && buscarPessoa(mundo, amado.alvoId);
+  if (longe?.vivo && !longe.isolado && longe.casaId !== pessoa.casaId && chance(mundo, amado.forca / 180)) return longe;
   const amigos = pessoa.lacos.filter((l) => l.valor > 0);
   if (amigos.length && chance(mundo, 0.65)) {
     const amigo = buscarPessoa(mundo, escolher(mundo, amigos).id);
@@ -176,7 +182,7 @@ function decidirDia(mundo, p, { igreja, sauna, salao }, aperto) {
   const cena = cenaDeHoje(mundo, p);
   if (cena) return por(cena, cena.atividade === 'fazer_as_pazes' ? 'cansou de guardar mágoa' : 'a conversa azedou');
   const dor = dorDeHoje(mundo, p);
-  if (dor) return por(dor, 'a saudade pesou');
+  if (dor && !(p.aula && dor.atividade === 'visitar_tumulo')) return por(dor, 'a saudade pesou'); // quem tem aula marcada visita depois
   if (mundo.festa && !p.doenca && chance(mundo, 0.72 + p.tracos.sociavel / 400)) {
     if (chance(mundo, 0.25)) {
       const outro = companhia(mundo, p);
@@ -196,6 +202,9 @@ function decidirDia(mundo, p, { igreja, sauna, salao }, aperto) {
   // Quem pegou no serviço da obra fica até o fim do turno.
   const daObra = ['construir', 'carregar'];
   if (turnoDeObra(mundo) && daObra.includes(p.atividade) && daObra.includes(p.rotina.atividade)) return por(p.rotina, 'a obra não pode parar no meio');
+  // Obra é necessidade da vila: quem está nela deixa o coração para depois.
+  const gesto = daObra.includes(p.rotina.atividade) ? null : atoDeHoje(mundo, p);
+  if (gesto) return por(gesto, gesto.porque);
   if (bancaAberta(mundo) && p.idade >= 8 && chance(mundo, 0.05 + p.tracos.curioso / 350 + (p.desejo?.tipo === 'mercador' ? 0.5 : 0))) {
     p.porque = 'quis ver o que o mercador trouxe';
     return { atividade: 'comerciar', x: mundo.mercador.x, y: mundo.mercador.y };
@@ -222,6 +231,7 @@ function decidirDia(mundo, p, { igreja, sauna, salao }, aperto) {
     if (doSonho) parcelas.push([doSonho, `sonha em ${textoDoSonho(p.sonho)}`]);
     const memoria = pesoDaMemoria(mundo, p, escolha);
     if (memoria) parcelas.push([memoria, 'não esquece o que já passou']);
+    parcelas.push(...pesoDosSentimentos(mundo, p, escolha));
     return [escolha, acaso() + parcelas.reduce((s, [n]) => s + n, 0), parcelas];
   });
   const [escolha, , parcelas] = opcoes.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -282,6 +292,16 @@ const EFEITOS = {
   enterrar: [2, -10, 0],
   visitar_tumulo: [-4, -8, 0],
   fazer_as_pazes: [-4, -25, -10],
+  chorar: [-10, 4, 3],
+  desabafar: [-6, -35, -8],
+  escutar: [2, -20, -5],
+  consolar: [2, -20, -6],
+  ser_consolado: [-8, -35, -5],
+  declarar: [3, -15, -30],
+  ouvir_declaracao: [0, -15, -25],
+  pedir_perdao: [2, -10, -10],
+  ouvir_desculpas: [0, -10, -8],
+  namorar: [-10, -45, -30],
   cuidar_da_horta: [4, 1, -10],
   cuidar_das_galinhas: [2, 0, -10],
   trocar: [2, -12, -12],
@@ -314,7 +334,7 @@ export function pensarODia(mundo) {
     p.solidao = entre(p.solidao + solidao, 0, 100);
     p.tedio = entre(p.tedio + tedio, 0, 100);
     // O humor volta devagar ao normal da pessoa; fome e frio puxam para baixo.
-    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.18 - p.fome * 45 - p.frio * 20 - p.sede * 15 - (p.doenca ? 15 : 0) + (p.comPao ? 2 : 0) + p.fama * 0.04;
+    const natural = 62 + (p.tracos.sociavel - p.tracos.genioso) * 0.18 - p.fome * 45 - p.frio * 20 - p.sede * 15 - (p.doenca ? 15 : 0) + (p.comPao ? 2 : 0) + p.fama * 0.04 + climaDeDentro(p);
     if (dia.atividade === 'festejar') p.humor += 1.5;
     p.humor = Math.round(entre(p.humor + (natural - p.humor) * 0.03, 0, 100) * 10) / 10;
   }
@@ -371,6 +391,7 @@ function marcarLuto(mundo, p, falecido) {
 
 /** Família e amigos sentem a perda, cada um na medida do laço. */
 export function sentirPerda(mundo, falecido, partiu = false) {
+  foiSe(mundo, falecido);
   const verbo = partiu ? 'partiu do vale' : 'morreu';
   for (const p of mundo.pessoas) {
     let texto = null;
@@ -381,7 +402,12 @@ export function sentirPerda(mundo, falecido, partiu = false) {
     else if (p.maeId === falecido.id) [texto, dor] = [`Minha mãe, ${falecido.nome}, ${verbo}.`, 25];
     else if (p.paiId != null && p.paiId === falecido.paiId) [texto, dor] = [`${falecido.nome}, ${falecido.sexo === 'F' ? 'minha irmã' : 'meu irmão'}, ${verbo}.`, 15];
     else if (sentimento(p, falecido) >= 60) [texto, dor] = [`Perdi ${falecido.nome}, ${falecido.sexo === 'F' ? 'grande amiga' : 'grande amigo'}: ${verbo}.`, 15];
-    if (texto && p.idade >= 4) lembrar(mundo, p, texto, -(partiu ? dor / 2 : dor) / peso(p, 'devoto'), { comId: falecido.id });
+    if (texto && p.idade >= 4) {
+      lembrar(mundo, p, texto, -(partiu ? dor / 2 : dor) / peso(p, 'devoto'), { comId: falecido.id });
+      const lado = p.id === falecido.paiId || p.id === falecido.maeId ? 'filho' : falecido.conjugeId === p.id || p.viuvezDia === mundo.diaTotal ? 'par'
+        : p.paiId === falecido.id || p.maeId === falecido.id ? 'pai' : p.paiId != null && p.paiId === falecido.paiId ? 'irmao' : 'amigo';
+      perdeu(mundo, p, falecido, lado, partiu);
+    }
     if (dor >= 35 && !partiu) marcarLuto(mundo, p, falecido);
     if (p.lacos.some((l) => l.id === falecido.id)) p.lacos = p.lacos.filter((l) => l.id !== falecido.id);
   }

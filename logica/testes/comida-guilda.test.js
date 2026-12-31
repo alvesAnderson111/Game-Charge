@@ -70,6 +70,8 @@ test('em décadas a vila quase não passa fome, e a lista por tipo soma o total'
 function candidato(tracos, extras = {}) {
   const mundo = copia();
   mundo.guilda = { desde: mundo.ano };
+  mundo.rng = 7; // a resposta tem um tanto de sorte: fixa, para não depender de tudo o que a vila viveu antes
+  mundo.feitos = mundo.feitos.filter((f) => !/guilda/.test(f.texto)); // o que a vila já comentava não conta
   mundo.mortos = mundo.mortos.map((m) => ({ ...m, morte: m.morte - 720 }));
   for (const p of mundo.pessoas) {
     Object.assign(p, { guilda: null, aprendendo: null, convite: null, doenca: null, fome: 0, porcao: 1 });
@@ -93,7 +95,7 @@ test('quem aceita vira mestre e ganha respeito; quem recusa sem motivo perde um 
   assert.equal(ficha(sim.mundo, sim.p.id).guilda.titulo, 'mestre');
 
   const { mundo, p } = candidato(NAO);
-  assert.equal(p.guilda, null);
+  assert.notEqual(p.guilda?.titulo, 'mestre'); // pode seguir ensinando como instrutor, por ser quem mais sabe
   assert.equal(p.convite.resposta, 'recusou');
   const castigo = () => mundo.feitos.some((f) => f.quemId === p.id && /guilda/.test(f.texto));
   assert.ok(castigo());
@@ -119,13 +121,14 @@ test('doença não é castigada, e a guilda só volta a chamar depois de anos', 
 
 test('mestre tem poucos alunos, a aula junta os dois no mesmo lugar, e o aluno aprende', () => {
   const { mundo, p } = candidato(SIM);
+  const oficio = p.profissao; // pode mudar de serviço enquanto as aulas correm
   const jovens = mundo.pessoas.filter((q) => q.idade >= 12 && q.idade <= 17).slice(0, 6);
   for (const q of jovens) Object.assign(q, { talento: p.profissao, aprendiz: false, desistiu: undefined, formado: false, paiId: null, maeId: null });
   cuidarDaGuilda(mundo);
   const alunos = mundo.pessoas.filter((q) => q.aprendendo?.mestreId === p.id);
   assert.ok(alunos.length > 0 && alunos.length <= 3);
   const [aluno] = alunos;
-  const antes = aluno.habilidades[p.profissao] ?? 5;
+  const antes = aluno.habilidades[oficio] ?? 5;
   let aulas = 0;
   for (let dia = 0; dia < 300; dia++) {
     avancarDias(mundo, 1);
@@ -136,7 +139,7 @@ test('mestre tem poucos alunos, a aula junta os dois no mesmo lugar, e o aluno a
     aulas++;
   }
   assert.ok(aulas > 5, `${aulas} aulas`);
-  assert.ok(aluno.habilidades[p.profissao] > antes + 1);
+  assert.ok(aluno.habilidades[oficio] > antes + 1);
 });
 
 test('o mundo da versão 10 continua, com a mesma comida e o mesmo livro', () => {
@@ -151,7 +154,7 @@ test('o mundo da versão 10 continua, com a mesma comida e o mesmo livro', () =>
   velho.configuracao.comida.margemDePlantio = 1;
   velho.construcoes = velho.construcoes.filter((c) => !['defumadouro', 'guilda'].includes(c.tipo));
   const mundo = carregar(JSON.stringify(velho), terreno);
-  assert.equal(mundo.versao, 11);
+  assert.equal(mundo.versao, 12);
   assert.deepEqual(mundo.livro, velho.livro);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), velho.pessoas.map((p) => p.id));
   assert.equal(Math.round(comidaTotal(mundo)), Math.round(comidaTotal(vila)));

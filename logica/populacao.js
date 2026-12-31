@@ -17,6 +17,8 @@ import { patronimico, sortearFamilia, sortearNome, sortearPai } from './nomes.js
 import { parentesco } from './parentesco.js';
 import { adiaCasamento } from './sonhos.js';
 import { diferenca } from './tracos.js';
+import { casouCom, nasceuFilho } from './afetos.js';
+import { quanto } from './sentimentos.js';
 
 const DIAS_ENTRE_PARTOS = 540;
 const ANOS_LEMBRANCA = 130; // depois disso um morto sai da árvore genealógica
@@ -103,6 +105,7 @@ function nascer(mundo, mae) {
   const meu = sexo === 'M' ? 'meu filho' : 'minha filha';
   lembrar(mundo, mae, `Nasceu ${bebe.nome}, ${meu}.`, 20, { comId: bebe.id });
   lembrar(mundo, pai, `Nasceu ${bebe.nome}, ${meu}.`, 18, { comId: bebe.id });
+  nasceuFilho(mundo, bebe, mae, pai);
   registrar(mundo, 'nascimento', `Nasceu ${bebe.nome}, ${filho} de ${mae.nome} e ${nomeCompleto(pai)}.`, { pessoas });
   primeiraVez(mundo, 'primeiro_nascimento', `${bebe.nome} é a primeira criança nascida aqui.`, { pessoas });
   if (bebe.geracao > mundo.estatisticas.maiorGeracao) {
@@ -179,6 +182,7 @@ function sair(mundo, pessoa) {
   pessoa.imune = {};
   pessoa.lacos = [];
   pessoa.licoes = {};
+  Object.assign(pessoa, { sentimentos: [], datas: [], ato: null, brigaCom: null });
   Object.assign(pessoa, { mudando: [], missao: null, porque: null, aprendendo: null, aula: null, comQuem: null });
   pessoa.rotina = null;
   mundo.pessoas = mundo.pessoas.filter((p) => p !== pessoa);
@@ -206,7 +210,8 @@ export function afinidade(mundo, a, b) {
   // A família dos dois ouve o que a vila diz de cada um, e quem tem um plano maior espera.
   const nome = Math.min(a.fama, b.fama) * 0.5 + Math.max(a.fama, b.fama) * 0.15;
   const espera = (adiaCasamento(a) ? 9 : 0) + (adiaCasamento(b) ? 9 : 0);
-  return convivencia * 0.6 + idadeProxima + temperamento + nome - espera - criadosJuntos;
+  const paixao = (quanto(a, 'amor', b.id) + quanto(b, 'amor', a.id)) * 0.14;
+  return paixao + convivencia * 0.6 + idadeProxima + temperamento + nome - espera - criadosJuntos;
 }
 
 const AFINIDADE_PARA_CASAR = 5;
@@ -230,6 +235,7 @@ function casar(mundo, mulher, homem) {
   const pessoas = [mulher.id, homem.id];
   lembrar(mundo, mulher, `Casei com ${homem.nome}.`, 25, { comId: homem.id });
   lembrar(mundo, homem, `Casei com ${mulher.nome}.`, 25, { comId: mulher.id });
+  casouCom(mundo, mulher, homem);
   // A vila para e festeja, se há o que comer.
   if (!mundo.festa && mundo.fome < 0.3) {
     mundo.festa = { nome: `Casamento de ${mulher.nome} e ${homem.nome}`, ate: mundo.diaTotal + 2 };
@@ -340,7 +346,8 @@ export function partirDaVila(mundo) {
   if (pressao <= 0 || mundo.pessoas.length < 20) return;
   for (const jovem of mundo.pessoas.filter((p) => p.conjugeId == null && p.idade >= 17 && p.idade <= 35 &&
     p.id !== mundo.escriba.titularId)) {
-    const vontade = 0.4 + (jovem.tracos.coragem + jovem.tracos.ambicao) / 160;
+    const vontade = (0.4 + (jovem.tracos.coragem + jovem.tracos.ambicao) / 160) *
+      (1 + (quanto(jovem, 'tristeza') + quanto(jovem, 'vergonha')) / 220) * (1 - quanto(jovem, 'amor') / 200);
     if (!chance(mundo, Math.min(0.5, pressao * 0.5 * vontade))) continue;
     sair(mundo, jovem);
     jovem.partiu = true;
