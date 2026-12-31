@@ -76,7 +76,7 @@ export function cuidarDasEstatuas(mundo) {
   const feitas = estatuas(mundo);
   if (feitas.some((e) => e.estado === 'obra')) return false;
   const falta = primeiros.find((p) => !feitas.some((e) => e.fundadorId === p.id));
-  if (!falta || folga(mundo) < COM_FOME) return false;
+  if (!falta || folga(mundo) < COM_FOME || mundo.plano?.pedra) return false; // há obra da vila juntando pedra
   const projeto = PROJETOS.estatua;
   const semPedra = Math.ceil(Math.max(0, projeto.pedra - (mundo.recursos.pedra - pedraReservada(mundo))));
   const semMadeira = Math.ceil(Math.max(0, projeto.madeira - mundo.recursos.madeira));

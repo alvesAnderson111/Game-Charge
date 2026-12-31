@@ -47,3 +47,14 @@ test('quem se lembra pede as estátuas; sem ninguém que se lembre, é a crianç
   sem.pessoas = sem.pessoas.filter((p) => !testemunhas(sem, fundadores(sem)[0]).includes(p));
   assert.match(pedir(sem).texto, /perguntou como era o rosto/);
 });
+
+test('a estátua não passa na frente de obra da vila que está juntando pedra', () => {
+  const mundo = novo(3);
+  while (fundadores(mundo).some((p) => p.vivo)) avancarDias(mundo, 1);
+  Object.assign(mundo, { estatuas: { passo: 'obra' }, plano: { tipo: 'armazem', pedra: 18 } });
+  mundo.construcoes = mundo.construcoes.filter((c) => c.tipo !== 'estatua');
+  Object.assign(mundo.recursos, { pedra: 500, madeira: 500, comida: 1e6 });
+  assert.equal(cuidarDasEstatuas(mundo), false);
+  assert.equal(mundo.plano.tipo, 'armazem');
+  assert.equal(estatuas(mundo).length, 0);
+});
