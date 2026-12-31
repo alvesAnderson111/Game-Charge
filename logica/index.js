@@ -19,3 +19,4 @@ export { arvoreGenealogica, caminhoDeOrigem, descendentesDe } from './linhagem.j
 export { comidaPorTipo } from './mantimentos.js';
 export { comidaTotal, consumoDiario } from './despensa.js';
 export { criarTerrenoTeste } from './terreno-teste.js';
+export { SENTIMENTOS, sentir, quanto, oMaisForte, aparece, percebe, expressividade, fixarSentimentos } from './sentimentos.js';

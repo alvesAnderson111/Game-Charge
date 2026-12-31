@@ -50,6 +50,11 @@ function chamarMutirao(mundo, turno) {
     const lenhador = mundo.pessoas.find((p) => p.profissao === 'lenhador' && p.obraId == null && p.rotina && !p.isolado && !p.doenca);
     if (lenhador && [...gente.values()].some((n) => !n)) livres.push(lenhador);
   }
+  // Num punhado de gente pode não haver construtor nem lenhador: aí quem puder larga o seu ofício.
+  if (!livres.length && [...gente.values()].some((n) => !n) && mundo.pessoas.filter((p) => p.idade >= 15).length <= 10) {
+    const qualquer = mundo.pessoas.find((p) => p.idade >= 15 && p.obraId == null && p.rotina && !p.isolado && !p.doenca && p.profissao && !['escriba', 'curandeira', 'sacerdote', 'lenhador'].includes(p.profissao));
+    if (qualquer) livres.push(qualquer);
+  }
   for (const obra of obras.toSorted((a, b) => gente.get(a.id) - gente.get(b.id) || a.id - b.id)) {
     while (gente.get(obra.id) < GENTE_POR_OBRA && livres.length) {
       livres.shift().obraId = obra.id;

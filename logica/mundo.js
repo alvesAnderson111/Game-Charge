@@ -35,6 +35,8 @@ import { cuidarDasErvas, escalarCurandeiras, semearErvas } from './ervas.js';
 import { acharJazidas, escalarPedreiros, extrair } from './pedreira.js';
 import { cuidarDosSonhos } from './sonhos.js';
 import { realcarTracos } from './tracos.js';
+import { cuidarDosAfetos, sentirOPassado } from './afetos.js';
+import { sentimentosNovos } from './sentimentos.js';
 import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
 import { acertarMantimentos, semMantimentos } from './mantimentos.js';
@@ -49,7 +51,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 11;
+const VERSAO = 12;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -117,6 +119,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
     guilda: null, // { desde } depois que os mestres se juntam
     ultimoContador: null, // quem contou a história do último Jól
+    ultimoSentido: 0, // até que evento já foi sentido, ver afetos.js
     marcos: [],
     historico: [], // um resumo por ano
     mensal: [], // um resumo por mês, dos últimos dez anos
@@ -150,6 +153,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
   escalarODia(mundo);
   pensarODia(mundo);
   guardarOAcontecido(mundo);
+  cuidarDosAfetos(mundo);
   escreverODia(mundo);
   return mundo;
 }
@@ -254,6 +258,7 @@ function viverUmDia(mundo) {
   acertarGuarda(mundo);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
+  cuidarDosAfetos(mundo); // o que aconteceu vira sentimento, e o que já havia esfria um pouco
   guardarOAcontecido(mundo);
   escreverODia(mundo);
   fecharOMes(mundo);
@@ -439,6 +444,12 @@ function acrescentarVersao11(mundo) {
   acertarMantimentos(mundo);
 }
 
+/** Versão 12: o que cada um sente. Só acrescenta; quem já vivia ganha o que a própria vida deixou. */
+function acrescentarVersao12(mundo) {
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) Object.assign(p, sentimentosNovos());
+  sentirOPassado(mundo);
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -471,6 +482,7 @@ export function carregar(texto, terreno) {
     for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
     reconstruirMemoria(mundo);
   }
+  if (resto.versao < 12) acrescentarVersao12(mundo); // por último: lê rixas, mortos e eventos já migrados
   mundo.versao = VERSAO;
   return mundo;
 }

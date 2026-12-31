@@ -8,6 +8,8 @@ import { licao } from './memoria.js';
 import { lembrar, mudarLaco, sentimento } from './mente.js';
 import { abalar } from './mudanca.js';
 import { peso } from './tracos.js';
+import { naoPagou, ouviuNao, recebeuAjuda } from './afetos.js';
+import { quanto } from './sentimentos.js';
 
 const ANOS_NA_BOCA = 12; // depois disso ninguém mais comenta
 const ESFRIA_POR_ANO = 0.82;
@@ -101,6 +103,11 @@ export function decidir(mundo, dono, quem, { aperto = 0, risco = 0, paga = false
     pesar(f.valor * 3, aQuem ? `${nomeado} já ${aQuem} ajudou, no ano ${f.ano}` : `${nomeado} ajudou ${alvo.nome}, no ano ${f.ano}`,
       aQuem ? `${nomeado} já lhe faltou uma vez, no ano ${f.ano}` : `${nomeado} faltou com ${alvo.nome}, no ano ${f.ano}`);
   }
+  pesar(quanto(dono, 'gratidao', quem.id) * 0.35, `ainda é grat${g(dono, 'a', 'o')} a ${nomeado}`);
+  pesar(quanto(dono, 'culpa', quem.id) * 0.3, `sente que deve algo a ${nomeado}`);
+  pesar(-quanto(dono, 'raiva', quem.id) * 0.4, '', `ainda está com raiva de ${nomeado}`);
+  pesar(-Math.max(quanto(dono, 'inveja', quem.id), quanto(dono, 'ciume', quem.id)) * 0.3, '', `não engole o que ${nomeado} tem`);
+  pesar(quanto(dono, 'alegria') * 0.1, 'estava de coração leve');
   pesar(quem.fama * 0.35, `falam bem de ${nomeado} na vila`, `falam mal de ${nomeado} na vila`);
   const deve = mundo.dividas.find((d) => d.deId === quem.id && mundo.diaTotal > d.vence);
   if (jaDeve) pesar(-18, '', `${nomeado} já lhe devia`);
@@ -122,6 +129,7 @@ export function agradecer(mundo, quem, dono, { fez, feito, valor = 6 }) {
   mudarLaco(dono, quem, 4);
   dono.humor = Math.min(100, dono.humor + 2);
   lembrar(mundo, quem, `${dono.nome} ${fez}.`, 7, { comId: dono.id });
+  recebeuAjuda(mundo, quem, dono);
   anotarFeito(mundo, dono, valor, feito, quem.id);
   if (chance(mundo, 0.3)) abalar(mundo, quem, 'empatia', 3, `receber ajuda de ${dono.nome}`);
 }
@@ -131,6 +139,7 @@ export function magoar(mundo, quem, dono, { pediu, porque, grave = false }) {
   const antes = sentimento(quem, dono);
   mudarLaco(quem, dono, -inteiro(mundo, 8, 14) * (grave ? 1.6 : 1) * (2 - peso(quem, 'empatia', 0.4)));
   lembrar(mundo, quem, `Pedi ${pediu} a ${dono.nome} e ouvi não.`, grave ? -9 : -5, { comId: dono.id });
+  ouviuNao(mundo, quem, dono, grave);
   anotarFeito(mundo, dono, grave ? -8 : -4, `negou ${pediu} a ${quem.nome}`, quem.id);
   for (const filho of mundo.pessoas) {
     if (filho.idade >= 7 && filho.casaId === quem.casaId && [filho.paiId, filho.maeId].includes(quem.id) && !ehParente(filho, dono)) mudarLaco(filho, dono, -5);
@@ -232,6 +241,7 @@ export function acertarDividas(mundo) {
       mudarLaco(deve, credor, -5);
       lembrar(mundo, credor, `${deve.nome} me deve e não paga.`, -5, { comId: deve.id });
       anotarFeito(mundo, deve, -7, `não pagou no prazo o que devia a ${credor.nome}`, credor.id);
+      naoPagou(mundo, deve, credor);
       anotarDecisao(mundo, deve, `Não pagou a ${credor.nome}`, pode ? 'achou que dava para esperar' : 'a despensa não deixou');
     }
     if (atraso <= ANOS_ATE_CALOTE * DIAS_POR_ANO) return true;

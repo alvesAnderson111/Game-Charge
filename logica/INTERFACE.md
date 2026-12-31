@@ -153,3 +153,12 @@ com todos os que já existiram. `descendentesDe(gente, ids)` e `caminhoDeOrigem(
 ## Mudar o temperamento do mundo
 
 Tudo está em `configuracao.js`. Um mundo salvo guarda a configuração com que nasceu.
+
+## Sentimentos (versão 12)
+
+- `p.sentimentos`: `[{ tipo, forca 0..100, alvoId, causa, desde, sabem, pego }]`. Tipos e nomes em `SENTIMENTOS`. `causa` é uma frase curta, sem ponto.
+- `sentir(mundo, p, tipo, forca, { alvoId, causa })`, `quanto(p, tipo, alvoId)`, `oMaisForte(p)`, `aparece(p, s)` (a vila percebe), `percebe(quem, p, s)`.
+- `fixarSentimentos(mundo, p, { saudade: 'frase', tristeza: 'frase' })`: quem só sente isso, e não passa (`p.soSente`).
+- `p.ato`: `null` ou `{ atividade, comId, ate, x, y, porque }`. Em dupla: `desabafar`/`escutar`, `consolar`/`ser_consolado`, `declarar`/`ouvir_declaracao`, `pedir_perdao`/`ouvir_desculpas`, `namorar`/`namorar`. Só: `chorar` (`comId` nulo).
+- Eventos novos: `namoro`, `consolo`, `perdao`. `ficha().sentimentos` e `ficha().coracao` (o pensamento em primeira pessoa).
+- `sentimentos.js` só sente; `afetos.js` liga fatos a sentimentos e sentimentos a escolhas; `coracao.js` os põe em palavras.
