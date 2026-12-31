@@ -1,9 +1,9 @@
 // Janela sobre a vila: uma pessoa, uma construcao ou o mercador. O conteudo da pessoa vem de paginas/janela.js,
 // que a cronica e a arvore tambem usam.
 import { anos, comecar, el, listaDeGente, maiuscula, memorias, mostrarPessoa, secao, tela } from '../paginas/janela.js';
-import { fachada, retratoDoMercador } from './retrato.js';
+import { fachada, retratoDoMercador, retratoDoVisitante } from './retrato.js';
 
-export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, telhado, aoAbrir, aoFechar }) {
+export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, telhado, buscarVisitante, aoAbrir, aoFechar }) {
   let relogio = 0;
   function fechar() { if (caixa.hidden) return; caixa.hidden = true; clearInterval(relogio); aoFechar?.(); }
   function pronta(o) { caixa.hidden = false; caixa.scrollTop = 0; aoAbrir?.(o); return true; }
@@ -37,6 +37,16 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, telhado, 
     return pronta({});
   }
 
+  /** O visitante nao e da vila: a janela so diz o nome e o que ele sente. */
+  function abrirVisitante(v) {
+    clearInterval(relogio); caixa.classList.remove('partiu');
+    comecar(caixa, { desenho: tela(retratoDoVisitante), nome: v.nome, linhas: ['Não é morador. Não envelhece.'], fechar });
+    const agoraE = el('p', 'resumo', v.onde); caixa.append(agoraE);
+    const c = corpo(); for (const s of v.sentimentos ?? []) secao(c, maiuscula(s.tipo), maiuscula(s.causa) + '.');
+    relogio = setInterval(() => { const d = buscarVisitante?.(); if (d && d.onde !== agoraE.textContent) agoraE.textContent = d.onde; }, 500);
+    return pronta({});
+  }
+
   function abrir(id) {
     const f = buscar(id); if (!f) return false;
     clearInterval(relogio);
@@ -46,5 +56,5 @@ export function criarFicha(caixa, { buscar, agora, buscarCasa, arvore, telhado, 
     return pronta({ pessoa: id });
   }
   addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
-  return { abrir, abrirCasa, abrirMercador, fechar };
+  return { abrir, abrirCasa, abrirMercador, abrirVisitante, fechar };
 }

@@ -17,7 +17,7 @@ export function criarConversas({ localizar, baloes }) {
   quadro.id = 'conversas';
   quadro.setAttribute('aria-label', 'Conversas da vila');
   const topo = el('header');
-  const fechar = el('button', 'fechar', '×');
+  const fechar = el('button', 'fechar');
   fechar.type = 'button';
   fechar.setAttribute('aria-label', 'Fechar as conversas');
   const chave = el('label');

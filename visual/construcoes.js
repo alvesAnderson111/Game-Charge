@@ -5,6 +5,7 @@ import { nivelDoTablado, rodaDoMoinho, CERCADO } from './caminho.js';
 import { peca, caixa, juntar, sorte } from './geometria.js';
 import { lampiao } from './estacoes.js';
 import { varianteDaCasa } from './quintal.js';
+import { modeloDeEstatua, obraDeEstatua, PEDRA_DE_ESTATUA } from './estatuas.js';
 import { modelosDeOficio, formaDaRoda, formaDaLevada, RAIO_RODA, TELHA_MOINHO, TELHA_FORNO, TELHA_TEAR, TELHA_FUMO, TELHA_GUILDA } from './oficios.js';
 
 const VIGA = '#8a4a26', VIGA2 = '#6b3820', VIVA = '#c8692f', PEDRA = '#8f9a84', PEDRA2 = '#75836f', TABUA = '#b07a42', PORTA = '#4a2a1c', LUZ = '#ffcf6b';
@@ -142,6 +143,7 @@ const MODELOS = {
   }),
 };
 
+MODELOS.estatua = modeloDeEstatua;
 Object.assign(MODELOS, modelosDeOficio({ telhas, porta, janela, toldo, barril, canteiro, vidro }));
 
 /** Cerca do curral, do tamanho que ele tiver, acompanhando o chao; porteira aberta para +z. `alt(x, z)` da a altura do
@@ -185,10 +187,10 @@ function murado(l, p, alt, fase = 0) {
   return r;
 }
 
-const variante = (b) => (b.tipo === 'casa' ? varianteDaCasa(b) : 0);
+const variante = (b) => (b.tipo === 'casa' ? varianteDaCasa(b) : b.tipo === 'estatua' ? b.figura : 0);
 /** As tres cores de telha de uma construcao, para o retrato dela na janela. */
 export function telhadoDe(b) {
-  return { guilda: TELHA_GUILDA, defumadouro: TELHA_FUMO, moinho: TELHA_MOINHO, forno: TELHA_FORNO, tecelagem: TELHA_TEAR, armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
+  return { estatua: PEDRA_DE_ESTATUA, guilda: TELHA_GUILDA, defumadouro: TELHA_FUMO, moinho: TELHA_MOINHO, forno: TELHA_FORNO, tecelagem: TELHA_TEAR, armazem: TELHADOS[2], igreja: TELHADOS[1], salao: TELHADOS[3], poco: TELHADOS[0], cemiterio: [PEDRA, PEDRA2, '#b4baa8'], curral: [TABUA, VIGA, '#c98f4e'], sauna: ['#6f9a45', '#5c8733', '#8fb53c'], oficina: ['#5b6b80', '#47556a', '#7c8da0'], celeiro: ['#a0713f', '#825832', '#bd8c50'] }[b.tipo] || TELHADOS[variante(b) % 5];
 }
 
 export function criarConstrucoes(terreno) {
@@ -210,6 +212,7 @@ export function criarConstrucoes(terreno) {
       const pedras = Array.from({ length: fase === 1 ? 5 : 10 }, (_, i) => peca(new THREE.BoxGeometry(0.17, fase === 1 ? 0.12 : 0.24, 0.09), i % 2 ? PEDRA : '#a4ab8c', Math.sin(i * 0.6283) * 0.24, fase === 1 ? 0.06 : 0.12, Math.cos(i * 0.6283) * 0.24, i * 0.6283));
       return (obras[k] = juntar([peca(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10), '#5a4030', 0, 0.02, 0), ...pedras, ...(fase === 3 ? [-0.27, 0.27].map((x) => caixa(0.05, 0.68, 0.05, VIGA, x, 0, 0)) : []), ...pilha(0.42, 0.05, 3)]));
     }
+    if (tipo === 'estatua') return (obras[k] = juntar(obraDeEstatua(fase)));
     const [l, p, a, t] = MEDIDA[tipo] || MEDIDA.casa, cantos = [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => [i * l / 2, j * p / 2]));
     let r;
     if (fase === 1) r = [caixa(l + 0.1, 0.03, p + 0.1, '#8a6a42', 0, 0, 0), ...cantos.map(([x, z]) => caixa(0.05, 0.2, 0.05, VIVA, x, 0, z)), ...pilha(-0.2, -0.15, 9), ...pilha(0.42, 0.12, 6), ...barril(-0.55, 0.22, 0.8)];
@@ -248,7 +251,7 @@ export function criarConstrucoes(terreno) {
   const seta = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
   seta.visible = false; grupo.add(seta);
   let escolhida = null, corria = null;
-  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95, moinho: 2, forno: 1.6, tecelagem: 1.65, defumadouro: 1.75, guilda: 2.05 };
+  const ALTURA = { igreja: 4.1, pier: 0.9, ponte: 1.1, celeiro: 1.9, armazem: 1.95, oficina: 1.8, poco: 1.2, curral: 0.9, cemiterio: 0.9, sauna: 1.5, salao: 1.95, moinho: 2, forno: 1.6, tecelagem: 1.65, defumadouro: 1.75, guilda: 2.05, estatua: 1.65 };
 
   // fumaca das lareiras, em bolinhas de pixel
   const MAX = 900, pf = new Float32Array(MAX * 3), fases = new Float32Array(MAX), geoF = new THREE.BufferGeometry();

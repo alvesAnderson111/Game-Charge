@@ -120,7 +120,7 @@ test('o mundo da versão 9 continua, com o mesmo livro, e já nasce com lembran�
     p.atividade = 'em_casa';
   }
   const continuado = carregar(JSON.stringify(velho), terreno);
-  assert.equal(continuado.versao, 11);
+  assert.equal(continuado.versao, 12);
   assert.deepEqual(continuado.livro, mundo.livro);
   assert.deepEqual(continuado.pessoas.map((p) => p.nome), mundo.pessoas.map((p) => p.nome));
   assert.ok(continuado.pessoas.some((p) => p.historias.length));

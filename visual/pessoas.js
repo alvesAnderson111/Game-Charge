@@ -168,7 +168,7 @@ export function criarPessoas(terreno, caminhos) {
         const q = eu.mata?.caida(t.x, t.y, 9), f = q || eu.mata?.perto(t.x, t.y); if (!f) break; v.caida = q || null;
         const g = Math.atan2(v.x - f.x, v.y - f.y) + (s - 0.5); return { x: f.x + Math.sin(g) * 0.3, y: f.y + Math.cos(g) * 0.3, olha: f };
       }
-      case 'construir': { const b = casas.get(t.obra) || perto(t.x, t.y, ['casa', 'celeiro', 'armazem', 'oficina', 'igreja', 'curral', 'sauna', 'salao', 'poco', 'cemiterio']); const e = b && b.tipo !== 'ponte' && b.tipo !== 'pier' && caminhos.encostar(b, s); if (e) return e; break; }
+      case 'construir': { const b = casas.get(t.obra) || perto(t.x, t.y, ['casa', 'celeiro', 'armazem', 'oficina', 'igreja', 'curral', 'sauna', 'salao', 'poco', 'cemiterio', 'estatua']); const e = b && b.tipo !== 'ponte' && b.tipo !== 'pier' && caminhos.encostar(b, s); if (e) return e; break; }
       case 'fabricar': { const b = perto(t.x, t.y, ['oficina']), e = b && caminhos.encostar(b, s, true, 0.35); if (e) return e; break; }
       case 'rezar': { const b = igreja && Math.hypot(igreja.x + 1 - t.x, igreja.y + 1 - t.y) < 4 && caminhos.encostar(igreja, s, true, 0.25 + s * 0.4); if (b) return b; break; }
       case 'aprender': case 'ouvir_historias': { const b = perto(t.x, t.y, ['salao', 'igreja', 'casa']), e = b && caminhos.encostar(b, s, true, 0.3 + s * 0.5); if (e) return e; break; }
@@ -282,7 +282,7 @@ export function criarPessoas(terreno, caminhos) {
       if (p.atividade === 'de_cama') return 'de cama';
       if (v.etapa === 'casa') return v.rota || v.espera ? 'voltando para casa' : v.hora > 20.5 || v.hora < 6 ? 'dormindo' : 'dentro de casa';
       if (v.etapa === 'leva' || v.etapa === 'larga') {
-        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro', 'guilda'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
+        const b = perto(v.t.ex, v.t.ey, ['casa', 'armazem', 'celeiro', 'oficina', 'igreja', 'pier', 'ponte', 'poco', 'curral', 'sauna', 'salao', 'cemiterio', 'moinho', 'forno', 'tecelagem', 'defumadouro', 'guilda', 'estatua'], 2.6), para = !b ? 'o depósito' : b.estado === 'obra' ? 'a obra' : b.tipo === 'casa' ? 'casa' : b.tipo === 'armazem' ? 'o armazém' : b.tipo === 'celeiro' ? 'o celeiro' : b.tipo === 'moinho' ? 'o moinho' : b.tipo === 'defumadouro' ? 'o defumadouro' : b.tipo === 'forno' ? 'o forno' : b.tipo === 'tecelagem' ? 'a tecelagem' : 'o depósito';
         return v.etapa === 'leva' ? `levando ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.carga)} para ${para}` : `${v.levou === 'madeira' ? 'empilhando' : 'guardando'} ${v.deFeixe ? 'a colheita' : nomeDaCarga(v.levou)}`;
       }
       const g = DIZER[v.gesto], fala = typeof g === 'function' ? g({ bicho: v.bicho?.especie, erva: v.erva, jazida: v.jazida }) : g;

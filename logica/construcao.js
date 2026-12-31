@@ -3,6 +3,7 @@ import { sortear, chance } from './aleatorio.js';
 import { DIAS_POR_ANO } from './configuracao.js';
 import { guardaVazia } from './armazem.js';
 import { abrirTumulos } from './cemiterio.js';
+import { cuidarDasEstatuas, estatuaPronta } from './estatuas.js';
 import { faltaMaterial } from './carga.js';
 import { lembrar, produtividade } from './mente.js';
 import { VONTADE_DE_CONSTRUIR, faltasDaVila } from './necessidades.js';
@@ -48,6 +49,7 @@ export const PROJETOS = {
   defumadouro: { madeira: 25, pedra: 9, trabalho: 110, nome: 'um defumadouro' },
   guilda: { madeira: 50, pedra: 18, trabalho: 220, nome: 'uma casa da guilda' },
   salao: { madeira: 80, pedra: 36, trabalho: 420, nome: 'um salão' },
+  estatua: { madeira: 9, pedra: 24, trabalho: 180, nome: 'uma estátua', lado: 1 },
 };
 
 function areaServe(mundo, area, folga, dono = null) {
@@ -206,6 +208,25 @@ function lugarParaMoinho(mundo) {
   return lugar && { ...lugar, roda: ateAgua(lugar).roda ?? 0 };
 }
 
+/** As estátuas ficam em volta da praça, uma para cada lado, longe o bastante para se andar entre elas. */
+function lugarParaEstatua(mundo, figura) {
+  const rumo = -Math.PI / 4 + figura * (Math.PI / 2);
+  const outras = mundo.construcoes.filter((c) => c.tipo === 'estatua');
+  const lugar = melhorLugar(mundo, 1, 1, 1, (area, distancia) => {
+    const angulo = Math.atan2(area.y + 0.5 - mundo.centro.y, area.x + 0.5 - mundo.centro.x);
+    const desvio = Math.abs(Math.atan2(Math.sin(angulo - rumo), Math.cos(angulo - rumo)));
+    return Math.abs(distancia - 9) + desvio * 8 +
+      (outras.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 7) ? 30 : 0) +
+      mediaNaArea(mundo, area, mundo.madeira) / 25;
+  });
+  if (!lugar) return null;
+  // O rosto fica para o sul ou para o leste, os lados de onde se olha a vila.
+  const { ocupacao } = indice(mundo);
+  const livre = (r) => { const c = celulaDaPorta(mundo, lugar, r); return regioes(mundo)[c] === regiaoDoCentro(mundo) && (ocupacao[c] === LIVRE || ocupacao[c] === CAMINHO); };
+  const preferidas = lugar.x < mundo.centro.x ? [3, 0, 2, 1] : [0, 3, 1, 2];
+  return { ...lugar, rotacao: preferidas.find(livre) ?? 0 };
+}
+
 /** A porta olha para o centro, a não ser que ali haja uma lavoura ou outra casa. */
 function escolherRotacao(mundo, area) {
   const { ocupacao } = indice(mundo);
@@ -295,9 +316,9 @@ function limparMata(mundo, area) {
 }
 
 /** Abre uma obra. Devolve null se não houver lugar. */
-export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null } = {}) {
+export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null, fundador = null } = {}) {
   const escolher = { pier: lugarParaPier, ponte: lugarParaPonte, moinho: lugarParaMoinho }[tipo];
-  const lugar = amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : lugarParaConstrucao(mundo, tipo, lado);
+  const lugar = amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : fundador ? lugarParaEstatua(mundo, fundador.figura) : lugarParaConstrucao(mundo, tipo, lado);
   if (!lugar) return null;
   const rotacao = lugar.rotacao ?? escolherRotacao(mundo, lugar);
   const obra = {
@@ -311,6 +332,7 @@ export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = 
     pedra: 0, // blocos já no canteiro e ainda não assentados
     ...(tipo === 'cemiterio' ? { tumulos: [] } : {}),
     ...(amplia ? { ampliaId: amplia.id } : {}),
+    ...(fundador ? { fundadorId: fundador.id, fundadorNome: fundador.nome, figura: fundador.figura } : {}),
     ...(tipo === 'curral' && lado ? { muda: true } : {}), // o rebanho todo vem para cá, e as cercas velhas são desfeitas
     anoConstrucao: mundo.ano,
     diaVazia: null,
@@ -472,7 +494,8 @@ export function casaisSemCasa(mundo) {
 /** Uma vez por mês: decide o que construir. */
 export function planejarObras(mundo) {
   const populacao = mundo.pessoas.length;
-  const emObra = mundo.construcoes.filter((c) => c.estado === 'obra');
+  // A estátua não toma o lugar de nenhuma obra de que a vila precisa.
+  const emObra = mundo.construcoes.filter((c) => c.estado === 'obra' && c.tipo !== 'estatua');
   const limite = 1 + Math.floor(populacao / 40);
   const tem = (tipo) => mundo.construcoes.filter((c) => c.tipo === tipo).length;
 
@@ -484,7 +507,6 @@ export function planejarObras(mundo) {
   const ilhadas = casasIlhadas(mundo).length > 0;
   if (!emObra.some((c) => c.tipo === 'ponte') && (ilhadas || (populacao >= 25 && pontes < 1) || (populacao >= 140 && pontes < 2)) &&
     (ilhadas || mundo.recursos.madeira >= PROJETOS.ponte.madeira) && iniciarObra(mundo, 'ponte')) return;
-  if (emObra.length >= limite) return;
 
   // Um teto para cada casal vem primeiro; depois, o que a vila mais sente falta.
   const [esposa] = casaisSemCasa(mundo);
@@ -492,6 +514,11 @@ export function planejarObras(mundo) {
   const podeCasa = esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 && pedraLivre >= PROJETOS.casa.pedra;
   const erguerCasa = () => podeCasa && iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
   mundo.plano = null;
+  // Um casal sem teto passa na frente da pedra para os mortos.
+  if (!podeCasa || emObra.length >= limite) {
+    cuidarDasEstatuas(mundo);
+    if (emObra.length >= limite) return;
+  }
   if (!emObra.some((c) => c.tipo === 'casa') && erguerCasa()) return;
   if (esposa && !podeCasa) {
     const { madeira, pedra, nome } = PROJETOS.casa;
@@ -500,6 +527,7 @@ export function planejarObras(mundo) {
       falta: { madeira: Math.ceil(Math.max(0, madeira * 0.5 - mundo.recursos.madeira)), pedra: Math.ceil(Math.max(0, pedra - pedraLivre)) },
     };
   }
+  if (podeCasa) cuidarDasEstatuas(mundo);
   // A vila escolhe a próxima obra pela vontade maior e só começa quando o material está junto.
   for (const { tipo, motivo, vontade, ampliaId, lado } of faltasDaVila(mundo)) {
     if (vontade < VONTADE_DE_CONSTRUIR) break;
@@ -568,6 +596,7 @@ function concluir(mundo, obra) {
     return;
   }
   if (obra.tipo === 'cemiterio' && !obra.ampliaId) abrirTumulos(mundo);
+  if (obra.tipo === 'estatua') return estatuaPronta(mundo, obra);
   if (obra.ampliaId && juntarCerca(mundo, obra)) return;
   const lugar = { x: obra.x, y: obra.y };
   if (obra.tipo !== 'casa') {

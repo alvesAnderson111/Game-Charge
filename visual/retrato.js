@@ -32,10 +32,17 @@ export function retratoDoMercador(tela) {
   P('#6d3b7a', 4, 18, 16, 6); P('#e3a273', 7, 8, 10, 10); P('#8a4a22', 7, 14, 10, 4); P('#8a3f36', 10, 15, 4, 1); P('#2a1c1c', 9, 11, 1, 2); P('#2a1c1c', 14, 11, 1, 2); P('#3f6f5a', 2, 7, 20, 2); P('#3f6f5a', 7, 2, 10, 5); P('#f0c24c', 16, 2, 1, 4);
 }
 
+export function retratoDoVisitante(tela) {
+  const P = pincel(tela); fundo(P);
+  P('#1d1c22', 3, 17, 18, 7); P('#1d1c22', 5, 3, 14, 15); P('#2a2830', 6, 2, 12, 2); P('#d9a47a', 8, 7, 8, 10); P('#8d6a55', 8, 14, 8, 3); P('#5b3f36', 10, 15, 4, 1);
+  P('#3b2410', 8, 8, 3, 1); P('#3b2410', 13, 8, 3, 1); P('#6b3f1d', 9, 10, 2, 1); P('#6b3f1d', 13, 10, 2, 1); P('#7a5668', 8, 11, 3, 2); P('#7a5668', 13, 11, 3, 2); P('#2a2830', 12, 18, 1, 6);
+}
+
 /** Desenho de 24x24 da construcao, com a cor do telhado que ela tem na vila. */
 export function fachada(tela, cores, tipo, abandonada) {
   const P = pincel(tela); fundo(P); P('#7fae5a', 0, 18, 24, 6);
   if (tipo === 'pier') { P('#2f8f96', 0, 10, 24, 14); for (const x of [5, 16]) P('#6b3820', x, 9, 3, 13); P('#b07a42', 3, 11, 18, 4); P('#8a4a26', 3, 15, 18, 1); return; }
+  if (tipo === 'estatua') { P('#7d8777', 6, 18, 12, 4); P('#a3a89c', 8, 16, 8, 2); P(cores[0], 9, 8, 6, 8); P(cores[2], 10, 4, 4, 4); P(cores[1], 7, 9, 2, 6); P(cores[1], 15, 9, 2, 6); return; }
   const pedra = (x, y, c) => { P(c, x + 1, y, 3, 1); P(c, x, y + 1, 5, 6); P('#a8412f', x + 2, y + 2, 1, 3); };
   if (tipo === 'cemiterio') { P('#7d8885', 0, 11, 24, 2); P('#9aa39a', 0, 12, 24, 2); pedra(2, 12, '#b4baa8'); pedra(10, 10, '#a4aba0'); pedra(17, 13, '#b9bdac'); P('#6d4a2e', 9, 18, 7, 3); P('#f6c945', 10, 17, 1, 1); P('#ffffff', 14, 17, 1, 1); return; }
   if (tipo === 'curral') { P('#b59a5c', 0, 15, 24, 9); P('#f2ead6', 8, 11, 8, 6); P('#3a3030', 6, 12, 3, 3); P('#3a3030', 9, 17, 1, 2); P('#3a3030', 14, 17, 1, 2); for (const y of [15, 19]) P('#b07a42', 0, y, 24, 1); for (const x of [2, 11, 20]) P('#8a4a26', x, 13, 2, 9); return; }

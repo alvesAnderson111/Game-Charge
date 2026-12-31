@@ -33,7 +33,20 @@ export function criarBaloes(cena, tela) {
     ponto.project(cena.camera.camera);
     const x = (ponto.x + 1) / 2 * tela.clientWidth;
     const y = (1 - ponto.y) / 2 * tela.clientHeight;
-    return x > 30 && x < tela.clientWidth - 30 && y > 130 && y < tela.clientHeight - 20 ? { x, y } : null;
+    if (x < 30 || x > tela.clientWidth - 30 || y < 0 || y > tela.clientHeight - 20) return null;
+    return coberto(x, y) ? null : { x, y };
+  }
+
+  /** O balão não fica por cima da barra, dos avisos nem das janelas. */
+  let tampas = [];
+  let medidas = 0;
+  function coberto(x, y) {
+    if (performance.now() - medidas > 500) {
+      medidas = performance.now();
+      tampas = ['barra', 'avisos', 'plano', 'ficha', 'conversas'].map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((r) => r?.width);
+    }
+    // o balão tem uns 240 por 80 acima da cabeça
+    return tampas.some((r) => x + 70 > r.left && x - 70 < r.right && y - 70 < r.bottom && y > r.top);
   }
 
   const perto = (v) => {

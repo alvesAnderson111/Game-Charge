@@ -17,6 +17,7 @@ export { podeAndar, porta } from './passagem.js';
 export { ficha, ATIVIDADES, NOMES_OFICIO } from './ficha.js';
 export { arvoreGenealogica, caminhoDeOrigem, descendentesDe } from './linhagem.js';
 export { dataDaConversa } from './conversas.js';
+export { estatuas, fundadores } from './estatuas.js';
 export { comidaPorTipo } from './mantimentos.js';
 export { comidaTotal, consumoDiario } from './despensa.js';
 export { criarTerrenoTeste } from './terreno-teste.js';
