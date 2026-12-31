@@ -32,7 +32,7 @@ const ACIDENTES = new Set(['arvore', 'queda', 'afogamento', 'caca', 'coice']);
 const FATOS = {
   fundacao: () => ({ tema: 'origem', impacto: 100, tom: 1, titulo: 'como tudo começou, com dois casais e nenhuma casa em volta', deTodos: true }),
   // O dia em que o último andaime sai é história que se conta.
-  estatua: ({ ano, texto }) => texto.startsWith('Na hora das histórias') && ({ tema: 'origem', impacto: 45, tom: -1, titulo: `a pergunta sobre o rosto dos fundadores, no ano ${ano}`, deTodos: true }),
+  estatua: ({ ano, dados }) => dados?.pedido && ({ tema: 'origem', impacto: 45, tom: -1, titulo: `como começaram as estátuas dos fundadores, no ano ${ano}`, deTodos: true }),
   visitante: ({ ano }) => ({ tema: 'origem', impacto: 80, tom: -1, titulo: `a chegada do estranho das estátuas, no ano ${ano}`, deTodos: true }),
   fundadores: ({ ano }) => ({ tema: 'origem', impacto: 70, tom: -1, titulo: `a despedida do último dos fundadores, no ano ${ano}`, deTodos: true }),
   primeiro_nascimento: ({ texto }) => ({ tema: 'origem', impacto: 60, tom: 1, titulo: `o nascimento de ${texto.split(' é ')[0]}, a primeira criança daqui`, deTodos: true }),
