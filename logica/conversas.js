@@ -5,6 +5,7 @@
 import { dataDoDia, DIAS_POR_ANO } from './configuracao.js';
 import { buscarPessoa } from './estado.js';
 import { mudarLaco, sentimento } from './mente.js';
+import { aparece, oMaisForte, percebe, quanto } from './sentimentos.js';
 
 const A_CADA = 2; // dias da vila (uns 16 s) entre uma conversa e outra
 export const CONVERSAS_GUARDADAS = 160;
@@ -78,7 +79,8 @@ function temperar(c, texto, eu, outro) {
 
 /** carinho, seco ou leve: do afeto e do gênio de quem responde. */
 function postura(c, quem, outro) {
-  const nota = sentimento(quem, outro) * 0.6 + (quem.tracos.empatia - 50) - (quem.tracos.genioso - 50) * 0.8 - (quem.humor < 35 ? 18 : 0) + (sorte(c) - 0.5) * 40;
+  const nota = sentimento(quem, outro) * 0.6 + (quem.tracos.empatia - 50) - (quem.tracos.genioso - 50) * 0.8 - (quem.humor < 35 ? 18 : 0)
+    + quanto(quem, 'amor', outro.id) * 0.3 - quanto(quem, 'raiva', outro.id) * 0.6 + (sorte(c) - 0.5) * 40;
   return nota > 14 ? 'carinho' : nota < -22 ? 'seco' : 'leve';
 }
 
@@ -93,11 +95,70 @@ const SERVICO = {
   curandeira: ['as ervas', 'os remédios', 'os doentes'], pedreiro: ['a pedra', 'a pedreira', 'a picareta'],
 };
 
+/** Como cada um diz o que sente. */
+const SINTO = {
+  alegria: ['Hoje nada me tira o sorriso.', 'Estou leve por dentro, faz tempo que não era assim.', 'Que dia bom. Queria guardar num pote.', 'Me peguei cantando no serviço.'],
+  tristeza: ['Tem um peso aqui que não sai.', 'Ando triste, e nem sempre consigo disfarçar.', 'Acordei com vontade de não acordar tão cedo.', 'As coisas perderam um pouco o gosto.'],
+  raiva: ['Estou com uma raiva que me queima por dentro.', 'Se eu não contar até dez, quebro alguma coisa.', 'Não me conformo, e não vou fingir que me conformo.'],
+  medo: ['Estou com medo, pronto, falei.', 'Qualquer barulho à noite me põe de pé.', 'Fico imaginando o pior e não consigo parar.'],
+  amor: ['Meu coração anda ocupado.', 'Tem um nome que não me sai da cabeça.', 'Gosto tanto que chega a dar medo.'],
+  ciume: ['Vejo coisa onde talvez não tenha, e isso me rói.', 'Não gostei do jeito que vi. Sou [ciumento|ciumenta], eu sei.'],
+  culpa: ['Fiz uma coisa que não me deixa dormir.', 'Se eu pudesse voltar um dia atrás, voltava.', 'A culpa é minha, e ninguém precisa me dizer.'],
+  orgulho: ['Hoje ando de queixo erguido, e com razão.', 'Consegui. Ainda nem acredito.'],
+  saudade: ['A saudade hoje veio forte.', 'Tem cheiro que me leva para quem já não está.', 'Sinto falta de um jeito que não sei explicar.'],
+  gratidao: ['Tem gente que foi boa comigo, e eu não esqueço.', 'Hoje só tenho a agradecer.'],
+  vergonha: ['Queria sumir um tempo.', 'Parece que todo mundo está olhando para mim.'],
+  esperanca: ['Acho que coisa boa vem vindo.', 'Desta vez eu sinto que vai dar certo.'],
+  alivio: ['Tirei uma pedra das costas.', 'Passou. Já posso respirar.'],
+  inveja: ['Não é bonito dizer, mas eu queria o que o outro tem.', 'Por que para alguns tudo vem fácil?'],
+};
+const NOME_DO_SENTIR = { alegria: 'alegria', tristeza: 'tristeza', raiva: 'raiva', medo: 'medo', amor: 'paixão', ciume: 'ciúme', culpa: 'culpa', orgulho: 'orgulho', saudade: 'saudade', gratidao: 'gratidão', vergonha: 'vergonha', esperanca: 'esperança', alivio: 'alívio', inveja: 'inveja' };
+const BONS = new Set(['alegria', 'amor', 'orgulho', 'gratidao', 'esperanca', 'alivio']);
+const sentindo = (x, gesto) => x.atividade === gesto;
+
+const OUVIR = {
+  carinho: ['Estou aqui. Fale o quanto quiser.', 'Você não precisa carregar isso [sozinho|sozinha].', 'Obrigado por confiar em mim.', 'Respire. Vamos um passo de cada vez.', 'Se fosse comigo, eu sentiria igual.'],
+  leve: ['Dá para ver no seu rosto.', 'Isso passa, como o degelo.', 'Durma sobre isso e amanhã me conte.', 'Todo mundo tem seus dias.'],
+  seco: ['E o que quer que eu faça?', 'Guarde isso para você.', 'Tem gente pior.'],
+};
+
 /**
  * cabe(x) devolve o peso do assunto (0 = não se fala disso). dados(x) enche a frase.
  * dizer: o que puxa a conversa. carinho/leve/seco: as respostas. volta: às vezes, o que se devolve.
  */
 const ASSUNTOS = [
+  { id: 'desabafar', cabe: (x) => (sentindo(x, 'desabafar') ? 1000 : 0),
+    dizer: ['Preciso contar uma coisa e não sei por onde começar.', 'Você tem um tempo? É coisa que não digo a qualquer um.', 'Se eu não falar com alguém, arrebento.', 'Senta comigo. Hoje não estou bem.', 'Só com você eu consigo falar disso.'],
+    ...OUVIR },
+  { id: 'consolar', cabe: (x) => (sentindo(x, 'consolar') ? 1000 : 0),
+    dizer: ['Vim ficar um pouco com você.', 'Não precisa dizer nada. Só não queria te deixar [sozinho|sozinha].', 'Reparei que você não está bem.', 'Trouxe algo quente. Coma um pouco.', 'Chore, se quiser. Daqui não saio.'],
+    carinho: ['Obrigado por vir. Eu precisava.', 'Não sei o que seria de mim sem você.', 'Fique mais um pouco.'],
+    leve: ['Estou melhor do que pareço.', 'Está bem, sente aí.', 'Não precisava se incomodar.'],
+    seco: ['Quero ficar em paz.', 'Não preciso de pena.'] },
+  { id: 'declarar', cabe: (x) => (sentindo(x, 'declarar') ? 1000 : 0),
+    dizer: ['Faz tempo que quero dizer: eu gosto de você. De verdade.', 'Penso em você quando acordo e quando deito. Precisava que soubesse.', 'Não sei falar bonito. Só queria passar a vida perto de você.', 'Se for não, eu entendo. Mas eu amo você.'],
+    carinho: ['Eu também. Achei que você nunca ia falar.', 'Meu coração disse sim antes de mim.', 'Então fique. Fique perto.'],
+    leve: ['Você me pegou de surpresa.', 'Me deixe pensar com calma.'],
+    seco: ['Gosto de você, mas não desse jeito.', 'Não posso te dar o que procura.'] },
+  { id: 'perdoar', cabe: (x) => (sentindo(x, 'pedir_perdao') ? 1000 : 0),
+    dizer: ['Vim pedir perdão. Errei com você.', 'Não consigo dormir desde aquilo. Me desculpe.', 'Fui [injusto|injusta] e sei disso.', 'Você não me deve nada, mas eu precisava pedir.'],
+    carinho: ['Já perdoei faz tempo.', 'Venha. Vamos deixar isso para trás.'],
+    leve: ['Vou tentar esquecer.', 'Palavra bonita. Quero ver o jeito daqui para frente.'],
+    seco: ['Ainda não consigo.', 'Tarde demais para isso.'] },
+  { id: 'namorar', cabe: (x) => (sentindo(x, 'namorar') ? 1000 : 0),
+    dizer: ['Me dê a mão.', 'Vamos pelo caminho mais comprido.', 'Se o tempo parasse agora, eu não reclamava.', 'Olha o céu. Lembrei dos seus olhos, veja só.', 'Fica comigo até escurecer?', 'Você fica <bonito|bonita> quando ri assim.'],
+    carinho: ['Fico o tempo que quiser.', 'Aperta mais a minha mão.', 'Também não queria estar em outro lugar.'],
+    leve: ['Você anda muito poeta.', 'Só se não reclamar do frio depois.'],
+    seco: ['Hoje não estou para isso.'] },
+  { id: 'sinto', cabe: (x) => (x.sente ? 8 + x.sente.forca * 0.3 : 0), dados: (x) => ({ sinto: um(x.c, SINTO[x.sente.tipo]) }),
+    dizer: ['{sinto}'], ...OUVIR,
+    seco: ['Cada um com o que sente.', 'Não é hora para isso.'] },
+  { id: 'noto', cabe: (x) => (x.visto ? 6 + x.visto.forca * 0.25 : 0),
+    dados: (x) => ({ sentir: NOME_DO_SENTIR[x.visto.tipo], causa: x.visto.causa }),
+    dizer: ['Vejo {sentir} nos seus olhos. É porque {causa}?', 'Você não me engana: isso é {sentir}.', 'Que cara é essa? Parece {sentir}.', 'Soube que anda assim porque {causa}.', 'Está escrito na sua testa: {sentir}.'],
+    carinho: ['Você me conhece mesmo.', 'É, sim. Bom poder falar.', 'Não consigo esconder nada de você.'],
+    leve: ['Talvez. Talvez não.', 'É o que é.', 'Vai passar, ou não vai.'],
+    seco: ['Não se meta.', 'Você vê demais.'] },
   { id: 'briga', cabe: (x) => (['discutir', 'brigar'].includes(x.atividade) ? 1000 : 0),
     dizer: ['Você sempre faz do seu jeito e os outros que se arrumem!', 'Repete o que disse de mim, se tiver coragem.', 'Cansei de engolir as suas.', 'Desta vez você passou da conta.', 'Não finja que não sabe o que fez.', 'Acha que pode falar comigo desse jeito?', 'Todo mundo vê, só você que não.', 'Eu fiquei [calado|calada] tempo demais.', 'Fique com o que é seu e deixe o que é meu.', 'Sua palavra para mim não vale um punhado de grão.'],
     carinho: ['Calma. Não quero brigar com você.', 'Se eu magoei, não foi por querer.', 'Vamos falar disso sem gritaria.', 'Está bem, me diga o que foi que eu fiz.'],
@@ -308,12 +369,14 @@ function reagir(c, texto, humor, outro) {
   return um(c, REACOES[humor]).replace('{o}', outro.nome) + texto;
 }
 /** Só estes assuntos deixam marca: acolher aproxima, desdenhar afasta. */
-const SENSIVEIS = new Set(['fome', 'doente', 'saudade', 'sonho', 'lembranca', 'cansaco', 'filhos', 'paquera', 'casal']);
+const SENSIVEIS = new Set(['sinto', 'noto', 'fome', 'doente', 'saudade', 'sonho', 'lembranca', 'cansaco', 'filhos', 'paquera', 'casal']);
 const SEM_VOLTA = new Set(['briga', 'pazes', 'tumulo']);
 const SEM_TEMPERO = new Set(['tumulo', 'trivial', 'briga']);
+const GESTOS = new Set(['desabafar', 'consolar', 'declarar', 'perdoar', 'namorar']);
 
 // --- Quem fala com quem --------------------------------------------------
 
+const COMECA = new Set(['desabafar', 'consolar', 'declarar', 'pedir_perdao', 'namorar']);
 const BRIGANDO = new Set(['discutir', 'brigar', 'fazer_as_pazes']);
 const parentesDe = (a, b) => [a.paiId, a.maeId].includes(b.id) || [b.paiId, b.maeId].includes(a.id) || (a.maeId != null && a.maeId === b.maeId);
 
@@ -326,7 +389,9 @@ function duplas(mundo) {
   const porLugar = new Map();
   for (const p of mundo.pessoas) {
     if (p.idade < 4 || p.isolado) continue;
-    if (p.comQuem != null) juntar(p, porId.get(p.comQuem), 3);
+    const gesto = p.ato?.comId != null && COMECA.has(p.ato.atividade);
+    if (gesto) juntar(p, porId.get(p.ato.comId), 25, p.ato.atividade);
+    else if (p.comQuem != null && !p.ato) juntar(p, porId.get(p.comQuem), 3);
     if (p.brigaCom != null && BRIGANDO.has(p.atividade)) juntar(p, porId.get(p.brigaCom), 14);
     if (p.aprendendo && p.atividade === 'aprender_oficio') juntar(p, porId.get(p.aprendendo.mestreId), 3);
     if (p.atividade === 'visitar_tumulo' && p.luto) {
@@ -358,6 +423,9 @@ function contexto(mundo, c, a, b, atividade, morto, sonhoDe) {
   if (morto) return x;
   const estatuas = mundo.construcoes.filter((o) => o.tipo === 'estatua');
   if (estatuas.length) x.estatua = um(c, estatuas);
+  // O que um sente e mostra, e o que o outro percebe nele.
+  x.sente = oMaisForte(a, (v) => v.forca >= 25 && v.alvoId !== b.id && (aparece(a, v) || percebe(b, a, v)));
+  x.visto = oMaisForte(b, (v) => v.forca >= 30 && v.alvoId !== a.id && !BONS.has(v.tipo) && percebe(a, b, v));
   const filhos = mundo.pessoas.filter((p) => (p.paiId === a.id || p.maeId === a.id) && p.idade < 15 && p !== b);
   if (filhos.length) x.cria = um(c, filhos);
   const marcantes = a.lembrancas.filter((l) => l.peso >= 8 && l.comId !== b.id);
@@ -399,12 +467,15 @@ function conversar(mundo, c, { a, b, atividade, morto }, sonhoDe) {
     .map((o) => ({ ...o, peso: o.peso < 100 ? o.peso / (1 + 2 * recentes.filter((t) => t === o.s.id).length) : o.peso }));
   const { s } = pesado(c, cabiveis, (o) => o.peso);
   const dados = s.dados?.(x) ?? {};
-  let abertura = frase(c, s.dizer);
-  if (!SEM_TEMPERO.has(s.id) && !/^[“{]/.test(abertura)) abertura = temperar(c, abertura, a, b);
+  let abertura = s.id === 'sinto' ? dados.sinto : frase(c, s.dizer);
+  if (!SEM_TEMPERO.has(s.id) && !/^[“{]/.test(abertura) && !GESTOS.has(s.id)) abertura = temperar(c, abertura, a, b);
   const falas = [[0, encher(abertura, dados, a, b)]];
   let humor = null;
   if (!morto && s.carinho) {
     humor = s.id === 'brincadeira' && sorte(c) < 0.7 ? 'leve' : postura(c, b, a);
+    // O sim ou o não de quem ouve uma declaração já foi decidido na vida.
+    if (s.id === 'declarar') humor = quanto(b, 'amor', a.id) >= 30 ? 'carinho' : 'seco';
+    if (s.id === 'namorar') humor = 'carinho';
     falas.push([1, reagir(c, encher(frase(c, s[humor]), dados, b, a), humor, a)]);
     if (!SEM_VOLTA.has(s.id) && sorte(c) < 0.3) falas.push([0, encher(frase(c, VOLTAS[humor]), dados, a, b)]);
     if (SENSIVEIS.has(s.id) && humor !== 'leve') {

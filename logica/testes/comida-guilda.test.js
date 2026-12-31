@@ -121,13 +121,14 @@ test('doença não é castigada, e a guilda só volta a chamar depois de anos', 
 
 test('mestre tem poucos alunos, a aula junta os dois no mesmo lugar, e o aluno aprende', () => {
   const { mundo, p } = candidato(SIM);
+  const oficio = p.profissao; // pode mudar de serviço enquanto as aulas correm
   const jovens = mundo.pessoas.filter((q) => q.idade >= 12 && q.idade <= 17).slice(0, 6);
   for (const q of jovens) Object.assign(q, { talento: p.profissao, aprendiz: false, desistiu: undefined, formado: false, paiId: null, maeId: null });
   cuidarDaGuilda(mundo);
   const alunos = mundo.pessoas.filter((q) => q.aprendendo?.mestreId === p.id);
   assert.ok(alunos.length > 0 && alunos.length <= 3);
   const [aluno] = alunos;
-  const antes = aluno.habilidades[p.profissao] ?? 5;
+  const antes = aluno.habilidades[oficio] ?? 5;
   let aulas = 0;
   for (let dia = 0; dia < 300; dia++) {
     avancarDias(mundo, 1);
@@ -138,7 +139,7 @@ test('mestre tem poucos alunos, a aula junta os dois no mesmo lugar, e o aluno a
     aulas++;
   }
   assert.ok(aulas > 5, `${aulas} aulas`);
-  assert.ok(aluno.habilidades[p.profissao] > antes + 1);
+  assert.ok(aluno.habilidades[oficio] > antes + 1);
 });
 
 test('o mundo da versão 10 continua, com a mesma comida e o mesmo livro', () => {

@@ -36,6 +36,45 @@ const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
 
 /** c: { d: dados do evento, p, q, r: pessoas, n: nome com o vínculo, base: texto simples, ano } */
 const NUCLEOS = {
+  namoro: [
+    (c) => c.base,
+    (c) => `${c.p.nome} disse a ${nomeCompleto(c.q)} o que guardava. Saíram os dois sorrindo.`,
+    (c) => `Há namoro novo: ${nomeCompleto(c.p)} e ${nomeCompleto(c.q)}.`,
+    (c) => `${nomeCompleto(c.p)} gaguejou, mas disse. ${c.q.nome} não deixou nem terminar.`,
+    (c) => `Vi ${c.n(c.p)} e ${c.q.nome} de mãos dadas. Já não é segredo.`,
+    (c) => `O que todos desconfiavam: ${c.p.nome} gosta de ${c.q.nome}, e ${c.q.nome} gosta de ${c.p.nome}.`,
+  ],
+  recusa: [
+    (c) => c.base,
+    (c) => `${nomeCompleto(c.p)} abriu o peito a ${c.q.nome} e voltou só.`,
+    (c) => `${c.q.nome} ouviu ${c.n(c.p)} até o fim, e disse que não.`,
+    (c) => `Nem todo amor acha resposta. O de ${nomeCompleto(c.p)} por ${c.q.nome} não achou.`,
+    (c) => `${c.p.nome} queria ${c.q.nome}. ${c.q.nome} não quer. Escrevo sem enfeite, por respeito.`,
+  ],
+  desabafo: [
+    (c) => c.base,
+    (c) => `${c.p.nome} falou muito, e ${c.q.nome} só escutou.`,
+    (c) => `${nomeCompleto(c.p)} procurou ${c.q.nome}, porque há coisas que não se carregam sozinho.`,
+    (c) => `Os dois ficaram até tarde: ${c.p.nome} contando, ${c.q.nome} ouvindo.`,
+  ],
+  consolo: [
+    (c) => c.base,
+    (c) => `${c.p.nome} notou o que ${c.q.nome} escondia e foi fazer companhia.`,
+    (c) => `${nomeCompleto(c.p)} sentou ao lado de ${c.q.nome} sem dizer quase nada. Bastou.`,
+    (c) => `Quando ${c.q.nome} mais precisava, ${c.n(c.p)} apareceu.`,
+    (c) => `Levaram pão quente e uma conversa: ${c.p.nome} à porta de ${c.q.nome}.`,
+  ],
+  perdao: [
+    (c) => c.base,
+    (c) => `${c.p.nome} engoliu o orgulho e pediu desculpa a ${c.q.nome}, que aceitou.`,
+    (c) => `Uma culpa a menos na vila: ${nomeCompleto(c.q)} perdoou ${c.p.nome}.`,
+    (c) => `${nomeCompleto(c.p)} disse que errou. ${c.q.nome} estendeu a mão.`,
+  ],
+  sem_perdao: [
+    (c) => c.base,
+    (c) => `${c.p.nome} pediu desculpa, e ${c.q.nome} fechou a porta.`,
+    (c) => `Há mágoas que não passam num dia. ${nomeCompleto(c.q)} ainda não perdoou ${c.p.nome}.`,
+  ],
   nascimento: [
     (c) => `Nasceu ${c.n(c.p)}, ${g(c.p, 'filho', 'filha')} de ${c.q.nome} e ${nomeCompleto(c.r)}.`,
     (c) => `Na casa de ${c.q.nome} e ${nomeCompleto(c.r)} chegou ${g(c.p, 'um menino', 'uma menina')}: ${c.n(c.p)}.`,
@@ -385,6 +424,9 @@ function chaveDe({ tipo, texto, dados: d }, [p, q]) {
     case 'divida': return q && d ? (d.perdoou ? 'divida_perdoada' : 'divida_perdida') : null;
     case 'cura': return q && d ? 'cura' : null;
     case 'memoria': return p && d ? 'memoria_jol' : null;
+    case 'namoro': return q && d ? (d.sim ? 'namoro' : 'recusa') : null;
+    case 'consolo': return q && d ? (d.desabafo ? 'desabafo' : 'consolo') : null;
+    case 'perdao': return q && d ? (d.sim ? 'perdao' : 'sem_perdao') : null;
     case 'guilda': return !p || !d ? null : d.superou ? (q ? 'aluno_superou' : null) : d.aceitou ? 'convite_aceito' : d.justo ? 'convite_justo' : 'convite_recusado';
     case 'aprendizado': return !p || !d ? null : d.instrutor ? 'instrutor' : !q ? null : d.largou ? 'aluno_largou' : 'aluno_formado';
     case 'quintal': return !p || !d ? null : d.horta ? 'horta' : d.comprou ? 'galinhas_compra' : q ? 'galinhas_dadas' : null;
@@ -560,7 +602,7 @@ const COMENTARIOS = {
     empatia: ['Cada um tem a sua razão, e isso é o mais triste.', 'Fico a pensar nos filhos.'], ambicao: ['Vila unida cresce mais.', 'Uma vila grande tem destas coisas.'],
   },
 };
-const HUMOR = { ruim: ['inverno', 'tempestade', 'lobos', 'colheita_fraca', 'fome', 'epidemia', 'partida', 'mercador_nada'], festa: ['festa_verao', 'festa_colheita', 'festa_jol'], visita: ['mercador_chega', 'mercador_troca', 'chegada_familia', 'chegada_um'], alivio: ['colheita_farta', 'casa_nova', 'casa_reforma', 'cura', 'convite_aceito', 'aluno_formado', 'galinhas_dadas', 'pazes', 'pazes_chefe', 'divida_perdoada', 'sonho'], gente: ['briga', 'convite_recusado', 'aluno_largou', 'aluno_superou', 'briga_de_novo', 'luta', 'negativa', 'divida_perdida'] };
+const HUMOR = { ruim: ['inverno', 'tempestade', 'lobos', 'colheita_fraca', 'fome', 'epidemia', 'partida', 'mercador_nada'], festa: ['festa_verao', 'festa_colheita', 'festa_jol'], visita: ['mercador_chega', 'mercador_troca', 'chegada_familia', 'chegada_um'], alivio: ['namoro', 'perdao', 'consolo', 'colheita_farta', 'casa_nova', 'casa_reforma', 'cura', 'convite_aceito', 'aluno_formado', 'galinhas_dadas', 'pazes', 'pazes_chefe', 'divida_perdoada', 'sonho'], gente: ['recusa', 'desabafo', 'sem_perdao', 'briga', 'convite_recusado', 'aluno_largou', 'aluno_superou', 'briga_de_novo', 'luta', 'negativa', 'divida_perdida'] };
 const tomDe = (chave) => (chave in COMENTARIOS ? chave : Object.keys(HUMOR).find((tom) => HUMOR[tom].includes(chave)));
 
 /** Os traços altos falam mais; quanto mais longe da média, mais. */

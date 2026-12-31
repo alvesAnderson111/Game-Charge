@@ -22,7 +22,10 @@ test('cada um lembra o que viveu, e os mais novos o que ouviram', () => {
 test('quem brigou ouve não com mais frequência, e o motivo é dito', () => {
   const mundo = carregar(salvar(vila), terreno);
   mundo.feitos = []; // só o laço entre os dois conta aqui
-  const [dono, quem] = mundo.pessoas.filter((p) => p.idade >= 25 && p.idade < 60 && p.conjugeId == null || p.idade >= 40).filter((p, i, l) => l.findIndex((q) => q.casaId === p.casaId) === i);
+  for (const p of mundo.pessoas) p.sentimentos = [];
+  const [dono, ...outros] = mundo.pessoas.filter((p) => p.idade >= 25 && p.idade < 60 && p.conjugeId == null || p.idade >= 40);
+  const parentes = (a, b) => a.casaId === b.casaId || [a.paiId, a.maeId, a.conjugeId].includes(b.id) || [b.paiId, b.maeId].includes(a.id) || (a.maeId != null && a.maeId === b.maeId);
+  const quem = outros.find((q) => !parentes(dono, q)); // parente ajuda mesmo brigado
   assert.ok(dono && quem);
   const contar = () => Array.from({ length: 200 }, () => decidir(mundo, dono, quem)).filter((r) => r.sim ?? r.deu ?? r.aceita).length;
   const amostra = decidir(mundo, dono, quem);

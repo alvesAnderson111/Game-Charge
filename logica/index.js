@@ -21,3 +21,4 @@ export { estatuas, fundadores } from './estatuas.js';
 export { comidaPorTipo } from './mantimentos.js';
 export { comidaTotal, consumoDiario } from './despensa.js';
 export { criarTerrenoTeste } from './terreno-teste.js';
+export { SENTIMENTOS, sentir, quanto, oMaisForte, aparece, percebe, expressividade, fixarSentimentos } from './sentimentos.js';

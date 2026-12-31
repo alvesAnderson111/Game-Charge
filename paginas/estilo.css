@@ -72,6 +72,8 @@ input::placeholder { color: var(--fraca); opacity: 1; }
 .corpo dd { margin: 0; }
 .medidas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 20px; }
 .corpo section > .medida { margin: 10px 0; }
+.pensamento { font: italic 400 19px/1.35 var(--titulo); margin: 6px 0 14px; }
+.medida small { display: block; }
 .gente + .botao { margin-top: 10px; }
 .medida .linha { display: flex; justify-content: space-between; gap: 10px; }
 .trilho { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--alto); overflow: hidden; }

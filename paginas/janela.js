@@ -156,6 +156,15 @@ export function mostrarPessoa(caixa, f, { abrir, fechar, buscar, agora, abrirCas
       s.append(fazendo);
       if (f.porque) s.append(el('p', 'fraco', `Motivo do dia: ${f.porque}`));
     }
+    if (f.coracao || f.sentimentos?.length) {
+      const s = secao(hoje, 'No coração');
+      if (f.coracao) s.append(el('p', 'pensamento', `“${f.coracao}”`));
+      s.append(...(f.sentimentos ?? []).slice(0, 6).map((x) => {
+        const d = medida(x.nome, x.forca, { detalhe: x.causa, cor: x.bom ? '' : x.forca >= 55 ? 'ruim' : 'meio' });
+        d.append(el('small', 'fraco', maiuscula(x.visivel)));
+        return d;
+      }));
+    }
     const n = f.necessidades;
     const estado = [['Humor', f.humor], ...(n ? [['Comida', 100 - n.fome], ['Água', 100 - n.sede], ['Descanso', 100 - n.sono], ['Calor', 100 - n.frio], ['Companhia', 100 - n.companhia]] : [])].filter(([, v]) => v != null);
     if (estado.length) {

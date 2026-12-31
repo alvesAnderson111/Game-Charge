@@ -7,6 +7,8 @@ import { adoecer } from './doencas.js';
 import { buscarConstrucao, buscarPessoa, nomeCompleto, novoId, registrar } from './estado.js';
 import { lembrar, mudarLaco, sentimento } from './mente.js';
 import { podeAndar, porta } from './passagem.js';
+import { brigou, reconciliou } from './afetos.js';
+import { quanto } from './sentimentos.js';
 import { anotarFeito } from './favores.js';
 import { abalar } from './mudanca.js';
 import { influenciaDoChefe } from './tradicoes.js';
@@ -81,7 +83,8 @@ export function talvezBriguem(mundo, a, b) {
   const casados = a.conjugeId === b.id ? 0.5 : 1;
   const risco = DESGASTE * peso(a, 'genioso') * peso(b, 'genioso') * (0.35 + (diferenca(a, b) / 27) ** 2) *
     (laco < 0 ? 1 - laco / 30 : 1 - laco / 150) * (1 + (a.fome + b.fome) * 2) * (mundo.festa ? 1.6 : 1) *
-    casados * (1 - influenciaDoChefe(mundo, 'sociavel') * 0.4) * Math.max(0.6, 1 - (a.fama + b.fama) / 200);
+    casados * (1 - influenciaDoChefe(mundo, 'sociavel') * 0.4) * Math.max(0.6, 1 - (a.fama + b.fama) / 200) *
+    (1 + (quanto(a, 'raiva', b.id) + quanto(b, 'raiva', a.id)) / 90 + (quanto(a, 'ciume', b.id) + quanto(b, 'ciume', a.id)) / 120);
   if (!chance(mundo, risco)) return false;
   brigar(mundo, a, b);
   return true;
@@ -126,6 +129,7 @@ export function brigar(mundo, a, b, { motivo, grau } = {}) {
   const porque = textoDoMotivo(rixa.motivo);
   const pessoas = [a.id, b.id];
   let ferido = null;
+  let venceu = null;
   if (tamanho === 1) {
     for (const [p, q] of [[a, b], [b, a]]) lembrar(mundo, p, `Discuti com ${q.nome} ${porque}.`, -4, { comId: q.id });
   } else if (tamanho === 2) {
@@ -137,7 +141,8 @@ export function brigar(mundo, a, b, { motivo, grau } = {}) {
   } else {
     // Quem tem mais vigor e coragem leva vantagem, mas ninguém tem certeza.
     const forca = (p) => p.vigor * peso(p, 'coragem', 0.4) * (0.6 + sortear(mundo) * 0.8);
-    const [venceu, perdeu] = forca(a) >= forca(b) ? [a, b] : [b, a];
+    const [ganhou, perdeu] = forca(a) >= forca(b) ? [a, b] : [b, a];
+    venceu = ganhou;
     ferido = chance(mundo, 0.75) ? perdeu : null;
     lembrar(mundo, venceu, `Lutei com ${perdeu.nome} ${porque} e levei a melhor.`, -6, { comId: perdeu.id });
     lembrar(mundo, perdeu, `Lutei com ${venceu.nome} ${porque} e fui ao chão.`, -14, { comId: venceu.id });
@@ -157,6 +162,7 @@ export function brigar(mundo, a, b, { motivo, grau } = {}) {
       }
     }
   }
+  brigou(mundo, a, b, tamanho, { ciume: rixa.motivo === 'ciume', venceu });
   encenar(mundo, a, b, tamanho === 3 ? 'brigar' : 'discutir', { ferido });
   return rixa;
 }
@@ -166,7 +172,7 @@ function fechar(mundo, rixa) {
   rixa.fim = mundo.diaTotal;
 }
 
-function fazerAsPazes(mundo, rixa, a, b, chefe = null) {
+export function fazerAsPazes(mundo, rixa, a, b, chefe = null) {
   fechar(mundo, rixa);
   const ganho = inteiro(mundo, 25, 40);
   for (const [p, q] of [[a, b], [b, a]]) {
@@ -179,6 +185,7 @@ function fazerAsPazes(mundo, rixa, a, b, chefe = null) {
       if (chance(mundo, 0.35)) abalar(mundo, p, 'genioso', -4, `fazer as pazes com ${q.nome}`);
     }
   }
+  reconciliou(mundo, a, b);
   encenar(mundo, a, b, 'fazer_as_pazes');
   if (rixa.grau === 1) return;
   const pessoas = [a.id, b.id];

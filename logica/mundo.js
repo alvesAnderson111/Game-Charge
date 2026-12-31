@@ -35,6 +35,8 @@ import { cuidarDasErvas, escalarCurandeiras, semearErvas } from './ervas.js';
 import { acharJazidas, escalarPedreiros, extrair } from './pedreira.js';
 import { cuidarDosSonhos, textoDoSonho } from './sonhos.js';
 import { realcarTracos } from './tracos.js';
+import { cuidarDosAfetos, sentirOPassado } from './afetos.js';
+import { sentimentosNovos } from './sentimentos.js';
 import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
 import { acertarMantimentos, semMantimentos } from './mantimentos.js';
@@ -121,6 +123,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     estatuas: null, // { passo } depois que alguém pergunta pelo rosto dos fundadores, ver estatuas.js
     visitante: null, // quem chega quando as quatro estátuas ficam de pé: não é morador
     ultimoContador: null, // quem contou a história do último Jól
+    ultimoSentido: 0, // até que evento já foi sentido, ver afetos.js
     marcos: [],
     historico: [], // um resumo por ano
     mensal: [], // um resumo por mês, dos últimos dez anos
@@ -154,6 +157,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
   escalarODia(mundo);
   pensarODia(mundo);
   guardarOAcontecido(mundo);
+  cuidarDosAfetos(mundo);
   escreverODia(mundo);
   return mundo;
 }
@@ -259,6 +263,7 @@ function viverUmDia(mundo) {
   conversarHoje(mundo, textoDoSonho);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
+  cuidarDosAfetos(mundo); // o que aconteceu vira sentimento, e o que já havia esfria um pouco
   guardarOAcontecido(mundo);
   escreverODia(mundo);
   fecharOMes(mundo);
@@ -444,9 +449,11 @@ function acrescentarVersao11(mundo) {
   acertarMantimentos(mundo);
 }
 
-/** Versão 12: sentimentos, estátuas dos fundadores, o visitante e as conversas. Só acrescenta. */
+/** Versão 12: o que cada um sente, as estátuas dos fundadores, o visitante e as conversas. Só acrescenta. */
 function acrescentarVersao12(mundo) {
   Object.assign(mundo, { estatuas: null, visitante: null, conversas: semConversas(mundo.semente) });
+  for (const p of [...mundo.pessoas, ...mundo.mortos]) Object.assign(p, sentimentosNovos());
+  sentirOPassado(mundo);
 }
 
 export function carregar(texto, terreno) {
@@ -481,7 +488,7 @@ export function carregar(texto, terreno) {
     for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
     reconstruirMemoria(mundo);
   }
-  if (mundo.versao < 12) acrescentarVersao12(mundo);
+  if (resto.versao < 12) acrescentarVersao12(mundo); // por último: lê rixas, mortos e eventos já migrados
   mundo.versao = VERSAO;
   return mundo;
 }

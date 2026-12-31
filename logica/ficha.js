@@ -11,6 +11,7 @@ import { planoDe, textoDoDesejo, textoDoSonho } from './sonhos.js';
 import { dividasDe, reputacao } from './favores.js';
 import { mudancasDe } from './mudanca.js';
 import { jeito, temperamento } from './tracos.js';
+import { coracao, sentimentosNaFicha } from './coracao.js';
 
 export const NOMES_OFICIO = {
   lavrador: ['lavradora', 'lavrador'], lenhador: ['lenhadora', 'lenhador'],
@@ -33,6 +34,9 @@ export const ATIVIDADES = {
   colher_ervas: 'colhendo ervas', preparar_remedios: 'preparando remédios', tratar: 'cuidando de um doente',
   cuidar_da_horta: 'cuidando da horta', cuidar_das_galinhas: 'tratando das galinhas', defumar: 'no defumadouro',
   ensinar: 'ensinando o ofício', aprender_oficio: 'aprendendo um ofício',
+  chorar: 'chorando a sós', desabafar: 'desabafando', escutar: 'escutando um desabafo', consolar: 'consolando alguém',
+  ser_consolado: 'sendo consolado', declarar: 'declarando o seu amor', ouvir_declaracao: 'ouvindo uma declaração',
+  pedir_perdao: 'pedindo perdão', ouvir_desculpas: 'ouvindo um pedido de desculpa', namorar: 'namorando',
   moer: 'moendo o grão', assar: 'assando pão', tecer: 'no tear', tosquiar: 'tosquiando as ovelhas', buscar_pao: 'buscando pão',
   trocar: 'negociando com um vizinho', pedir_ajuda: 'pedindo ajuda a um vizinho', cuidar_de_vizinho: 'cuidando de um vizinho doente',
   quebrar_pedra: 'tirando pedra', enterrar: 'num enterro', visitar_tumulo: 'junto de um túmulo',
@@ -151,6 +155,8 @@ export function ficha(mundo, id) {
     vinculoComEscriba: escriba ? vinculo(mundo, escriba, p) : null,
     lembrancas: p.lembrancas.toReversed(), // mais recentes primeiro
     porque: p.vivo ? p.porque : null, // o motivo do que faz hoje
+    sentimentos: p.vivo ? sentimentosNaFicha(mundo, p) : [], // o mais forte primeiro
+    coracao: p.vivo ? coracao(mundo, p) : null, // o que pensa, nas próprias palavras
     decisoes: p.decisoes.toReversed().filter((d, i, l) => l.findIndex((x) => x.texto === d.texto) === i), // { ano, dia, texto, porque }, sem repetir
     plano: p.vivo ? planoDe(mundo, p) : null,
     reputacao: p.vivo && p.idade >= 10 ? reputacao(mundo, p) : null,

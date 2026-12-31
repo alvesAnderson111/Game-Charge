@@ -9,6 +9,7 @@ import { habilidade, lembrar, sentimento } from './mente.js';
 import { rixaAberta } from './brigas.js';
 import { diasAteFesta } from './tradicoes.js';
 import { peso } from './tracos.js';
+import { desistiuDoSonho, realizouSonho } from './afetos.js';
 
 const ANOS_ATE_OUTRO_SONHO = 2;
 
@@ -225,6 +226,7 @@ export function cuidarDosSonhos(mundo) {
       sonho.realizadoNoAno = mundo.ano;
       p.sonhosRealizados.push({ tipo: sonho.tipo, ano: mundo.ano });
       lembrar(mundo, p, `Realizei meu sonho: ${textoDoSonho(sonho)}.`, 20);
+      realizouSonho(mundo, p, textoDoSonho(sonho));
       if (sonho.tipo in PLANOS) abalar(mundo, p, 'ambicao', 5, `conseguir ${textoDoSonho(sonho)}`);
       const valor = { ver_o_mundo: 14, ser_corajoso: 18, mestre: 9, varios_oficios: 6 }[sonho.tipo];
       if (valor) anotarFeito(mundo, p, valor, { ver_o_mundo: 'viajou para além do vale e voltou', ser_corajoso: 'atravessou as montanhas no inverno', mestre: 'é mestre no ofício', varios_oficios: 'domina três ofícios' }[sonho.tipo]);
@@ -239,6 +241,7 @@ export function cuidarDosSonhos(mundo) {
       const outro = sonhoNovo(mundo, p);
       if (!outro) continue;
       lembrar(mundo, p, `Lutei anos para ${textoDoSonho(sonho)}, e desisti.`, -8);
+      desistiuDoSonho(mundo, p, textoDoSonho(sonho));
       anotarDecisao(mundo, p, `Desistiu de ${textoDoSonho(sonho)}`, `${mundo.ano - sonho.desde} anos se passaram e faltava muito`);
       abalar(mundo, p, 'ambicao', -6, `desistir de ${textoDoSonho(sonho)}`);
       adotar(p, outro);
