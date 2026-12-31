@@ -68,7 +68,7 @@ try {
   for (const n of ['pointerup', 'keydown']) addEventListener(n, () => { if (!tocou) { tocou = true; for (const id in PADRAO) aplicar(id); } }, { capture: true });
 
   const ficha = criarFicha($('ficha'), {
-    buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, arvore: () => temArvore,
+    buscar: (id) => fichaDe(mundo, id), agora: (id) => cena.pessoas.agora(id), buscarCasa: (id) => dadosDaCasa(mundo, id), telhado: telhadoDe, arvore: () => temArvore, buscarVisitante: () => cena.visitante.dados,
     aoAbrir: (o) => { seguida = null; cena.escolher(o); }, aoFechar: () => { seguida = null; cena.escolher(); },
   });
   const mostrar = () => {
@@ -82,7 +82,7 @@ try {
   $('tela').addEventListener('pointerup', (e) => {
     if (!toque || Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) > 6) return;
     const o = cena.alvoEm(e.clientX, e.clientY);
-    if (!o) ficha.fechar(); else if (o.mercador) ficha.abrirMercador(o.mercador); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
+    if (!o) ficha.fechar(); else if (o.mercador) ficha.abrirMercador(o.mercador); else if (o.visitante) ficha.abrirVisitante(o.visitante); else if (o.casa != null) ficha.abrirCasa(o.casa); else ficha.abrir(o.pessoa);
   });
   $('tela').addEventListener('pointermove', (e) => { if (!e.buttons) $('tela').style.cursor = cena.alvoEm(e.clientX, e.clientY) ? 'pointer' : ''; });
   window.cidade = { acompanhar, cena, som, barra, mundo, mostrar, parado: false };

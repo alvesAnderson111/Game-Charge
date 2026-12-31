@@ -49,7 +49,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 11;
+const VERSAO = 14;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -116,6 +116,8 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     feitos: [], // o que se comenta de cada um, ver favores.js
     dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
     guilda: null, // { desde } depois que os mestres se juntam
+    estatuas: null, // { passo } depois que alguém pergunta pelo rosto dos fundadores, ver estatuas.js
+    visitante: null, // quem chega quando as quatro estátuas ficam de pé: não é morador
     ultimoContador: null, // quem contou a história do último Jól
     marcos: [],
     historico: [], // um resumo por ano
@@ -471,6 +473,8 @@ export function carregar(texto, terreno) {
     for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
     reconstruirMemoria(mundo);
   }
+  // Versão 14: as estátuas dos fundadores e o visitante. Só acrescenta.
+  if (mundo.versao < 14) Object.assign(mundo, { estatuas: null, visitante: null });
   mundo.versao = VERSAO;
   return mundo;
 }

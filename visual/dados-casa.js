@@ -23,9 +23,16 @@ const LUGARES = {
 const dias = (n) => { const d = Math.round(n); return d < 1 ? 'menos de um dia' : d === 1 ? '1 dia' : `${d} dias`; };
 const nivel = (v, baixo, bom) => (v < baixo ? 'pouca' : v < bom ? 'razoável' : 'bastante');
 
+function estatuaDe(mundo, b) {
+  const p = mundo.mortos.find((x) => x.id === b.fundadorId) ?? mundo.pessoas.find((x) => x.id === b.fundadorId);
+  const nasceu = p && Math.floor(p.nascimento / 360) + 1, morreu = p?.morte != null && Math.floor(p.morte / 360) + 1;
+  const viveu = morreu ? ` Viveu até o ano ${morreu}${nasceu > 0 ? '' : ', e já era gente feita quando a vila começou'}.` : '';
+  return { nome: `Estátua de ${b.fundadorNome}`, texto: `Em pedra, ${p?.sexo === 'F' ? 'uma das duas mulheres' : 'um dos dois homens'} que começaram a vila.${viveu}`, quem: p ? p.id : null };
+}
+
 export function dadosDaCasa(mundo, id) {
   const b = mundo.construcoes.find((c) => c.id === id); if (!b) return null;
-  const casa = b.tipo === 'casa', lugar = LUGARES[b.tipo] || { nome: 'Construção' };
+  const casa = b.tipo === 'casa', lugar = b.tipo === 'estatua' ? estatuaDe(mundo, b) : LUGARES[b.tipo] || { nome: 'Construção' };
   const gente = casa ? mundo.pessoas.filter((p) => p.casaId === id).sort((p, q) => q.idade - p.idade) : [];
   const idades = Math.max(0, mundo.ano - (b.anoConstrucao ?? mundo.ano));
   const estado = b.estado === 'obra' ? `Em construção: ${['tábuas e estacas', 'vigas e porta', 'quase de pé'][(b.fase || Math.min(3, 1 + Math.floor(b.progresso * 3))) - 1]} (${Math.floor(b.progresso * 100)}%)` : b.estado === 'abandonada' ? 'Abandonada'
@@ -46,7 +53,8 @@ export function dadosDaCasa(mundo, id) {
   } else {
     d.nome = b.ampliaId != null && b.estado === 'obra' ? `Ampliação do ${lugar.nome.toLowerCase()}` : lugar.nome; d.texto = b.estado === 'pronta' ? lugar.texto : null;
     if (lugar.oficio) d.gente = mundo.pessoas.filter((p) => p.profissao === lugar.oficio).sort((p, q) => q.idade - p.idade).map((p) => p.id);
-    d.tituloGente = d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila', moinho: 'Moleiros da vila', forno: 'Padeiros da vila', tecelagem: 'Tecelões da vila' }[b.tipo] : null;
+    if (lugar.quem != null) d.gente = [lugar.quem];
+    d.tituloGente = lugar.quem != null ? 'Em memória de' : d.gente.length ? { armazem: '', curral: 'Pastores da vila', celeiro: 'Lavradores da vila', oficina: 'Artesãos da vila', igreja: 'Quem cuida do templo', pier: 'Pescadores da vila', moinho: 'Moleiros da vila', forno: 'Padeiros da vila', tecelagem: 'Tecelões da vila' }[b.tipo] : null;
     if (b.tipo === 'guilda') { d.gente = mundo.pessoas.filter((p) => p.guilda?.titulo).sort((p, q) => q.idade - p.idade).map((p) => p.id); d.tituloGente = d.gente.length ? 'Mestres e instrutores' : null; }
     const consumo = consumoDiario(mundo);
     if (b.tipo === 'curral' && b.estado === 'pronta' && mundo.rebanho?.noCurral) {
