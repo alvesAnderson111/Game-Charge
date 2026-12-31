@@ -1,9 +1,11 @@
 // As estátuas dos quatro fundadores e quem veio depois delas.
-// Nasce de dentro da vila: uma criança pergunta como era o rosto de um deles,
-// ninguém sabe responder, e a assembleia manda talhar os quatro em pedra.
+// Nasce de dentro da vila: quem ainda se lembra de ter visto o primeiro deles pede
+// que o rosto não se perca. Se já não há ninguém, é uma criança que pergunta como
+// ele era. Em qualquer caso, a assembleia manda talhar os quatro em pedra.
 // Cada estátua é uma obra como as outras, uma de cada vez. Quando a quarta fica
 // de pé, chega o visitante: ele não é morador, não envelhece e não fala.
 import { escolher } from './aleatorio.js';
+import { DIAS_POR_ANO } from './configuracao.js';
 import { PROJETOS, iniciarObra } from './construcao.js';
 import { buscarPessoa, idade, nomeCompleto, registrar } from './estado.js';
 import { folga } from './fartura.js';
@@ -29,6 +31,13 @@ const PRONTA = {
   ],
 };
 
+const IDADE_DE_GUARDAR_UM_ROSTO = 4;
+
+/** Os vivos que já tinham idade de guardar um rosto quando ele morreu, do mais velho ao mais novo. */
+export const testemunhas = (mundo, morto) => mundo.pessoas
+  .filter((p) => !p.fundador && p.nascimento <= morto.morte - IDADE_DE_GUARDAR_UM_ROSTO * DIAS_POR_ANO)
+  .sort((a, b) => a.nascimento - b.nascimento || a.id - b.id);
+
 /** A criança que pergunta: a mais velha entre as que ainda ouvem histórias. */
 function quemPergunta(mundo) {
   return mundo.pessoas.filter((p) => idade(mundo, p) >= 5 && idade(mundo, p) <= 12)
@@ -45,19 +54,22 @@ export function cuidarDasEstatuas(mundo) {
   // Só quando nenhum deles respira: enquanto vivos, ninguém precisa de pedra para lembrar.
   if (primeiros.some((p) => p.vivo)) return false;
   if (!mundo.estatuas) {
-    const crianca = quemPergunta(mundo);
-    if (!crianca) return false;
     const [primeiro] = primeiros;
+    const lembram = testemunhas(mundo, primeiro);
+    const quem = lembram[0] ?? quemPergunta(mundo);
+    if (!quem) return false;
+    const texto = lembram.length
+      ? `${nomeCompleto(quem)}, que tinha ${Math.floor((primeiro.morte - quem.nascimento) / DIAS_POR_ANO)} anos quando ${nomeCompleto(primeiro)} morreu, pediu à vila estátuas dos quatro primeiros. É ${lembram.length === 1 ? (quem.sexo === 'F' ? 'a última' : 'o último') : (quem.sexo === 'F' ? 'uma das últimas' : 'um dos últimos')} que ainda se lembra daquele rosto, e não quer que ele se perca.`
+      : `Na hora das histórias, ${nomeCompleto(quem)} perguntou como era o rosto de ${nomeCompleto(primeiro)}. A sala ficou quieta. Não há mais ninguém vivo que o tenha visto de perto e saiba dizer.`;
     mundo.estatuas = { passo: 'pergunta' };
-    registrar(mundo, 'estatua', `Na hora das histórias, ${nomeCompleto(crianca)} perguntou como era o rosto de ${nomeCompleto(primeiro)}. A sala ficou quieta. Não há mais ninguém vivo que o tenha visto de perto e saiba dizer.`,
-      { marco: true, pessoas: [crianca.id] });
+    registrar(mundo, 'estatua', texto, { marco: true, pessoas: [quem.id], dados: { pedido: true } });
     return false;
   }
   if (mundo.estatuas.passo === 'pergunta') {
     mundo.estatuas.passo = 'obra';
     const chefe = buscarPessoa(mundo, mundo.chefe?.id);
     const nomes = primeiros.map((p) => p.nome);
-    registrar(mundo, 'estatua', `${chefe?.vivo ? `${nomeCompleto(chefe)} chamou a assembleia, e a` : 'A'} vila decidiu: vamos talhar em pedra ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}, os quatro primeiros, para que nenhuma criança precise perguntar de novo.`,
+    registrar(mundo, 'estatua', `${chefe?.vivo ? `${nomeCompleto(chefe)} chamou a assembleia, e a` : 'A'} vila decidiu: vamos talhar em pedra ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}, os quatro primeiros, para que o rosto deles não se perca.`,
       { marco: true, pessoas: chefe?.vivo ? [chefe.id] : [] });
   }
 

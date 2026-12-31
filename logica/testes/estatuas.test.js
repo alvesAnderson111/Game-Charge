@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { avancarDias, carregar, estatuas, fundadores, salvar } from '../index.js';
+import { cuidarDasEstatuas, testemunhas } from '../estatuas.js';
 import { novo, terreno, conferir } from './apoio.js';
 
 test('as quatro estátuas nascem da pergunta, uma de cada vez, e só então chega o visitante', () => {
@@ -27,4 +28,22 @@ test('as quatro estátuas nascem da pergunta, uma de cada vez, e só então cheg
   conferir(mundo);
   const outra = carregar(salvar(mundo), terreno);
   assert.equal(outra.visitante.nome, 'Andersson');
+});
+
+test('quem se lembra pede as estátuas; sem ninguém que se lembre, é a criança que pergunta', () => {
+  const mundo = novo(3);
+  while (fundadores(mundo).some((p) => p.vivo)) avancarDias(mundo, 1);
+  const pedir = (copia) => {
+    Object.assign(copia, { estatuas: null });
+    cuidarDasEstatuas(copia);
+    return copia.marcos.at(-1);
+  };
+  const com = carregar(salvar(mundo), terreno);
+  const [primeiro] = fundadores(com);
+  const velho = testemunhas(com, primeiro)[0];
+  assert.match(pedir(com).texto, /pediu à vila estátuas/);
+  assert.deepEqual(com.marcos.at(-1).pessoas, [velho.id]);
+  const sem = carregar(salvar(mundo), terreno);
+  sem.pessoas = sem.pessoas.filter((p) => !testemunhas(sem, fundadores(sem)[0]).includes(p));
+  assert.match(pedir(sem).texto, /perguntou como era o rosto/);
 });
