@@ -131,7 +131,7 @@ const ASSUNTOS = [
     dizer: ['Preciso contar uma coisa e não sei por onde começar.', 'Você tem um tempo? É coisa que não digo a qualquer um.', 'Se eu não falar com alguém, arrebento.', 'Senta comigo. Hoje não estou bem.', 'Só com você eu consigo falar disso.'],
     ...OUVIR },
   { id: 'consolar', cabe: (x) => (sentindo(x, 'consolar') ? 1000 : 0),
-    dizer: ['Vim ficar um pouco com você.', 'Não precisa dizer nada. Só não queria te deixar [sozinho|sozinha].', 'Reparei que você não está bem.', 'Trouxe algo quente. Coma um pouco.', 'Chore, se quiser. Daqui não saio.'],
+    dizer: ['Vim ficar um pouco com você.', 'Não precisa dizer nada. Só não queria te deixar [sozinho|sozinha].', 'Reparei que você não está bem.', 'Trouxe algo quente. Coma um pouco.', 'Chore, se quiser. Daqui não saio.', 'Vim sem pressa. Sente comigo.', 'Sei que dói. Não vou fingir que não.', 'Hoje o seu serviço pode esperar.'],
     carinho: ['Obrigado por vir. Eu precisava.', 'Não sei o que seria de mim sem você.', 'Fique mais um pouco.'],
     leve: ['Estou melhor do que pareço.', 'Está bem, sente aí.', 'Não precisava se incomodar.'],
     seco: ['Quero ficar em paz.', 'Não preciso de pena.'] },
@@ -146,8 +146,8 @@ const ASSUNTOS = [
     leve: ['Vou tentar esquecer.', 'Palavra bonita. Quero ver o jeito daqui para frente.'],
     seco: ['Ainda não consigo.', 'Tarde demais para isso.'] },
   { id: 'namorar', cabe: (x) => (sentindo(x, 'namorar') ? 1000 : 0),
-    dizer: ['Me dê a mão.', 'Vamos pelo caminho mais comprido.', 'Se o tempo parasse agora, eu não reclamava.', 'Olha o céu. Lembrei dos seus olhos, veja só.', 'Fica comigo até escurecer?', 'Você fica <bonito|bonita> quando ri assim.'],
-    carinho: ['Fico o tempo que quiser.', 'Aperta mais a minha mão.', 'Também não queria estar em outro lugar.'],
+    dizer: ['Me dê a mão.', 'Hoje eu só queria andar do seu lado.', 'Guardei esta tarde para nós.', 'Conte uma coisa que ninguém sabe sobre você.', 'Quando estou com você o serviço parece longe.', 'Ainda fico sem jeito perto de você.', 'Vamos pelo caminho mais comprido.', 'Se o tempo parasse agora, eu não reclamava.', 'Olha o céu. Lembrei dos seus olhos, veja só.', 'Fica comigo até escurecer?', 'Você fica <bonito|bonita> quando ri assim.'],
+    carinho: ['Fico o tempo que quiser.', 'Ande devagar, então.', 'Eu também guardei este dia.', 'Aperta mais a minha mão.', 'Também não queria estar em outro lugar.'],
     leve: ['Você anda muito poeta.', 'Só se não reclamar do frio depois.'],
     seco: ['Hoje não estou para isso.'] },
   { id: 'sinto', cabe: (x) => (x.sente ? 8 + x.sente.forca * 0.3 : 0), dados: (x) => ({ sinto: um(x.c, SINTO[x.sente.tipo]) }),
@@ -361,7 +361,7 @@ const VOLTAS = {
 /** Antes de responder, às vezes vem um suspiro, um muxoxo, um chamado. */
 const REACOES = {
   carinho: ['Ah, {o}. ', 'Ô, {o}. ', 'Venha cá. ', 'Escute. ', 'Ei. '],
-  leve: ['Ah. ', 'Pois olha: ', 'É... ', 'Ora! ', 'Ha! ', 'Bom... '],
+  leve: ['Ah. ', 'Pois é. ', 'É... ', 'Ora! ', 'Ha! ', 'Bom... '],
   seco: ['Ora. ', 'Ah, não. ', 'Hum. ', 'Francamente. '],
 };
 function reagir(c, texto, humor, outro) {
@@ -390,7 +390,7 @@ function duplas(mundo) {
   for (const p of mundo.pessoas) {
     if (p.idade < 4 || p.isolado) continue;
     const gesto = p.ato?.comId != null && COMECA.has(p.ato.atividade);
-    if (gesto) juntar(p, porId.get(p.ato.comId), 25, p.ato.atividade);
+    if (gesto) juntar(p, porId.get(p.ato.comId), p.ato.atividade === 'namorar' ? 5 : 16, p.ato.atividade);
     else if (p.comQuem != null && !p.ato) juntar(p, porId.get(p.comQuem), 3);
     if (p.brigaCom != null && BRIGANDO.has(p.atividade)) juntar(p, porId.get(p.brigaCom), 14);
     if (p.aprendendo && p.atividade === 'aprender_oficio') juntar(p, porId.get(p.aprendendo.mestreId), 3);
@@ -494,7 +494,11 @@ export function conversarHoje(mundo, sonhoDe) {
   if (!juntos.length) return;
   // Quem acabou de falar espera um pouco.
   const calados = new Set(c.ultimas.slice(-12).flatMap((v) => v.ids));
-  const escolhida = pesado(c, juntos, (d) => d.peso * (calados.has(d.a.id) ? 0.1 : 1) * (calados.has(d.b.id) && !d.morto ? 0.4 : 1));
+  // Cada gesto rende uma conversa, não uma a cada passada enquanto dura.
+  const ditos = new Set(c.ultimas.slice(-14).map((v) => [...v.ids].sort((i, j) => i - j).join()));
+  const novos = juntos.filter((d) => !COMECA.has(d.atividade) || !ditos.has([d.a.id, d.b.id].sort((i, j) => i - j).join()));
+  if (!novos.length) return;
+  const escolhida = pesado(c, novos, (d) => d.peso * (calados.has(d.a.id) ? 0.1 : 1) * (calados.has(d.b.id) && !d.morto ? 0.4 : 1));
   c.ultimas.push(conversar(mundo, c, escolhida, sonhoDe));
   if (c.ultimas.length > CONVERSAS_GUARDADAS) c.ultimas.shift();
 }
