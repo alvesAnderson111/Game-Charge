@@ -274,6 +274,17 @@ const ASSUNTOS = [
     carinho: ['Não quero confusão. Desejo um bom dia mesmo assim.', 'Se ouviu isso, ouviu errado.'],
     leve: ['Também é um prazer.', 'O caminho é largo, passe.'],
     seco: ['Fale menos.', 'Vá amolar outro.', 'O mesmo para você, em dobro.'] },
+  { id: 'estatua', cabe: (x) => (x.estatua ? (x.estatua.estado === 'obra' ? 22 : 9) : 0),
+    dados: (x) => ({ t: x.estatua.fundadorNome }),
+    dizer: ['Já viu a estátua de {t}?', 'Não quero que esqueçam o rosto de {t}.', 'Passo pela pedra de {t} e abaixo a cabeça.', 'Sem {t} a gente nem estaria aqui.', 'Dizem que {t} tinha as mãos grandes e a fala mansa. Será?', 'As crianças perguntam quem foi {t}. Agora dá para mostrar.'],
+    carinho: ['Também me aperta o peito quando passo lá.', 'Vamos levar umas flores para ^ele|ela^.', 'Que a pedra guarde o que a gente esquecer.'],
+    leve: ['Ficou parecida, pelo que contam os velhos.', 'Deu um trabalho danado, aquela pedra.', 'Os fundadores mereciam.'],
+    seco: ['Pedra não come nem trabalha.'] },
+  { id: 'visitante', cabe: (x) => (x.mundo.visitante ? 9 : 0),
+    dizer: ['Viu aquela pessoa de fora, sentada junto das estátuas?', 'Quem será que chora daquele jeito ao pé dos fundadores?', 'Deixei pão perto de quem visita as estátuas. Nem olhou.', 'Tem saudade que não envelhece. Pensei nisso vendo quem anda de estátua em estátua.', 'Não fala com ninguém, só anda de uma estátua à outra.'],
+    carinho: ['Deixe estar. Tem dor que pede silêncio.', 'Se um dia quiser companhia, eu me sento junto.'],
+    leve: ['Dizem que já estava assim quando chegou.', 'Nunca vi dormir nem comer.'],
+    seco: ['Não é da nossa conta.'] },
   { id: 'trivial', cabe: () => 5,
     dizer: ['Como vai a vida?', 'Alguma novidade lá em casa?', 'Você dormiu bem? Está com cara de quem não.', 'Passei por aqui e lembrei de perguntar de você.', 'O que me conta de bom?', 'Hoje acordei cantarolando sem saber por quê.', 'Perdi uma meia. Uma só. Para onde vão?', 'Você reparou que o galo anda cantando fora de hora?', 'Fiquei olhando as nuvens e esqueci o que ia fazer.', 'Tem uma pedra no caminho que me faz tropeçar todo santo dia.'],
     carinho: ['Melhor agora, com você perguntando.', 'Senta que eu te conto.', 'Vai-se indo. E você, está bem?'],
@@ -345,6 +356,8 @@ function contexto(mundo, c, a, b, atividade, morto, sonhoDe) {
   const x = { mundo, c, a, b, atividade, morto, parentes: parentesDe(a, b) };
   const gente = (id) => (id == null ? null : buscarPessoa(mundo, id));
   if (morto) return x;
+  const estatuas = mundo.construcoes.filter((o) => o.tipo === 'estatua');
+  if (estatuas.length) x.estatua = um(c, estatuas);
   const filhos = mundo.pessoas.filter((p) => (p.paiId === a.id || p.maeId === a.id) && p.idade < 15 && p !== b);
   if (filhos.length) x.cria = um(c, filhos);
   const marcantes = a.lembrancas.filter((l) => l.peso >= 8 && l.comId !== b.id);
