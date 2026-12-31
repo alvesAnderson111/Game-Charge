@@ -33,7 +33,7 @@ import { cuidarDoRebanho, escalarPastores, recolherAoCurral } from './rebanho.js
 import { cuidarDasRixas, reconhecerRixas } from './brigas.js';
 import { cuidarDasErvas, escalarCurandeiras, semearErvas } from './ervas.js';
 import { acharJazidas, escalarPedreiros, extrair } from './pedreira.js';
-import { cuidarDosSonhos } from './sonhos.js';
+import { cuidarDosSonhos, textoDoSonho } from './sonhos.js';
 import { realcarTracos } from './tracos.js';
 import { acertarGuarda, guardaVazia } from './armazem.js';
 import { escalarCarregadores, guardarNoArmazem, levarMaterial } from './carga.js';
@@ -42,6 +42,7 @@ import { colherQuintais, cuidarDosQuintais, defumar, escalarDefumadouro } from '
 import { contarAlunos, cuidarDaGuilda, darAulas, escalarAulas } from './guilda.js';
 import { cumprirRecados, escalarRecados } from './necessidades.js';
 import { receberMercador } from './comercio.js';
+import { conversarHoje, semConversas } from './conversas.js';
 import { cuidarDaFauna, povoarMata } from './fauna.js';
 import { cuidarDasFerramentas } from './ferramentas.js';
 import { mudarTempo, tempoInicial } from './tempo.js';
@@ -49,7 +50,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 11;
+const VERSAO = 13;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -116,6 +117,7 @@ export function criarMundo({ terreno, semente = 1, configuracao = {}, inicioReal
     feitos: [], // o que se comenta de cada um, ver favores.js
     dividas: [], // { id, deId, paraId, valor em rações, coisas, desde, vence, cobrou }
     guilda: null, // { desde } depois que os mestres se juntam
+    conversas: semConversas(semente), // quem falou o quê para quem, ver conversas.js
     ultimoContador: null, // quem contou a história do último Jól
     marcos: [],
     historico: [], // um resumo por ano
@@ -252,6 +254,7 @@ function viverUmDia(mundo) {
   comer(mundo, cuidarDoRebanho(mundo));
   acertarMantimentos(mundo);
   acertarGuarda(mundo);
+  conversarHoje(mundo, textoDoSonho);
   conferirPorte(mundo);
   if (dia % 30 === 0) anotarMes(mundo);
   guardarOAcontecido(mundo);
@@ -439,6 +442,11 @@ function acrescentarVersao11(mundo) {
   acertarMantimentos(mundo);
 }
 
+/** Versão 13: as conversas. Só acrescenta. */
+function acrescentarVersao13(mundo) {
+  mundo.conversas = semConversas(mundo.semente);
+}
+
 export function carregar(texto, terreno) {
   const { mata, ...resto } = JSON.parse(texto);
   if (!(resto.versao <= VERSAO)) throw new Error(`Mundo salvo em uma versão mais nova: ${resto.versao}`);
@@ -471,6 +479,7 @@ export function carregar(texto, terreno) {
     for (const p of [...mundo.pessoas, ...mundo.mortos]) p.nascenca = { ...p.tracos }; // os traços podem ter mudado nas versões do meio
     reconstruirMemoria(mundo);
   }
+  if (resto.versao < 13) acrescentarVersao13(mundo);
   mundo.versao = VERSAO;
   return mundo;
 }
