@@ -25,9 +25,8 @@ const nivel = (v, baixo, bom) => (v < baixo ? 'pouca' : v < bom ? 'razoável' : 
 
 function estatuaDe(mundo, b) {
   const p = mundo.mortos.find((x) => x.id === b.fundadorId) ?? mundo.pessoas.find((x) => x.id === b.fundadorId);
-  const nasceu = p && Math.floor(p.nascimento / 360) + 1, morreu = p?.morte != null && Math.floor(p.morte / 360) + 1;
-  const viveu = morreu ? ` Viveu até o ano ${morreu}${nasceu > 0 ? '' : ', e já era gente feita quando a vila começou'}.` : '';
-  return { nome: `Estátua de ${b.fundadorNome}`, texto: `Em pedra, ${p?.sexo === 'F' ? 'uma das duas mulheres' : 'um dos dois homens'} que começaram a vila.${viveu}`, quem: p ? p.id : null };
+  const morte = p?.morte != null ? `Morreu no ano ${Math.floor(p.morte / 360) + 1}, aos ${p.idade} anos` : null;
+  return { nome: `Estátua de ${b.fundadorNome}`, texto: `Em pedra, ${p?.sexo === 'F' ? 'uma das duas mulheres' : 'um dos dois homens'} que começaram a vila.`, morte, quem: p ? p.id : null };
 }
 
 export function dadosDaCasa(mundo, id) {
@@ -38,6 +37,7 @@ export function dadosDaCasa(mundo, id) {
   const estado = b.estado === 'obra' ? `Em construção: ${['tábuas e estacas', 'vigas e porta', 'quase de pé'][(b.fase || Math.min(3, 1 + Math.floor(b.progresso * 3))) - 1]} (${Math.floor(b.progresso * 100)}%)` : b.estado === 'abandonada' ? 'Abandonada'
     : `De pé desde o ano ${b.anoConstrucao}${idades ? `, há ${idades} ${idades === 1 ? 'ano' : 'anos'}` : ''}`;
   const d = { tipo: b.tipo, id, estado, gente: gente.map((p) => p.id), despensa: [], abandonada: b.estado === 'abandonada' };
+  if (lugar.morte) d.estado = b.estado === 'obra' ? `${lugar.morte}. ${estado}` : lugar.morte;
   if (casa) {
     d.nome = b.familia ? `Casa da família ${b.familia}` : 'Casa vazia';
     d.tituloGente = gente.length ? `Moradores (${gente.length})` : null;
