@@ -34,8 +34,12 @@ export function criarVisitante(terreno, caminhos) {
   let dados = null, trechos = [], volta = 0, marca = '', onde = '';
   const lugar = new THREE.Vector3();
 
-  /** Ao lado da estatua, do lado de quem vem da praca. */
-  const assento = (b) => caminhos.encostar(b, 0.73, true, 0.22) || caminhos.encostar(b, 0.3, false, 0.3);
+  /** Ao pe da estatua, do lado de quem olha a vila, para se ver o rosto dele. */
+  function assento(b) {
+    const cx = b.x + b.largura / 2, cy = b.y + b.altura / 2;
+    for (const [dx, dy] of [[0.58, 0.14], [0.14, 0.58], [0.6, 0.6], [0.72, -0.2], [-0.2, 0.72]]) if (!caminhos.bloqueado(cx + dx, cy + dy)) return { x: cx + dx, y: cy + dy };
+    return caminhos.encostar(b, 0.3, false, 0.3);
+  }
 
   return {
     grupo, aoPisar: null,
@@ -47,7 +51,7 @@ export function criarVisitante(terreno, caminhos) {
       const nova = dados ? estatuas.map((b) => b.id).join() : '';
       if (nova === marca && !mudou) return;
       marca = nova; trechos = []; volta = 0;
-      const paradas = nova ? estatuas.map((b) => ({ b, ...assento(b) })).filter((p) => p.olha) : [];
+      const paradas = nova ? estatuas.map((b) => ({ b, ...assento(b) })).filter((p) => p.x != null) : [];
       paradas.forEach((ate, i) => {
         const de = paradas[(i + paradas.length - 1) % paradas.length];
         const rota = caminhos.tracar(de, ate), passos = []; let total = 0;
@@ -58,7 +62,7 @@ export function criarVisitante(terreno, caminhos) {
     quadro(tempo) {
       grupo.visible = !!dados && trechos.length > 0; if (!grupo.visible) return;
       const t = (Date.now() / 1000) % volta, c = trechos.findLast((x) => x.ini <= t) ?? trechos[0], nome = c.ate.b.fundadorNome;
-      let s = t - c.ini, x = c.ate.x, y = c.ate.y, giro = Math.atan2(c.ate.olha.x - x, c.ate.olha.y - y), anda = s < c.anda;
+      let s = t - c.ini, x = c.ate.x, y = c.ate.y, giro = 0.55, anda = s < c.anda;
       if (anda) {
         let r = s * PASSO;
         for (const p of c.passos) {

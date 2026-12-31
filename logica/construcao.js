@@ -212,13 +212,19 @@ function lugarParaMoinho(mundo) {
 function lugarParaEstatua(mundo, figura) {
   const rumo = -Math.PI / 4 + figura * (Math.PI / 2);
   const outras = mundo.construcoes.filter((c) => c.tipo === 'estatua');
-  return melhorLugar(mundo, 1, 1, 1, (area, distancia) => {
+  const lugar = melhorLugar(mundo, 1, 1, 1, (area, distancia) => {
     const angulo = Math.atan2(area.y + 0.5 - mundo.centro.y, area.x + 0.5 - mundo.centro.x);
     const desvio = Math.abs(Math.atan2(Math.sin(angulo - rumo), Math.cos(angulo - rumo)));
     return Math.abs(distancia - 9) + desvio * 8 +
       (outras.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 7) ? 30 : 0) +
       mediaNaArea(mundo, area, mundo.madeira) / 25;
   });
+  if (!lugar) return null;
+  // O rosto fica para o sul ou para o leste, os lados de onde se olha a vila.
+  const { ocupacao } = indice(mundo);
+  const livre = (r) => { const c = celulaDaPorta(mundo, lugar, r); return regioes(mundo)[c] === regiaoDoCentro(mundo) && (ocupacao[c] === LIVRE || ocupacao[c] === CAMINHO); };
+  const preferidas = lugar.x < mundo.centro.x ? [3, 0, 2, 1] : [0, 3, 1, 2];
+  return { ...lugar, rotacao: preferidas.find(livre) ?? 0 };
 }
 
 /** A porta olha para o centro, a não ser que ali haja uma lavoura ou outra casa. */
