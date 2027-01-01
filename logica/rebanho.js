@@ -135,9 +135,10 @@ export function pastagem(mundo, curral) {
     }
     return true;
   };
-  // Enquanto o campo de ontem serve, é o mesmo.
+  // Enquanto o curral é o mesmo e o campo de ontem serve, fica. Curral mudado, mede-se a caminhada de novo.
+  const cerca = [curral.x, curral.y, curral.largura, curral.altura].join();
   const ontem = mundo.pastagem;
-  if (ontem && serve(Math.floor(ontem.x), Math.floor(ontem.y))) return ontem;
+  if (ontem?.cerca === cerca && serve(Math.floor(ontem.x), Math.floor(ontem.y))) return ontem;
   // Perto a pé, e não só em linha reta: do outro lado do riacho pode haver uma volta enorme até a
   // ponte. Por isso procura-se andando, a partir da porteira.
   const porteira = celulaDaPorta(mundo, curral);
@@ -149,7 +150,7 @@ export function pastagem(mundo, curral) {
       y < curral.y - RAIO_DA_PASTAGEM || y >= curral.y + curral.altura + RAIO_DA_PASTAGEM;
     if (foraDaCerca && x >= borda && y >= borda && x < largura - borda && y < altura - borda && serve(x, y) &&
       buscarCaminho(mundo, porteira, celula)?.length <= CAMINHADA + 10) {
-      mundo.pastagem = { x: x + 0.5, y: y + 0.5 };
+      mundo.pastagem = { x: x + 0.5, y: y + 0.5, cerca };
       break;
     }
     if (passos.get(celula) >= CAMINHADA) continue;

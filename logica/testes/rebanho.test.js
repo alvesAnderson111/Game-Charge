@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { avancarAnos, criarMundo, salvar, carregar } from '../mundo.js';
-import { limiteDoRebanho } from '../rebanho.js';
+import { limiteDoRebanho, pastagem } from '../rebanho.js';
 
 const terreno = JSON.parse(readFileSync(new URL('../../mundo/terreno.json', import.meta.url), 'utf8'));
 
@@ -27,4 +27,13 @@ test('um rebanho grande demais, salvo antes, diminui aos poucos', () => {
   assert.ok(continuado.rebanho.vacas > limiteDoRebanho(continuado).vacas, 'não some tudo de uma vez');
   avancarAnos(continuado, 4);
   assert.ok(continuado.rebanho.vacas <= limiteDoRebanho(continuado).vacas * 1.4 + 2);
+});
+
+test('curral novo longe dali leva as ovelhas para um campo perto dele', () => {
+  const mundo = criarMundo({ terreno, semente: 3 });
+  avancarAnos(mundo, 10);
+  const curral = mundo.construcoes.find((c) => c.tipo === 'curral' && c.estado === 'pronta');
+  const campo = pastagem(mundo, curral);
+  assert.equal(pastagem(mundo, curral), campo, 'o mesmo curral mantém o campo');
+  assert.notEqual(pastagem(mundo, { ...curral, largura: curral.largura + 1 }), campo, 'curral mudado: mede de novo');
 });
