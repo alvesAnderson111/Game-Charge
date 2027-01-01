@@ -1,5 +1,6 @@
 // O mercador chega a pé, com um animal de carga, monta a banca perto da praça
 // e troca o que sobra na vila por ferro, sal, sementes e ferramentas.
+import { venderAoMercador } from './rebanho.js';
 import { chance, escolher, sortear } from './aleatorio.js';
 import { capacidadeComum } from './armazem.js';
 import { terraLavrada } from './construcao.js';
@@ -156,6 +157,7 @@ export function receberMercador(mundo) {
   }
   if (diaTotal === mercador.negocia) {
     negociar(mundo);
+    venderAoMercador(mundo);
     comprarGalinhas(mundo);
   }
   if (diaTotal >= mercador.ate) mercador.partida = true;
