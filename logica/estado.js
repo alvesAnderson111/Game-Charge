@@ -75,6 +75,7 @@ export function refazerOcupacao(mundo) {
   dados.ocupacao = ocupacao;
   dados.regioes = null;
   dados.margens = null;
+  dados.daPraca = null;
   dados.margemDaCasa = new Map();
 }
 

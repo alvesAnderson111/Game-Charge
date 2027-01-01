@@ -13,6 +13,7 @@ import { servicoDoQuintal, servirNoQuintal, vontadeDeDefumar } from './quintal.j
 import { semRoupa } from './tecelagem.js';
 import { margens, porta } from './passagem.js';
 import { chaoDoRebanho } from './rebanho.js';
+import { faltaDePonte } from './travessias.js';
 
 export const AGUA_CHEIA = 10; // dias de água nos baldes e barris de uma casa
 const AGUA_BAIXA = 3;
@@ -238,6 +239,9 @@ export function faltasDaVila(mundo) {
     pedir('igreja', porGente(mundo, 'igreja', 60, 999) * (0.6 + media(pessoas, (p) => p.tracos.devoto) / 125),
       'Os deuses pedem uma casa. Decidimos levantar um templo.');
   }
+  const ponte = faltaDePonte(mundo);
+  if (ponte) pedir('ponte', Math.min(90, ponte.vontade), ponte.motivo, { lugar: ponte.lugar });
+
   // Com a mesa curta ninguém pensa em templo nem em salão: o que enche a panela passa na frente.
   for (const falta of lista) {
     if (DA_COMIDA.has(falta.tipo)) falta.vontade = limitar(falta.vontade * (1 + mesaCurta * 0.35));
