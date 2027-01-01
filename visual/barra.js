@@ -57,23 +57,35 @@ export function criarBarra({ aoAbrir, existe, buscar, abrirPessoa, localizar }) 
     $('comida').lastChild.replaceChildren(el('h2', '', 'Comida guardada'), el('p', 'fraco', `Em rações. Dá para ${dias} ${dias === 1 ? 'dia' : 'dias'}.`), l);
   }
   let agora = null; $('comida').addEventListener('toggle', () => agora && listar(...agora));
-  const painel = $('painel'); let quadro = null, antes = null;
+  // cada pagina aberta fica guardada por um tempo: voltar a ela e na hora
+  const painel = $('painel'), guardados = new Map(), VALE = 5 * 60 * 1000; let quadro = null, antes = null;
   const arquivo = (endereco) => new URL(endereco, location.href).pathname.split('/').pop();
   function fechar() {
-    if (painel.hidden) return; painel.hidden = true; quadro?.remove(); quadro = null; marcar(null); aoAbrir?.(false); antes?.focus?.();
+    if (painel.hidden) return; painel.hidden = true; quadro?.contentDocument?.querySelector('dialog[open]')?.close();
+    marcar(null); aoAbrir?.(false); antes?.focus?.();
   }
   const marcar = (pagina) => { for (const a of document.querySelectorAll('#menus > a')) a.setAttribute('aria-current', arquivo(a.href) === pagina); $('nome-do-painel').textContent = PAGINA[pagina] || ''; };
-  function abrir(endereco) {
-    if (painel.hidden) antes = document.activeElement;
-    quadro?.remove(); quadro = document.createElement('iframe'); const este = quadro; quadro.title = PAGINA[arquivo(endereco)]; marcar(arquivo(endereco));
-    este.onload = () => {
-      const w = este.contentWindow; let onde; try { onde = arquivo(w.location.href); } catch { return; }
-      if (este !== quadro || w.location.href === 'about:blank') return;
-      if (!PAGINA[onde]) { fechar(); return; }                 // "Ver a vila": a vila ja esta aqui atras
-      marcar(onde);
+  function criarQuadro(endereco) {
+    const q = document.createElement('iframe'); q.pagina = arquivo(endereco); q.nasceu = Date.now(); q.title = PAGINA[q.pagina];
+    q.onload = () => {
+      const w = q.contentWindow; let onde; try { onde = arquivo(w.location.href); } catch { return; }
+      if (w.location.href === 'about:blank') return;
+      if (!PAGINA[onde]) { guardados.delete(q.pagina); q.remove(); if (q === quadro) fechar(); return; }   // "Ver a vila": a vila ja esta aqui atras
+      if (onde !== q.pagina) { guardados.get(onde)?.remove(); guardados.delete(q.pagina); guardados.set(onde, q); q.pagina = onde; q.title = PAGINA[onde]; }
+      q.pronto = true; if (q === quadro) marcar(onde);
       w.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !w.document.querySelector('dialog[open]')) fechar(); });
     };
-    este.src = endereco; $('folha').append(este); painel.hidden = false; aoAbrir?.(true); $('fechar-painel').focus();
+    q.src = endereco; guardados.set(q.pagina, q); $('folha').append(q); return q;
+  }
+  function abrir(endereco) {
+    if (painel.hidden) antes = document.activeElement;
+    const pagina = arquivo(endereco), alvo = new URL(endereco, location.href).hash;
+    let q = guardados.get(pagina);
+    if (q && (!q.pronto || Date.now() - q.nasceu > VALE)) { q.remove(); guardados.delete(pagina); q = null; }
+    if (!q) q = criarQuadro(endereco);
+    else if (q.contentWindow.location.hash !== alvo) q.contentWindow.location.hash = alvo;   // a arvore de outra pessoa
+    for (const outro of guardados.values()) outro.hidden = outro !== q;
+    quadro = q; marcar(pagina); painel.hidden = false; aoAbrir?.(true); $('fechar-painel').focus();
   }
   $('fechar-painel').onclick = fechar;
   painel.addEventListener('pointerdown', (e) => { if (e.target === painel) fechar(); });
