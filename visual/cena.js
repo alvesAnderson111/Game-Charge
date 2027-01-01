@@ -69,9 +69,9 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
   }
 
   let n = 0;
-  function quadro(dt) {
+  function quadro(dt, desenhar = true) {
     const l = tela.clientWidth, a = tela.clientHeight, nitidez = Math.min(2, devicePixelRatio || 1), tl = Math.round(l * nitidez), ta = Math.round(a * nitidez);
-    if (tela.width !== tl || tela.height !== ta) r.setSize(tl, ta, false);
+    if (tela.width !== tl || tela.height !== ta) { r.setSize(tl, ta, false); desenhar = true; }   // mudar o tamanho apaga o desenho
     const pa = Math.round(Math.min(a, LINHAS)), pl = Math.round(pa * l / a); pixel.tamanho(pl, pa);
     s.tempo += dt; s.hora = s.horaFixa ?? (Date.now() / 1000 / SEGUNDOS_POR_DIA_DE_LUZ % 1) * 24;   // hora real: igual para todos que olham
     const ano = aparenciaDoAno(s.progresso), d = sol(s.progresso, s.hora);
@@ -107,6 +107,7 @@ export function criarCena(tela, dadosTerreno, relevoFino) {
     pessoas.quadro(s.hora, s.tempo, dt * clima.passo); animais.quadro(dt, s.tempo, noite); mercador.quadro(dt, s.tempo, clima.passo); visitante.quadro(s.tempo); arvores.quadro(dt, camera.vao, camera.centro); plantas.quadro(camera.vao, camera.centro); estoque.quadro(dt); enfeites.quadro(s.tempo, s.hora, noite, camera, Math.max(clima.estado.chuva, clima.estado.neve) * 1.5);
     construcoes.quadro(s.hora, Math.min(1, noite + cinza * 0.25), pa / camera.vao);
     rio.quadro(dt, s.tempo, ano, s.cheia, noite);
+    if (!desenhar) return;
     r.shadowMap.needsUpdate = n++ % s.sombraACada === 0;   // so as maquinas lentas pulam quadros
     pixel.desenhar(cena, camera.camera, camera.vao, clima.estado.nevoa, camera.sobra);
   }

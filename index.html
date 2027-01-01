@@ -35,7 +35,7 @@ import { criarFicha } from './visual/ficha.js';
 import { criarSom } from './visual/som.js';
 import { criarBaloes } from './visual/baloes.js';
 import { criarConversas } from './paginas/conversas.js';
-import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe } from './logica/index.js';
+import { abrirMundo, criarRelogio, diasAtrasados, ficha as fichaDe, salvar } from './logica/index.js';
 const $ = (id) => document.getElementById(id);
 const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 try {
@@ -46,6 +46,8 @@ try {
     relogio.atualizar(); $('detalhe').textContent = `Vivendo o ano ${mundo.ano}`;
     await new Promise((f) => setTimeout(f));
   }
+  // crônica, árvore e gráficos copiam o presente daqui, sem viver os dias de novo
+  window.vilaAberta = () => ({ terreno, estado: salvar(mundo) });
   let temArvore = false;
   const cena = criarCena($('tela'), terreno, fino);
   cena.camera.ir({ x: mundo.centro.x - terreno.largura / 2, z: mundo.centro.y - terreno.altura / 2 }, true);
@@ -107,7 +109,8 @@ try {
     if (agora - antes < (coberta ? 90 : espera) || window.cidade.parado) return;
     if (!coberta) ritmo(agora - antes);
     if (relogio.atualizar() > 0) mostrar();
-    acompanhar(); cena.quadro(Math.min(0.1, (agora - antes) / 1000)); antes = agora;
+    // atrás de um painel a vila continua andando e soando, mas não é redesenhada: o painel abre rápido
+    acompanhar(); cena.quadro(Math.min(0.1, (agora - antes) / 1000), !coberta); antes = agora;
     baloes.quadro(agora);
   });
 } catch (e) {

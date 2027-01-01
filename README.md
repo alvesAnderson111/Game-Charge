@@ -10,7 +10,7 @@ Precisa das pastas `logica/` (simulação) e `mundo/`. Arrastar move, a roda ou 
 ## Como fica viva 24 horas
 
 Nenhum servidor e nenhuma IA: é só simulação. O dia da cidade depende da hora real (1 ano = 48 minutos).
-A tarefa `.github/workflows/mundo-vivo.yml` roda a cada 4 horas, guarda o presente na branch `mundo-vivo`
+A tarefa `.github/workflows/mundo-vivo.yml` roda de hora em hora, guarda o presente na branch `mundo-vivo`
 e publica o site. Entre uma vez e outra, a página de quem abre continua a conta até agora.
 
 ## Pastas
