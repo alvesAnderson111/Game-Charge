@@ -1,10 +1,11 @@
-# Mantém a cidade no ar sozinha. A cada 4 horas a simulação vive os dias que
+# Mantém a cidade no ar sozinha. De hora em hora a simulação vive os dias que
 # passaram, guarda o presente na branch "mundo-vivo" e publica o site.
 # Entre uma vez e outra, a própria página continua a simulação até a hora real.
 name: Mundo vivo
 on:
   schedule:
-    - cron: '17 */4 * * *'
+    # O GitHub atrasa e pula muitas execuções agendadas; pedir de hora em hora encurta o intervalo real.
+    - cron: '17 * * * *'
   push:
     branches: [main]
   workflow_dispatch:

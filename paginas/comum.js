@@ -24,11 +24,21 @@ export function criar(marca, dados = {}, ...filhos) {
 let mundo;
 let relogio;
 
-/** Abre o mundo e vive os dias que faltam até agora. */
-export async function viverAteAgora(aoAvancar) {
+/** No painel da vila, o presente já está pronto atrás da página. */
+function vilaDeTras() {
+  try { return parent === window ? null : parent.vilaAberta?.(); } catch { return null; }
+}
+
+/** Sozinha, em outra aba, a página busca o último retrato. */
+async function ultimoRetrato() {
   const [terreno, estado] = await Promise.all([buscar('mundo/terreno.json'), buscar('estado/mundo.json')]);
   if (!terreno) throw new Error('Terreno não encontrado');
-  mundo = abrirMundo({ terreno: await terreno.json(), estado: estado && await estado.text() });
+  return { terreno: await terreno.json(), estado: estado && await estado.text() };
+}
+
+/** Abre o mundo e vive os dias que faltam até agora. */
+export async function viverAteAgora(aoAvancar) {
+  mundo = abrirMundo(vilaDeTras() ?? await ultimoRetrato());
   relogio = criarRelogio(mundo);
   while (diasAtrasados(mundo) > 0) {
     relogio.atualizar();
@@ -40,7 +50,13 @@ export async function viverAteAgora(aoAvancar) {
 
 /** Chama de novo a cada dia que a vila vive. */
 export function manterVivo(mostrar) {
-  setInterval(() => { if (relogio.atualizar()) mostrar(); }, 1000);
+  let novidade = false;
+  setInterval(() => {
+    if (relogio.atualizar()) novidade = true;
+    // guardada atrás da vila, a página só se redesenha quando voltar a aparecer
+    if (!novidade || frameElement?.hidden || frameElement?.closest('[hidden]')) return;
+    novidade = false; mostrar();
+  }, 1000);
 }
 
 export const botaoPessoa = (id, texto) => {

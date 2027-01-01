@@ -154,7 +154,7 @@ test('o mundo da versão 10 continua, com a mesma comida e o mesmo livro', () =>
   velho.configuracao.comida.margemDePlantio = 1;
   velho.construcoes = velho.construcoes.filter((c) => !['defumadouro', 'guilda'].includes(c.tipo));
   const mundo = carregar(JSON.stringify(velho), terreno);
-  assert.equal(mundo.versao, 12);
+  assert.equal(mundo.versao, 13);
   assert.deepEqual(mundo.livro, velho.livro);
   assert.deepEqual(mundo.pessoas.map((p) => p.id), velho.pessoas.map((p) => p.id));
   assert.equal(Math.round(comidaTotal(mundo)), Math.round(comidaTotal(vila)));

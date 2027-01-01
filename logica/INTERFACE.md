@@ -77,6 +77,7 @@ arredondar contas de forma ligeiramente diferente; se isso acontecer, o próximo
 - `pedraFalta`: blocos do alicerce por chegar; `pedra`: os que já estão no canteiro. A pedra vem antes da madeira.
 - `pilhaDaObra(obra)`: m³ de madeira no chão do canteiro; cresce com cada carga e baixa conforme a obra sobe.
 - `faltasDaVila(mundo)`: o que a vila precisa construir, do mais urgente ao menos, `{tipo, vontade, motivo, ampliaId, lado}`. A vontade, 0 a 100, nasce do incômodo real; de 50 para cima a vila junta material e constrói.
+- `mundo.travessia`: a cada estação a vila mede quem dá volta grande por causa do rio (`logica/travessias.js`); quando muita gente dá, a ponte entra na lista do que falta. Lugares novos também pesam a volta até a praça.
 - `ponte` cobre a travessia inteira, de uma célula de terra à outra; `entrada` `{x, y}` é a margem do lado da vila.
 - `fase` da construção: 1 tábuas no chão (até 1/3), 2 vigas e portas (até 2/3), 3 em pé. Leva ao menos 60 dias, e a madeira de cada fase chega antes de ela começar.
 - A obra só avança no turno, das 7h às 16h30 da hora do desenho (`horaDaVila(mundo)`, `turnoDeObra(mundo)`), sem festa, e com alguém que já teve tempo de chegar ao canteiro (`trabalhandoNaObra(pessoa)`). Quem começa o turno numa obra (`obraId`) fica nela até a tarde. Um dia de luz dura `SEGUNDOS_POR_DIA_DE_LUZ` segundos reais, uns 30 dias do calendário.

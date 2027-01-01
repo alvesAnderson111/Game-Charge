@@ -52,7 +52,7 @@ import {
   criarCasal, esquecerAntigos, formarCasais, partirDaVila, pensarEmFilhos, receberChegadas, viverODia,
 } from './populacao.js';
 
-const VERSAO = 12;
+const VERSAO = 13;
 const ANOS_DETALHADOS = 500; // depois disso o histórico guarda um ano em cada dez
 const MESES_GUARDADOS = 120;
 
@@ -462,7 +462,9 @@ export function carregar(texto, terreno) {
   const madeira = Uint8Array.from(terreno.madeira);
   for (let i = 0; i < mata.length; i += 2) madeira[mata[i]] = mata[i + 1];
   const mundo = { ...resto, terreno, madeira };
-  mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.configuracao);
+  // Até a versão 12 o rebanho tinha outras medidas. Versão 13: menos animais, que rendem mais.
+  const { rebanho: antigas, ...outras } = resto.configuracao ?? {};
+  mundo.configuracao = combinar(CONFIGURACAO_PADRAO, resto.versao < 13 ? outras : resto.configuracao);
   indice(mundo);
   if (mundo.versao < 11) acrescentarVersao11(mundo);
   if (mundo.versao < 10) acrescentarVersao10(mundo);

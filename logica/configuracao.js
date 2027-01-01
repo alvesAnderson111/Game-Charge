@@ -48,13 +48,14 @@ export const CONFIGURACAO_PADRAO = {
     estragoPorDia: 0.0008,
   },
   rebanho: {
-    leitePorVaca: 0.45, // rações por dia no verão
-    leitePorOvelha: 0.05,
-    carneVaca: 120, // rações no abate
-    carneOvelha: 25,
-    vacasPorCasa: 0.6, // quantas cabem abrigadas no inverno
-    vacasPorCeleiro: 6,
-    ovelhasPorVaca: 2.5,
+    // Poucos animais, bem tratados: cada um dá o que antes davam três ou quatro.
+    leitePorVaca: 1.5, // rações por dia no verão
+    leitePorOvelha: 0.25,
+    carneVaca: 360, // rações no abate
+    carneOvelha: 100,
+    vacasPorCasa: 0.4, // quantas a vila mantém
+    vacasMaximo: 60, // o que um curral grande abriga, com as ovelhas e as crias
+    ovelhasPorVaca: 2,
     cabecasPorPastor: 14, // uma vaca vale 1, uma ovelha 0,25
   },
   madeira: {

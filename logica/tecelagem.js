@@ -9,6 +9,7 @@ const TOSQUIA_POR_DIA = 2;
 const TECE_POR_DIA = 0.06;
 const GASTO_POR_DIA = 100 / (3 * 360);
 const LA_GUARDADA = 120;
+const LA_POR_OVELHA = 2.5; // poucas ovelhas, velo cheio
 export const ROUPA_GASTA = 8; // daqui para baixo já se procura outra
 export const LA_POR_ROUPA = 1.5;
 
@@ -37,7 +38,7 @@ export function tecer(mundo) {
     if (p.atividade === 'tosquiar') {
       const tira = Math.max(0, Math.min(TOSQUIA_POR_DIA * produtividade(p), rebanho.ovelhas - rebanho.tosquiadas));
       rebanho.tosquiadas += tira;
-      recursos.la = Math.min(LA_GUARDADA + rebanho.ovelhas, recursos.la + tira);
+      recursos.la = Math.min(LA_GUARDADA + rebanho.ovelhas * LA_POR_OVELHA, recursos.la + tira * LA_POR_OVELHA);
     } else if (p.atividade === 'tecer' && recursos.roupas < falta) {
       const feito = Math.min(TECE_POR_DIA * produtividade(p), recursos.la / LA_POR_ROUPA);
       recursos.la -= feito * LA_POR_ROUPA;

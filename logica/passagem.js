@@ -144,6 +144,22 @@ export function buscarCaminho(mundo, origem, destino, { porCampos = true } = {})
   return null;
 }
 
+/** Passos de uma célula até todas as outras que se alcançam a pé; -1 nas demais. */
+export function passosDe(mundo, origem) {
+  const passos = new Int32Array(mundo.terreno.tipo.length).fill(-1);
+  if (origem < 0 || !pisavel(mundo, origem)) return passos;
+  passos[origem] = 0;
+  const fila = [origem];
+  for (let i = 0; i < fila.length; i++) {
+    for (const outra of vizinhas(mundo, fila[i])) {
+      if (passos[outra] >= 0) continue;
+      passos[outra] = passos[fila[i]] + 1;
+      fila.push(outra);
+    }
+  }
+  return passos;
+}
+
 class Monte {
   itens = [];
   get tamanho() { return this.itens.length; }

@@ -52,7 +52,7 @@ export function criarAnimais(terreno, caminhos) {
       const p = mundo.pasto;
       // folga da cerca: o corpo do bicho nao atravessa a tabua
       currais = mundo.construcoes.filter((b) => b.tipo === 'curral' && b.estado === 'pronta').map((b) => ({ id: b.id, x: b.x + b.largura / 2, y: b.y + b.altura / 2, l: b.largura / 2 - 0.62, p: b.altura / 2 - 0.62, area: b.largura * b.altura, bichos: currais.find((c) => c.id === b.id)?.bichos || new Set() }));
-      if (p) for (const n of ['vacas', 'ovelhas']) bandos.push({ presos: repartir(n, Math.round(mundo.rebanho?.noCurral?.[n] || 0)), chave: n, especie: n, x: p.x, y: p.y, quantidade: Math.round(mundo.rebanho?.[n] || 0), filhotes: Math.round(mundo.rebanho?.filhotes?.[n] || 0) });
+      if (p) for (const n of ['vacas', 'ovelhas']) bandos.push({ presos: repartir(n, Math.round(mundo.rebanho?.noCurral?.[n] || 0)), chave: n, especie: n, x: p.x, y: p.y, quantidade: Math.round(mundo.rebanho?.[n] || 0), filhotes: Math.round(mundo.rebanho?.filhotes?.[n] || 0), campo: n === 'ovelhas' ? mundo.pastagem : null });
       (mundo.fauna || []).forEach((f, i) => { if (ESPECIES[f.especie]) bandos.push({ ...f, chave: `f${f.id ?? i}${f.especie}`, filhotes: f.filhotes || 0 }); });
       for (const b of mundo.construcoes) if (b.tipo === 'casa' && b.estado === 'pronta' && b.galinhas >= 1) {
         const p = lugarDoPoleiro(b), h = b.horta && lugarDaHorta(b); let c = iscas.get(b.id); if (!c) iscas.set(b.id, c = {});
@@ -63,10 +63,12 @@ export function criarAnimais(terreno, caminhos) {
     quadro(dt, tempo, escuro) {
       for (const m of Object.values(malhas)) m.count = 0;
       const vistos = new Set(); for (const c of currais) c.bichos.clear();
-      for (const b of bandos) {
-        const e = ESPECIES[b.especie], m = malhas[b.especie], raio = 1.4 + Math.sqrt(b.quantidade) * 0.75; if (b.chamado > 0) b.chamado -= dt;
+      for (let b of bandos) {
+        // de dia o rebanho de ovelhas sai para o campo; ao escurecer volta para a cerca
+        const fora = b.campo && escuro < 0.35; if (fora) b = { ...b, x: b.campo.x - 0.5, y: b.campo.y - 0.5 };
+        const e = ESPECIES[b.especie], m = malhas[b.especie], raio = fora ? 2.8 : 1.4 + Math.sqrt(b.quantidade) * 0.75; if (b.chamado > 0) b.chamado -= dt;
         // de quem e cada vaga: primeiro quem ja esta la
-        const vagas = b.presos?.vagas.slice(), casa = [];
+        const vagas = fora ? null : b.presos?.vagas.slice(), casa = [];
         if (vagas) {
           for (let i = 0; i < Math.min(b.quantidade, b.presos.quantos); i++) { const k = currais.findIndex((c) => c.id === bichos.get(`${b.chave}.${i}`)?.curral); if (k >= 0 && vagas[k] > 0) { vagas[k]--; casa[i] = currais[k]; } }
           for (let i = 0; i < Math.min(b.quantidade, b.presos.quantos); i++) if (!casa[i]) { const k = vagas.findIndex((n) => n > 0); if (k >= 0) { vagas[k]--; casa[i] = currais[k]; } }

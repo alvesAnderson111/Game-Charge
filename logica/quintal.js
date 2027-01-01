@@ -12,9 +12,9 @@ import { porta } from './passagem.js';
 
 const HORTA = { abre: 20, fecha: 265, brota: 30, cresce: 75, da: 120, acaba: 268 };
 const RACOES_DA_HORTA = 0.9; // por dia, bem cuidada, enquanto dá
-const OVOS = { primavera: 0.14, verao: 0.14, outono: 0.09, inverno: 0.03 }; // rações por galinha, já sem o milho que ela come
+const OVOS = { primavera: 0.3, verao: 0.3, outono: 0.2, inverno: 0.07 }; // rações por galinha, já sem o milho que ela come
 const CARNE_DE_GALINHA = 3;
-const MAXIMO_GALINHAS = 8;
+const MAXIMO_GALINHAS = 3; // poucas e bem tratadas
 const PRECO_DAS_GALINHAS = 30; // rações por três
 const LENHA_POR_GALINHAS = 4; // m³, quando não há comida para dar em troca
 const DEFUMA_POR_DIA = 70; // rações
@@ -59,10 +59,16 @@ export function cuidarDosQuintais(mundo) {
         else registrar(mundo, 'quintal', `${nomeCompleto(quer.dono)} abriu uma horta ao lado de casa: ${quer.porque}.`, extras);
       }
     }
-    if (casa.galinhas && mundo.dia === 60) {
+    // Quem tem mais do que o quintal sustenta leva uma à panela por mês.
+    if (casa.galinhas > MAXIMO_GALINHAS) {
+      casa.galinhas--;
+      casa.despensa += CARNE_DE_GALINHA;
+      anotarFonte(mundo, 'carne', CARNE_DE_GALINHA);
+    }
+    if (casa.galinhas && casa.galinhas < MAXIMO_GALINHAS && mundo.dia === 60) {
       casa.galinhas = Math.min(MAXIMO_GALINHAS, casa.galinhas + Math.floor(casa.galinhas * 0.6 * (casa.trato ?? 0) + sortear(mundo)));
     }
-    if (casa.galinhas >= 6 && mundo.dia >= 60 && mundo.dia < 240 && chance(mundo, 0.25)) darGalinhas(mundo, casa, gente, porCasa);
+    if (casa.galinhas >= MAXIMO_GALINHAS && mundo.dia >= 60 && mundo.dia < 240 && chance(mundo, 0.25)) darGalinhas(mundo, casa, gente, porCasa);
     if (casa.galinhas && mundo.dia === 330 && mundo.invernoRigoroso) casa.galinhas -= Math.ceil(casa.galinhas * 0.3);
   }
 }
@@ -144,7 +150,7 @@ export function colherQuintais(mundo) {
     }
     if (casa.galinhas) {
       casa.trato = Math.max(0.15, (casa.trato ?? 0) - 0.05);
-      const deu = casa.galinhas * OVOS[estacao] * casa.trato;
+      const deu = Math.min(casa.galinhas, MAXIMO_GALINHAS) * OVOS[estacao] * casa.trato;
       casa.despensa += deu;
       anotarFonte(mundo, 'ovos', deu);
       // Com o pote vazio, a galinha vai para a panela.

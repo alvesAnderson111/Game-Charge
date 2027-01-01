@@ -15,6 +15,7 @@ import {
   CAMINHO, CAMPO, CONSTRUCAO, LIVRE, buscarPessoa, casasProntas, celulasDe, idade, indice,
   moradores, nomeCompleto, novoId, primeiraVez, refazerOcupacao, registrar,
 } from './estado.js';
+import { olharCaminhos, voltaAte } from './travessias.js';
 import { trabalhandoNaObra } from './turno.js';
 
 const RAIO_NUCLEO = 13; // perto do centro o chão é reservado para casas
@@ -28,6 +29,7 @@ const COMPRIDO_DEMAIS = 2.2; // vezes a largura
 const VAO_MAXIMO = 8; // células de água que uma ponte vence
 const TERRA_QUE_VALE_PONTE = 300; // células boas do outro lado
 const DIAS_MINIMOS_DE_OBRA = 24; // com gente no canteiro; são três turnos, uns 60 dias do calendário
+const PESO_DA_VOLTA = 0.5; // cada passo de volta pesa na hora de escolher o lugar
 const RENDE_NO_TURNO = 4.5; // o turno útil é um quarto do dia de luz: o que se faz nele vale pelo resto
 
 /** madeira em m³; pedra em blocos, para o alicerce. */
@@ -145,7 +147,7 @@ function lugarParaConstrucao(mundo, tipo, tamanho) {
   // Cheiro de bicho e descanso dos mortos, só na beira da vila.
   const longe = tipo === 'curral' ? 10 : tipo === 'cemiterio' ? 14 : 0;
   return melhorLugar(mundo, lado, lado, 2, (area, distancia) =>
-    distancia +
+    distancia + voltaAte(mundo, area) * PESO_DA_VOLTA +
     (distancia < longe ? 40 : 0) +
     (iguais.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 14) ? 20 : 0) +
     (distancia < minimo ? 50 : 0) +
@@ -306,6 +308,17 @@ function tracarTrilha(mundo, origem) {
   return buscarCaminho(mundo, origem, praca, { porCampos: false }) ?? [];
 }
 
+/** Com a ponte nova, quem tinha trilha comprida passa a ir pelo atalho. */
+function refazerTrilhas(mundo) {
+  mundo.travessia = null;
+  for (const c of mundo.construcoes) {
+    if (!c.rota.length) continue;
+    const nova = tracarTrilha(mundo, celulaDaPorta(mundo, c));
+    if (nova.length && nova.length < c.rota.length * 0.8) c.rota = nova;
+  }
+  refazerOcupacao(mundo);
+}
+
 function limparMata(mundo, area) {
   const { porPonto } = mundo.configuracao.madeira;
   for (const celula of celulasDe(mundo.terreno.largura, area)) {
@@ -316,9 +329,9 @@ function limparMata(mundo, area) {
 }
 
 /** Abre uma obra. Devolve null se não houver lugar. */
-export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null, fundador = null } = {}) {
+export function iniciarObra(mundo, tipo, { donos = [], pronta = false, amplia = null, lado = null, fundador = null, onde = null } = {}) {
   const escolher = { pier: lugarParaPier, ponte: lugarParaPonte, moinho: lugarParaMoinho }[tipo];
-  const lugar = amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : fundador ? lugarParaEstatua(mundo, fundador.figura) : lugarParaConstrucao(mundo, tipo, lado);
+  const lugar = onde ? { ...onde } : amplia ? faixaDaCerca(mundo, amplia) : escolher ? escolher(mundo) : fundador ? lugarParaEstatua(mundo, fundador.figura) : lugarParaConstrucao(mundo, tipo, lado);
   if (!lugar) return null;
   const rotacao = lugar.rotacao ?? escolherRotacao(mundo, lugar);
   const obra = {
@@ -397,7 +410,7 @@ export const TERRA_NUA = { fase: 0, crescimento: 0, trabalho: 0, cuidado: 0, dia
 export function abrirCampo(mundo) {
   const { fertilidade } = mundo.terreno;
   const area = melhorLugar(mundo, LADO_CAMPO, LADO_CAMPO, 0, (lugar, distancia) =>
-    distancia +
+    distancia + voltaAte(mundo, lugar) * PESO_DA_VOLTA +
     (distancia < RAIO_NUCLEO ? 60 : 0) +
     (100 - mediaNaArea(mundo, lugar, fertilidade)) * 0.5 +
     mediaNaArea(mundo, lugar, mundo.madeira) * 0.15);
@@ -514,6 +527,7 @@ export function planejarObras(mundo) {
   const podeCasa = esposa && mundo.recursos.madeira >= PROJETOS.casa.madeira * 0.5 && pedraLivre >= PROJETOS.casa.pedra;
   const erguerCasa = () => podeCasa && iniciarObra(mundo, 'casa', { donos: [esposa.id, esposa.conjugeId] });
   mundo.plano = null;
+  if (mundo.dia % 90 === 0) olharCaminhos(mundo);
   // As estátuas vêm por último: só levam a pedra que nenhuma obra da vila está esperando.
   if (emObra.length >= limite) return cuidarDasEstatuas(mundo);
   if (!emObra.some((c) => c.tipo === 'casa') && erguerCasa()) return;
@@ -525,7 +539,7 @@ export function planejarObras(mundo) {
     };
   }
   // A vila escolhe a próxima obra pela vontade maior e só começa quando o material está junto.
-  for (const { tipo, motivo, vontade, ampliaId, lado } of faltasDaVila(mundo)) {
+  for (const { tipo, motivo, vontade, ampliaId, lado, lugar: onde } of faltasDaVila(mundo)) {
     if (vontade < VONTADE_DE_CONSTRUIR) break;
     if (emObra.some((c) => c.tipo === tipo)) continue;
     const { madeira, pedra = 0, nome } = PROJETOS[tipo];
@@ -539,7 +553,7 @@ export function planejarObras(mundo) {
     }
     // Se falta juntar pedra para algo mais urgente, só passa na frente o que não gasta dela.
     if (mundo.plano && pedra) continue;
-    const obra = iniciarObra(mundo, tipo, { amplia: ampliaId ? mundo.construcoes.find((c) => c.id === ampliaId) : null, lado });
+    const obra = iniciarObra(mundo, tipo, { amplia: ampliaId ? mundo.construcoes.find((c) => c.id === ampliaId) : null, lado, onde });
     if (!obra) continue;
     registrar(mundo, 'necessidade', motivo, { lugar: { x: obra.x, y: obra.y } });
     return;
@@ -572,6 +586,7 @@ export function trabalharNasObras(mundo) {
     obra.anoConstrucao = mundo.ano;
     // Ponte e píer passam a dar passagem: o mapa de onde se anda muda.
     if (obra.tipo === 'ponte' || obra.tipo === 'pier') refazerOcupacao(mundo);
+    if (obra.tipo === 'ponte') refazerTrilhas(mundo);
     concluir(mundo, obra);
   }
 }

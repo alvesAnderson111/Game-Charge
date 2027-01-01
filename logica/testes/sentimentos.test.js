@@ -65,7 +65,7 @@ test('um mundo da versão 11 ganha o que a vida deixou, sem mudar quem vive', ()
   delete antigo.ultimoSentido;
   for (const p of [...antigo.pessoas, ...antigo.mortos]) for (const chave of ['sentimentos', 'datas', 'ato', 'soSente', 'atoDepois']) delete p[chave];
   const mundo = carregar(JSON.stringify(antigo), terreno);
-  assert.equal(mundo.versao, 12);
+  assert.equal(mundo.versao, 13);
   assert.equal(mundo.pessoas.length, vila.pessoas.length);
   assert.ok(mundo.pessoas.some((p) => p.sentimentos.length));
   avancarAnos(mundo, 2);
